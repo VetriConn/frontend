@@ -5,11 +5,8 @@ import { FormField } from "@/components/ui/FormField";
 import { PhoneField } from "@/components/ui/PhoneField.lazy";
 import { CustomDropdown } from "@/components/ui/CustomDropdown";
 import { CountrySelect } from "@/components/ui/CountrySelect";
-import {
-  regionsFor,
-  hasRegions,
-  regionLabelFor,
-} from "@/lib/regions";
+import { useTranslations } from "next-intl";
+import { regionsFor, hasRegions, regionLabelKeyFor } from "@/lib/regions";
 import { WizardNav } from "../WizardNav";
 import { StepHeader } from "../StepHeader";
 
@@ -27,13 +24,21 @@ export const ContactInfoStep = ({
   currentStep,
   totalSteps,
 }: StepProps) => {
+  const t = useTranslations("Signup");
+  /*
+    The label depends on the selected country ("Province" in Canada, "State"
+    in the US, "Province or State" elsewhere). lib/regions decides which of
+    the three applies and returns the catalogue key, so this and the
+    dashboard's English-only form kit cannot drift apart on that mapping.
+  */
+  const regionLabel = t(regionLabelKeyFor(formData.country));
   // Step is now optional, so Continue is always enabled
 
   return (
     <div className="w-full max-w-lg mx-auto">
       <StepHeader
-        title="How can employers reach you?"
-        subtitle="This helps us connect you with opportunities near you."
+        title={t("step2Title")}
+        subtitle={t("step2Subtitle")}
         currentStep={currentStep}
         totalSteps={totalSteps}
       />
@@ -41,9 +46,9 @@ export const ContactInfoStep = ({
       {/* Form Fields */}
       <div className="space-y-1">
         <PhoneField
-          label="Phone Number"
+          label={t("phoneNumber")}
           name="phone_number"
-          helperText="Employers may use this to contact you about opportunities."
+          helperText={t("phoneHelper")}
           value={formData.phone_number}
           onChange={(value) => onFieldChange("phone_number", value)}
           error={errors.phone_number}
@@ -63,9 +68,11 @@ export const ContactInfoStep = ({
 
         {hasRegions(formData.country) ? (
           <CustomDropdown
-            label={regionLabelFor(formData.country)}
+            label={regionLabel}
             name="state_province"
-            placeholder={`Select your ${regionLabelFor(formData.country).toLowerCase()}`}
+            placeholder={t("regionPlaceholder", {
+              region: regionLabel.toLocaleLowerCase(),
+            })}
             value={formData.state_province}
             onChange={(value) => onFieldChange("state_province", value)}
             options={regionsFor(formData.country).map((region) => ({
@@ -77,10 +84,10 @@ export const ContactInfoStep = ({
         ) : (
           formData.country && (
             <FormField
-              label={regionLabelFor(formData.country)}
+              label={regionLabel}
               name="state_province"
               type="text"
-              placeholder="Optional"
+              placeholder={t("regionOptional")}
               value={formData.state_province}
               onChange={(value) => onFieldChange("state_province", value)}
               error={errors.state_province}
@@ -89,10 +96,10 @@ export const ContactInfoStep = ({
         )}
 
         <FormField
-          label="City"
+          label={t("city")}
           name="city"
           type="text"
-          placeholder="Enter your City"
+          placeholder={t("cityPlaceholder")}
           value={formData.city}
           onChange={(value) => onFieldChange("city", value)}
           error={errors.city}

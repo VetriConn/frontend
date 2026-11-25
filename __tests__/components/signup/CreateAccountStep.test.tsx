@@ -4,7 +4,13 @@
  * hidden again the moment it does. Keeps the form clean while preserving help
  * exactly when it's needed.
  */
-import { render, screen, fireEvent } from "@testing-library/react";
+// renderWithIntl, not rtl's render: this step reads its labels from the
+// message catalogue, and useTranslations throws without a provider above it.
+import {
+  renderWithIntl as render,
+  screen,
+  fireEvent,
+} from "@/test-utils/renderWithIntl";
 import { CreateAccountStep } from "@/components/pages/auth/signup/steps/CreateAccountStep";
 import { INITIAL_FORM_DATA } from "@/types/signup";
 import type { StepProps } from "@/types/signup";

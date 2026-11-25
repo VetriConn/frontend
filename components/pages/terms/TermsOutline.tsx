@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "next-intl";
+
 import { useEffect, useRef, useState } from "react";
 import { TERMS_OUTLINE } from "@/lib/terms-content";
 
@@ -58,6 +60,8 @@ function revealActive(container: HTMLElement | null) {
 }
 
 export default function TermsOutline() {
+  const t = useTranslations("Terms");
+  const ariaLabel = t("onThisPage");
   const [activeId, setActiveId] = useState(TERMS_OUTLINE[0]?.id ?? "");
   const railRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
@@ -134,7 +138,7 @@ export default function TermsOutline() {
       </div>
 
       <nav
-        aria-label="On this page"
+        aria-label={ariaLabel}
         className="pointer-events-none absolute right-0 top-1/2 w-96 -translate-y-1/2 opacity-0 transition-opacity duration-200 group-focus-within:pointer-events-auto group-focus-within:opacity-100 group-hover:pointer-events-auto group-hover:opacity-100"
       >
         <div

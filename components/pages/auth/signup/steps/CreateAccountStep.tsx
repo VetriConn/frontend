@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "next-intl";
+
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { StepProps } from "@/types/signup";
@@ -24,6 +26,7 @@ export const CreateAccountStep = ({
   currentStep,
   totalSteps,
 }: StepProps) => {
+  const t = useTranslations("Signup");
   const isFormValid = useMemo(() => {
     const result = step2Schema.safeParse({
       full_name: formData.full_name,
@@ -68,8 +71,8 @@ export const CreateAccountStep = ({
   return (
     <div className="w-full max-w-lg mx-auto">
       <StepHeader
-        title="Create your account"
-        subtitle="Your information is safe and secure with us"
+        title={t("step1Title")}
+        subtitle={t("step1Subtitle")}
         currentStep={currentStep}
         totalSteps={totalSteps}
       />
@@ -77,10 +80,10 @@ export const CreateAccountStep = ({
       {/* Form Fields */}
       <div className="space-y-1">
         <FormField
-          label="Full Name"
+          label={t("fullName")}
           name="fullName"
           type="text"
-          placeholder="Enter your full name"
+          placeholder={t("fullNamePlaceholder")}
           value={formData.full_name}
           onChange={(value) => onFieldChange("full_name", value)}
           error={errors.full_name}
@@ -89,16 +92,16 @@ export const CreateAccountStep = ({
 
         <div>
           <FormField
-            label="Email Address"
+            label={t("emailAddress")}
             name="email"
             type="email"
-            placeholder="Enter your email address"
+            placeholder={t("emailAddressPlaceholder")}
             helperText=""
             value={formData.email}
             onChange={(value) => onFieldChange("email", value)}
             error={
               emailTaken
-                ? "An account with this email already exists"
+                ? t("emailTaken")
                 : errors.email
             }
             required
@@ -121,9 +124,9 @@ export const CreateAccountStep = ({
         </div>
 
         <PasswordField
-          label="Password"
+          label={t("password")}
           name="password"
-          placeholder="create a password"
+          placeholder={t("passwordPlaceholder")}
           value={formData.password}
           onChange={(value) => onFieldChange("password", value)}
           // The checklist is the error display once it's showing, so the raw
@@ -133,9 +136,9 @@ export const CreateAccountStep = ({
         />
 
         <PasswordField
-          label="Confirm Password"
+          label={t("confirmPassword")}
           name="confirmPassword"
-          placeholder="Confirm your password"
+          placeholder={t("confirmPasswordPlaceholder")}
           value={formData.confirmPassword}
           onChange={(value) => onFieldChange("confirmPassword", value)}
           error={errors.confirmPassword}
@@ -162,11 +165,8 @@ export const CreateAccountStep = ({
           className="mt-0.5 h-5 w-5 shrink-0 cursor-pointer rounded border-gray-300 focus-visible:ring-2 focus-visible:ring-gray-400 focus-visible:ring-offset-2 accent-primary"
         />
         <span className="text-sm text-gray-600 leading-relaxed">
-          Email me occasional news about Vetriconn and hiring in Canada.
-          <span className="block text-gray-400">
-            Optional. You&apos;ll still get messages about your applications,
-            postings and account either way, and you can stop these any time.
-          </span>
+          {t("marketingOptIn")}
+          <span className="block text-gray-400">{t("marketingOptInNote")}</span>
         </span>
       </label>
 

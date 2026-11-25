@@ -1,9 +1,13 @@
 import type { NextConfig } from "next";
 import bundleAnalyzer from "@next/bundle-analyzer";
+import createNextIntlPlugin from "next-intl/plugin";
 
 const withBundleAnalyzer = bundleAnalyzer({
   enabled: process.env.ANALYZE === "true",
 });
+
+// Points the server-side message loader at i18n/request.ts.
+const withNextIntl = createNextIntlPlugin();
 
 const nextConfig: NextConfig = {
   /**
@@ -21,6 +25,12 @@ const nextConfig: NextConfig = {
    * settings) either merged behind one role-aware route or were renamed to
    * what they actually are. Old URLs live in already-delivered emails and in
    * backend notification links, so these redirects must not be removed.
+   *
+   * These sources are unprefixed on purpose and must stay that way. The
+   * dashboard lives outside the [locale] segment and proxy.ts excludes
+   * `/dashboard` from locale handling, so these paths reach this table
+   * exactly as they appear in the delivered emails. Adding a locale segment
+   * to the dashboard would break every one of them.
    */
   async redirects() {
     // Same-named pages that merged behind one role-aware route.
@@ -126,4 +136,4 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default withBundleAnalyzer(nextConfig);
+export default withNextIntl(withBundleAnalyzer(nextConfig));

@@ -8,7 +8,12 @@
  * it for the visit they are already on.
  */
 
-import { render, screen } from "@testing-library/react";
+// renderWithIntl, not rtl's render: the cookie notice reads its copy from
+// the message catalogue, and useTranslations throws without a provider.
+import {
+  renderWithIntl as render,
+  screen,
+} from "@/test-utils/renderWithIntl";
 import userEvent from "@testing-library/user-event";
 import CookieConsent from "@/components/providers/CookieConsent";
 import VisitBeacon from "@/components/providers/VisitBeacon";

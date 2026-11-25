@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "next-intl";
+
 interface StepIndicatorProps {
   currentStep: number;
   totalSteps: number;
@@ -19,6 +21,7 @@ export const StepIndicator = ({
   totalSteps,
   stepName,
 }: StepIndicatorProps) => {
+  const t = useTranslations("Signup");
   const progress = (currentStep / totalSteps) * 100;
 
   return (
@@ -34,7 +37,11 @@ export const StepIndicator = ({
           aria-valuenow={currentStep}
           aria-valuemin={1}
           aria-valuemax={totalSteps}
-          aria-label={`Step ${currentStep} of ${totalSteps}: ${stepName}`}
+          aria-label={t("stepOf", {
+            current: currentStep,
+            total: totalSteps,
+            name: stepName,
+          })}
         />
       </div>
       <p className="mt-2 text-sm font-medium text-gray-400 tabular-nums">

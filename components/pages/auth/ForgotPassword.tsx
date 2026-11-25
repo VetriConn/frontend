@@ -1,7 +1,8 @@
 "use client";
 
 import { FormEvent, useState } from "react";
-import Link from "next/link";
+import { useTranslations } from "next-intl";
+import { Link } from "@/i18n/navigation";
 import { HiOutlineEnvelope, HiOutlineArrowLeft } from "react-icons/hi2";
 import { AuthHeader } from "@/components/ui/AuthHeader";
 import { AuthFooter } from "@/components/ui/AuthFooter";
@@ -12,6 +13,7 @@ import { requestPasswordReset } from "@/lib/api";
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export function ForgotPassword() {
+  const t = useTranslations("Auth");
   const [email, setEmail] = useState("");
   const [error, setError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -24,11 +26,11 @@ export function ForgotPassword() {
 
     const trimmed = email.trim();
     if (!trimmed) {
-      setError("Enter the email you sign in with.");
+      setError(t("forgotEmailEmpty"));
       return;
     }
     if (!EMAIL_PATTERN.test(trimmed)) {
-      setError("That doesn't look like a valid email address.");
+      setError(t("forgotEmailInvalid"));
       return;
     }
     setError("");
@@ -42,7 +44,7 @@ export function ForgotPassword() {
       if (!response.success) {
         showToast({
           type: "error",
-          title: "Request processed",
+          title: t("forgotToastTitle"),
           description:
             response.message ||
             "If an account exists with this email, a reset link is on its way.",
@@ -51,8 +53,8 @@ export function ForgotPassword() {
     } catch {
       showToast({
         type: "error",
-        title: "Request failed",
-        description: "Please try again in a moment.",
+        title: t("forgotFailedTitle"),
+        description: t("forgotFailedBody"),
       });
     } finally {
       setIsSubmitting(false);
@@ -75,18 +77,23 @@ export function ForgotPassword() {
                   <HiOutlineEnvelope className="w-6 h-6" />
                 </div>
                 <h1 className="font-lato text-xl md:text-3xl font-semibold text-gray-900 tracking-tight leading-tight">
-                  Check your inbox
+                  {t("forgotSentHeadingInbox")}
                 </h1>
                 <p className="mt-2.5 text-gray-600 leading-relaxed">
-                  If an account exists for{" "}
-                  <span className="font-semibold text-gray-900 break-all">
-                    {sentTo}
-                  </span>
-                  , we&apos;ve sent a link to reset your password. It expires in
-                  one hour.
+                  {/* The address is a rich-text tag rather than a bare
+                      placeholder, so the emphasis travels with it wherever
+                      the sentence puts it. */}
+                  {t.rich("forgotSentBody", {
+                    email: sentTo,
+                    address: (chunks) => (
+                      <span className="font-semibold text-gray-900 break-all">
+                        {chunks}
+                      </span>
+                    ),
+                  })}
                 </p>
                 <p className="mt-3 text-sm text-gray-500">
-                  Nothing yet? Check your spam folder before trying again.
+                  {t("forgotSentSpam")}
                 </p>
 
                 <div className="mt-7 space-y-3">
@@ -94,7 +101,7 @@ export function ForgotPassword() {
                     href="/signin"
                     className="w-full inline-flex items-center justify-center rounded-lg bg-primary px-8 py-3 font-medium text-white transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 no-underline"
                   >
-                    Back to Sign In
+                    {t("backToSignIn")}
                   </Link>
                   <button
                     type="button"
@@ -104,33 +111,32 @@ export function ForgotPassword() {
                     }}
                     className="w-full rounded-lg border border-gray-200 bg-white px-8 py-3 font-medium text-gray-700 transition-colors hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
                   >
-                    Use a different email
+                    {t("useDifferentEmail")}
                   </button>
                 </div>
               </div>
             ) : (
               <div>
                 <h1 className="font-lato text-xl md:text-3xl font-semibold text-gray-900 tracking-tight leading-tight">
-                  Forgot your password?
+                  {t("forgotHeading")}
                 </h1>
                 <p className="mt-2.5 text-gray-600 leading-relaxed">
-                  Enter your account email and we&apos;ll send you a link to set
-                  a new one.
+                  {t("forgotBody")}
                 </p>
 
                 <form onSubmit={handleSubmit} className="mt-7 space-y-5" noValidate>
                   <FormField
                     name="email"
                     type="email"
-                    label="Email"
-                    placeholder="you@example.com"
+                    label={t("emailLabel")}
+                    placeholder={t("emailPlaceholder")}
                     value={email}
                     onChange={(v) => {
                       setEmail(v);
                       if (error) setError("");
                     }}
                     error={error}
-                    helperText="Use the same email you sign in with."
+                    helperText={t("forgotEmailHelper")}
                     autoComplete="email"
                   />
 
@@ -139,7 +145,7 @@ export function ForgotPassword() {
                     disabled={isSubmitting || !email.trim()}
                     className="w-full rounded-lg bg-primary px-8 py-3 font-medium text-white transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:cursor-not-allowed disabled:bg-gray-300 disabled:text-text-muted"
                   >
-                    {isSubmitting ? "Sending…" : "Send reset link"}
+                    {isSubmitting ? t("forgotSending") : t("forgotSubmit")}
                   </button>
                 </form>
 

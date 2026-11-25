@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "next-intl";
+
 /**
  * The wizard's step navigation, in one place.
  *
@@ -40,6 +42,8 @@ export const WizardNav = ({
   nextDisabled = false,
   onSkip,
 }: WizardNavProps) => {
+  const t = useTranslations("Signup");
+
   return (
     <div className="mt-4 pt-4">
       <div className="flex flex-col-reverse gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -49,7 +53,7 @@ export const WizardNav = ({
             onClick={onSkip}
             className="self-center text-sm text-gray-500 underline underline-offset-2 transition-colors hover:text-gray-700 disabled:opacity-60 disabled:cursor-not-allowed sm:self-auto"
           >
-            Skip for now
+            {t("skipForNow")}
           </button>
         ) : (
           <span className="hidden sm:block" aria-hidden="true" />
@@ -62,7 +66,7 @@ export const WizardNav = ({
               onClick={onBack}
               className="w-full rounded-lg bg-gray-100 px-6 py-3 font-medium text-gray-700 transition-colors hover:bg-gray-200 disabled:opacity-60 disabled:cursor-not-allowed sm:w-auto"
             >
-              Back
+              {t("back")}
             </button>
           )}
           <button
@@ -71,7 +75,7 @@ export const WizardNav = ({
             disabled={nextDisabled}
             className="w-full rounded-lg bg-primary px-8 py-3 font-medium text-white transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:bg-gray-300 sm:w-auto"
           >
-            Continue
+            {t("continueLabel")}
           </button>
         </div>
       </div>

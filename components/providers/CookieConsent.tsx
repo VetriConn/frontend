@@ -1,6 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useTranslations } from "next-intl";
+// next/link, not the locale-aware one: this notice renders in both trees,
+// and under app/(unlocalized) there is no locale segment to prefix. The
+// proxy resolves a bare "/cookies" to the reader's locale on the way.
 import Link from "next/link";
 import { readConsent, writeConsent } from "@/lib/consent";
 
@@ -39,6 +43,7 @@ import { readConsent, writeConsent } from "@/lib/consent";
  * choice is how you get somebody clicking the wrong one.
  */
 export default function CookieConsent() {
+  const t = useTranslations("CookieConsent");
   // Hidden until an effect says otherwise: the server cannot know what this
   // visitor already chose, so rendering during SSR flashes the bar at people
   // who decided months ago.
@@ -90,16 +95,19 @@ export default function CookieConsent() {
         id="cookie-consent-title"
         className="font-lato text-[1.0625rem] font-bold tracking-[-0.01em] text-text"
       >
-        We use cookies
+        {t("title")}
       </h2>
       <p className="mt-2 font-open-sans text-[0.9375rem] leading-[1.6] text-gray-500">
-        Some keep you signed in and remember your reading settings. Others let
-        us see which site you came from, so we know where to reach more
-        veterans and retirees. Read our{" "}
-        <Link href="/cookies" className="font-semibold text-primary hover:underline">
-          Cookie Policy
-        </Link>
-        .
+        {t.rich("body", {
+          policy: (chunks) => (
+            <Link
+              href="/cookies"
+              className="font-semibold text-primary hover:underline"
+            >
+              {chunks}
+            </Link>
+          ),
+        })}
       </p>
 
       {managing && (
@@ -107,26 +115,24 @@ export default function CookieConsent() {
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
               <p className="font-open-sans text-sm font-semibold text-text">
-                Strictly necessary
+                {t("necessaryTitle")}
               </p>
               <p className="mt-1 font-open-sans text-[0.875rem] leading-[1.55] text-gray-500">
-                Your sign-in session, your text size and contrast settings, and
-                this choice. The site cannot work without them.
+                {t("necessaryBody")}
               </p>
             </div>
             <span className="shrink-0 rounded-full bg-gray-100 px-2.5 py-1 font-open-sans text-[0.6875rem] font-semibold text-gray-500">
-              Always active
+              {t("alwaysActive")}
             </span>
           </div>
 
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
               <p className="font-open-sans text-sm font-semibold text-text">
-                Analytics
+                {t("analyticsTitle")}
               </p>
               <p className="mt-1 font-open-sans text-[0.875rem] leading-[1.55] text-gray-500">
-                Which site you arrived from and which pages you open. Kept 90
-                days, never sold, no third party.
+                {t("analyticsBody")}
               </p>
             </div>
             {/* A real checkbox under the switch, so it is reachable by
@@ -138,7 +144,7 @@ export default function CookieConsent() {
                 onChange={(e) => setAnalytics(e.target.checked)}
                 className="peer sr-only"
               />
-              <span className="sr-only">Allow analytics</span>
+              <span className="sr-only">{t("allowAnalytics")}</span>
               <span className="h-6 w-11 rounded-full bg-gray-300 transition-colors peer-checked:bg-primary peer-focus-visible:ring-2 peer-focus-visible:ring-primary/40 peer-focus-visible:ring-offset-2" />
               <span className="pointer-events-none absolute left-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform peer-checked:translate-x-5" />
             </label>
@@ -158,7 +164,7 @@ export default function CookieConsent() {
             onClick={() => setManaging(true)}
             className="min-h-[44px] self-start font-open-sans text-sm font-medium text-gray-500 underline-offset-4 transition-colors hover:text-text hover:underline"
           >
-            Manage preferences
+            {t("managePreferences")}
           </button>
         )}
 
@@ -169,7 +175,7 @@ export default function CookieConsent() {
               onClick={() => decide(analytics ? "granted" : "denied")}
               className={choiceButton}
             >
-              Save preferences
+              {t("savePreferences")}
             </button>
           ) : (
             <>
@@ -178,14 +184,14 @@ export default function CookieConsent() {
                 onClick={() => decide("denied")}
                 className={choiceButton}
               >
-                Decline
+                {t("decline")}
               </button>
               <button
                 type="button"
                 onClick={() => decide("granted")}
                 className={choiceButton}
               >
-                Accept
+                {t("accept")}
               </button>
             </>
           )}

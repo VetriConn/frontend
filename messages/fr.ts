@@ -1,0 +1,727 @@
+import type { Messages } from "./en";
+
+/**
+ * French message catalogue, Canadian French.
+ *
+ * Typed as `Messages`, so a key added to messages/en.ts and forgotten here
+ * fails `tsc --noEmit`. That is the point of the type: a half-translated
+ * catalogue should not be able to reach production and fall back to English
+ * one string at a time.
+ *
+ * Conventions used throughout, for anyone adding copy:
+ *
+ *  - Canadian French, not European. "courriel" rather than "e-mail",
+ *    "téléverser" rather than "uploader", "candidature" for applying to a
+ *    job, and "témoins" for cookies, which is the term Canadian privacy
+ *    policies use.
+ *  - The reader is addressed as "vous" everywhere. The audience is retirees
+ *    and veterans, and "tu" would be wrong in register as well as in
+ *    convention.
+ *  - "retraités" and "vétérans" in the plural cover a mixed audience, which
+ *    is standard for general copy. Where a role name would force a gender,
+ *    the sentence is turned to avoid it rather than doubled.
+ *  - No em or en dashes, the same rule as English
+ *    (__tests__/copy/noDashes.test.ts covers this file). Where the English
+ *    uses " - " as an aside, French takes a comma, a colon or a full stop,
+ *    which reads better in French anyway.
+ *  - Punctuation spacing follows Canadian practice: a space before a colon,
+ *    and none before "?" or "!". This differs from France, which spaces all
+ *    four, and getting it wrong is one of the first things a Québécois
+ *    reader notices.
+ *  - Times use the 24-hour clock with "h" as the separator ("9 h à 18 h"),
+ *    which is the Canadian French convention; "AM" and "PM" are not used.
+ */
+
+const fr: Messages = {
+  Common: {
+    skipToContent: "Passer au contenu principal",
+    getStarted: "Commencer",
+    browseJobs: "Voir les emplois",
+    createAccount: "Créer un compte",
+    signIn: "Se connecter",
+    contactUs: "Nous joindre",
+    learnMore: "En savoir plus",
+    loading: "Chargement...",
+    partTime: "Temps partiel",
+    fullTime: "Temps plein",
+    volunteer: "Bénévolat",
+    remoteAndOnSite: "À distance et sur place",
+  },
+
+  Nav: {
+    homeAriaLabel: "Accueil Vetriconn",
+    toggleMenu: "Afficher ou masquer le menu",
+    home: "Accueil",
+    jobs: "Emplois",
+    about: "À propos",
+    faq: "FAQ",
+    contact: "Nous joindre",
+    dashboard: "Tableau de bord",
+    footerPoliciesHeading: "Confidentialité et politiques",
+    footerCompanyHeading: "Entreprise",
+    terms: "Conditions d'utilisation",
+    privacy: "Politique de confidentialité",
+    cookies: "Politique sur les témoins",
+    copyright: "Vetriconn {year}. Tous droits réservés.",
+    badgeAlt:
+      "Engagement envers des pratiques de confidentialité conformes à la LPRPDE",
+    facebook: "Vetriconn sur Facebook",
+    linkedin: "Vetriconn sur LinkedIn",
+    needHelp: "Besoin d'aide?",
+    contactSupport: "Joindre le soutien",
+    termsOfService: "Conditions d'utilisation",
+    goToHomepage: "Aller à la page d'accueil",
+  },
+
+  LanguageSwitcher: {
+    label: "Langue",
+    switchTo: "Consulter cette page en {language}",
+  },
+
+  Metadata: {
+    homeTitle: "Emplois pour retraités et vétérans au Canada",
+    homeDescription:
+      "Trouvez des emplois qui ont du sens pour les retraités et les vétérans au Canada. Postes à temps partiel, à temps plein et bénévolat pour les aînés.",
+    jobsTitle: "Parcourir les emplois pour retraités et vétérans",
+    jobsDescription:
+      "Cherchez des emplois flexibles pour les retraités, les vétérans et les aînés partout au Canada. Postes à temps partiel et télétravail offerts.",
+    aboutTitle: "À propos de nous, relier l'expérience aux occasions",
+    aboutDescription:
+      "Découvrez la mission de Vetriconn : renforcer la main-d'oeuvre canadienne en reliant les retraités et les vétérans à des emplois et à du bénévolat qui ont du sens.",
+    faqTitle: "Foire aux questions",
+    faqDescription:
+      "Trouvez des réponses aux questions courantes sur Vetriconn, la plateforme qui relie les retraités et les vétérans canadiens à des emplois, à du bénévolat et à une communauté.",
+    signinTitle: "Se connecter",
+    signinDescription:
+      "Connectez-vous à votre compte Vetriconn pour parcourir les emplois conçus pour les retraités et les vétérans au Canada et y postuler.",
+    signupTitle: "Joindre Vetriconn",
+    signupDescription:
+      "Créez votre compte gratuit pour accéder aux emplois pour retraités et vétérans au Canada. Entrez en contact avec des employeurs qui cherchent des professionnels d'expérience.",
+    forgotPasswordTitle: "Réinitialiser votre mot de passe",
+    forgotPasswordDescription:
+      "Demandez un lien pour réinitialiser le mot de passe de votre compte Vetriconn.",
+    resetPasswordTitle: "Choisir un nouveau mot de passe",
+    resetPasswordDescription:
+      "Définissez un nouveau mot de passe pour votre compte Vetriconn.",
+    privacyTitle: "Politique de confidentialité",
+    privacyDescription:
+      "Ce que Vetriconn recueille, pourquoi, qui y a accès, combien de temps c'est conservé et les droits que vous avez en vertu des lois canadiennes sur la protection des renseignements personnels.",
+    termsTitle: "Conditions d'utilisation",
+    termsDescription:
+      "Les conditions que vous acceptez en utilisant Vetriconn, pour les chercheurs d'emploi, les employeurs, les diffuseurs et tous les utilisateurs, ainsi que la politique de remboursement.",
+    cookiesTitle: "Politique sur les témoins",
+    cookiesDescription:
+      "Comment Vetriconn utilise les témoins, pourquoi, combien de temps ils durent et comment les désactiver.",
+    jobFallbackDescription:
+      "Postulez au poste de {role} chez {company}. Trouvez des emplois pour retraités et vétérans au Canada sur Vetriconn.",
+  },
+
+  Home: {
+    heroHeadline: {
+      // French reorders this freely, which is why the headline is keyed in
+      // pieces: "Relier les retraités et les vétérans à un travail qui a du
+      // sens". The emphasised words stay the emphasised words.
+      lead: "Relier les",
+      retirees: "retraités",
+      and: "et les",
+      veterans: "vétérans",
+      through: "à",
+      purposefulWork: "un travail qui a du sens",
+    },
+    heroBody:
+      "De la carrière à la cause qui vous tient à coeur, nous vous mettons en lien avec des occasions utiles, rapidement, simplement et selon vos conditions.",
+    heroEmployerCta: "Vous recrutez? Publiez une offre",
+    carouselLabel: "Photos de personnes au travail",
+    carouselPause: "Interrompre le défilement des images",
+    carouselResume: "Reprendre le défilement des images",
+    carouselAlt1: "Vétéran qui entreprend une nouvelle carrière",
+    carouselAlt2: "Personne retraitée au travail",
+    carouselAlt3: "Collaboration entre professionnels",
+
+    aboutEyebrow: "À qui ça s'adresse",
+    aboutHeadlinePrefix: "Des décennies d'expérience",
+    aboutHeadlineHighlight: "qui gardent toute leur valeur",
+    aboutBody:
+      "Que vous preniez votre retraite, que vous soyez déjà retraité ou que vous quittiez les forces, ce que vous avez appris sert encore. Trouvez des employeurs canadiens qui le recherchent, selon l'horaire que vous choisissez.",
+    aboutImageAlt:
+      "Personne d'expérience de retour à l'atelier, occupée à un travail spécialisé",
+
+    benefitsEyebrow: "Pourquoi Vetriconn",
+    benefitsHeadlinePrefix: "Un travail qui s'accorde à",
+    benefitsHeadlineHighlight: "votre vie",
+    benefitsBody:
+      "Cherchez parmi des postes retenus pour les Canadiens d'expérience, postulez sans avoir à réécrire votre parcours, et recevez une réponse de gens qui voulaient justement votre expérience.",
+    benefit1Title: "Un seul profil, toutes vos candidatures",
+    benefit1Body:
+      "Remplissez vos renseignements une seule fois. Postulez à n'importe quel poste avec le même profil, sans tout recommencer chaque fois.",
+    benefit1ImageAlt: "Recherche d'emploi simple et pratique",
+    benefit2Title: "Des postes qui viennent à vous",
+    benefit2Body:
+      "Dites-nous le type de travail et les heures qui vous conviennent. Nous vous enverrons par courriel les nouveaux emplois correspondants.",
+    benefit2ImageAlt: "Professionnels en lien qui collaborent",
+    benefit3Title: "Emplois rémunérés et bénévolat",
+    benefit3Body:
+      "Postes à temps plein, à temps partiel et bénévoles offerts par des organisations canadiennes qui recherchent des gens d'expérience.",
+    benefit3ImageAlt: "Bâtir ensemble des communautés plus fortes",
+
+    stepsEyebrow: "Pour commencer",
+    stepsHeadlinePrefix: "Trois étapes vers votre",
+    stepsHeadlineHighlight: "prochain poste",
+    step1Title: "Créez votre compte gratuit",
+    step1Body:
+      "Inscrivez-vous en quelques secondes pour accéder à des emplois adaptés à vos compétences et à votre expérience.",
+    step2Title: "Téléversez vos documents",
+    step2Body:
+      "Téléversez facilement votre curriculum vitae et les attestations requises pour compléter votre profil.",
+    step3Title: "Recevez vos correspondances",
+    step3Body:
+      "Enregistrez une recherche et nous vous enverrons par courriel les nouveaux emplois correspondants, sans que vous ayez à revenir vérifier.",
+
+    advertLabel: "Invitation à participer à notre recherche",
+    advertLead: "Nous construisons Vetriconn à livre ouvert.",
+    advertBody: "Dites-nous ce que vous attendez d'un site d'emploi.",
+    advertCta: "Répondre au sondage",
+
+    faqEyebrow: "FAQ",
+    faqHeadlinePrefix: "Vos questions,",
+    faqHeadlineHighlight: "nos réponses",
+    faqSeeAll: "Voir toutes les questions",
+
+    contactEyebrow: "Nous joindre",
+    contactHeadlinePrefix: "Parlez à une",
+    contactHeadlineHighlight: "vraie personne",
+    contactBody:
+      "Une question sur une offre, un coup de main avec votre compte, ou l'envie de nous dire ce qui manque : nous lisons chaque message.",
+    contactEmailLabel: "Courriel",
+    contactPhoneLabel: "Téléphone",
+    contactPhoneEnglish: "Anglais",
+    contactPhoneFrench: "Français",
+    contactHours: "Du lundi au vendredi, de 9 h à 18 h (HE)",
+    contactOfficeLabel: "Bureau",
+    contactOffice: "Ottawa (Ontario)",
+    contactNameLabel: "Nom complet",
+    contactNamePlaceholder: "Entrez votre nom complet",
+    contactEmailFieldLabel: "Courriel",
+    contactEmailPlaceholder: "Entrez votre adresse courriel",
+    contactMessageLabel: "Comment pouvons-nous vous aider?",
+    contactMessagePlaceholder: "Entrez votre message",
+    contactSubmit: "Envoyer le message",
+    contactSubmitting: "Envoi en cours...",
+    contactErrorEmpty: "Veuillez remplir tous les champs.",
+    contactErrorEmail: "Veuillez entrer une adresse courriel valide.",
+    contactSuccess: "Merci! Votre message a bien été envoyé.",
+    contactToastSuccessTitle: "Message envoyé",
+    contactToastSuccessBody:
+      "Merci de nous avoir écrit. Nous vous répondrons sous peu.",
+    contactErrorGeneric: "L'envoi du message a échoué. Veuillez réessayer.",
+    contactToastErrorTitle: "Impossible d'envoyer votre message",
+  },
+
+  About: {
+    headingPrefix: "À propos de",
+    headingBrand: "Vetriconn",
+    intro:
+      "Renforcer la main-d'oeuvre canadienne en reliant les retraités et les vétérans à des emplois flexibles, à du bénévolat et à des postes en télétravail.",
+    heroAlt1: "Vétéran qui entreprend une nouvelle carrière",
+    heroAlt2: "Personne retraitée au travail",
+    heroAlt3: "Collaboration entre professionnels",
+
+    missionEyebrow: "Notre mission",
+    missionHeadlinePrefix: "Relier l'expérience",
+    missionHeadlineHighlight: "aux occasions",
+    missionBody:
+      "Chez Vetriconn, notre mission est de renforcer la main-d'oeuvre et l'économie canadiennes en reliant les retraités et les vétérans du pays à des emplois flexibles, à du bénévolat et à des postes en télétravail. Nous croyons qu'il faut offrir un but renouvelé, de l'engagement et une communauté aux personnes qui passent du service à temps plein à la retraite.",
+    missionImageAlt: "Communauté de vétérans et de retraités",
+
+    commitmentEyebrow: "Notre engagement",
+    commitmentHeadlinePrefix: "Rendre le retour au travail",
+    commitmentHeadlineHighlight: "simple et gratifiant",
+    commitmentImageAlt: "Des emplois qui ont du sens",
+    commitment1:
+      "Mettre en avant des offres d'emploi conçues expressément pour les retraités et les vétérans.",
+    commitment2:
+      "Automatiser les correspondances d'emploi selon l'expérience et les intérêts de chaque personne.",
+    commitment3:
+      "Promouvoir les occasions d'engagement communautaire et de bénévolat.",
+    commitmentClosing:
+      "En aidant les retraités et les vétérans à trouver un but, un revenu et des liens, Vetriconn contribue à combler les pénuries de main-d'oeuvre et à bâtir une main-d'oeuvre canadienne plus forte et plus inclusive.",
+
+    benefitsEyebrow: "Pourquoi Vetriconn",
+    benefitsHeadlinePrefix: "Ce que vous obtenez avec",
+    benefitsHeadlineHighlight: "Vetriconn",
+    benefitsBody:
+      "Voyez comment notre plateforme rend la recherche d'occasions utiles plus simple, plus personnalisée et plus porteuse.",
+
+    ctaHeadlinePrefix: "Prêt à",
+    ctaHeadlineHighlight: "commencer",
+    ctaBody:
+      "Conçu pour les retraités et les vétérans canadiens qui cherchent un but, un revenu et des liens, selon leurs propres conditions.",
+    ctaButton: "Créer votre compte gratuit",
+  },
+
+  Faq: {
+    eyebrow: "FAQ",
+    headingPrefix: "Foire aux",
+    headingHighlight: "questions",
+    intro:
+      "Quelque chose vous bloque? Nous sommes là pour vous aider : toutes les questions et leurs réponses au même endroit.",
+    stillHaveQuestions: "D'autres questions?",
+    stillHaveQuestionsBody:
+      "Notre équipe de soutien est toujours heureuse d'aider. Écrivez-nous ou appelez-nous et nous vous répondrons dès que possible.",
+    createAccount: "Créer un compte",
+
+    q1: "Qu'est-ce que Vetriconn?",
+    a1: "Vetriconn est un site d'emploi canadien qui relie les retraités et les vétérans à des emplois rémunérés et à du bénévolat.",
+    q2: "Qui peut utiliser Vetriconn?",
+    a2: "Tout le monde. Vetriconn est conçu pour les vétérans, les retraités et les adultes plus âgés qui retournent au travail, mais il n'y a aucune exigence d'âge : si les postes offerts ici vous conviennent, vous êtes bienvenu.",
+    q3: "Est-ce qu'il y a des frais pour utiliser Vetriconn?",
+    a3: "Non. La recherche, les candidatures et la publication d'offres sont gratuites.",
+    q4: "Quels types d'occasions trouve-t-on ici?",
+    a4: "Des emplois à temps partiel, à temps plein, contractuels et saisonniers, ainsi que du bénévolat, à distance, en mode hybride ou sur place.",
+    q5: "Je n'ai pas travaillé depuis des années. Puis-je quand même postuler?",
+    a5: "Tout à fait. Beaucoup d'employeurs sur Vetriconn apprécient votre expérience, votre leadership et votre fiabilité, peu importe l'interruption.",
+    q6: "Comment fonctionnent les correspondances d'emploi?",
+    a6: "Votre tableau de bord recommande des emplois d'après le titre de poste, le secteur et le lieu indiqués dans votre profil, et vous pouvez enregistrer une recherche pour recevoir par courriel les nouveaux emplois correspondants.",
+    q7: "Je ne suis pas à l'aise avec la technologie. Puis-je quand même utiliser Vetriconn?",
+    a7: "Vetriconn est conçu pour être simple et facile à lire. Si vous restez bloqué, écrivez-nous par le formulaire de contact et une personne vous aidera.",
+    q8: "Puis-je naviguer de façon anonyme ou masquer mon profil?",
+    a8: "Oui. Dans vos paramètres de confidentialité, vous pouvez rendre votre profil visible à tous, aux employeurs seulement, ou à personne. Naviguer n'exige jamais un profil visible.",
+  },
+
+  Privacy: {
+    title: "Politique de confidentialité",
+    lastUpdated: "Dernière mise à jour : {date}",
+    intro:
+      "Vetriconn met en lien les retraités et les vétérans du Canada avec des emplois rémunérés et du bénévolat. Cette page explique ce que nous recueillons, pourquoi, qui peut y accéder, combien de temps nous le conservons et ce que vous pouvez nous demander d'en faire.",
+
+    collectHeading: "Ce que nous recueillons",
+    givenHeading: "Ce que vous nous fournissez",
+    given1:
+      "Votre nom, votre adresse courriel et votre mot de passe à la création de votre compte. Les mots de passe sont conservés uniquement sous forme d'empreinte et nous ne pouvons pas les lire.",
+    given2:
+      "Votre profil : numéro de téléphone, lieu, titre de poste, secteur, années d'expérience et compétences.",
+    given3:
+      "Les fichiers que vous téléversez, comme un curriculum vitae ou des attestations.",
+    given4:
+      "Les candidatures que vous envoyez, les brouillons que vous enregistrez, les emplois et les recherches que vous enregistrez, ainsi que les entrées de votre suivi de candidatures.",
+    given5:
+      "Les messages que vous échangez avec les employeurs par la plateforme.",
+    given6:
+      "Tout ce que vous publiez dans les espaces communautaires, ainsi que tout signalement que vous déposez.",
+    given7:
+      "Les demandes de soutien que vous ouvrez, et si vous avez consenti aux courriels de marketing.",
+
+    automaticHeading: "Ce qui est enregistré automatiquement",
+    automatic1:
+      "Les événements de sécurité liés à votre compte : connexions, tentatives de connexion échouées, déconnexions, changements de mot de passe et d'adresse courriel, chacun avec l'adresse IP et le navigateur utilisés. Ils existent pour que vous et nous puissions savoir si quelqu'un d'autre a accédé à votre compte.",
+    automatic2:
+      "Si vous acceptez les statistiques, le site d'où vous arrivez, toute étiquette de campagne présente dans le lien, et les pages que vous ouvrez. La <cookies>politique sur les témoins</cookies> en donne la liste complète. Si vous refusez, rien de tout cela n'est enregistré.",
+
+    whyHeading: "Pourquoi nous le recueillons",
+    why1:
+      "Pour offrir le service que vous avez demandé : vous proposer des postes, vous permettre de postuler et permettre aux employeurs de vous répondre.",
+    why2:
+      "Pour protéger les comptes et enquêter sur les usages abusifs.",
+    why3: "Pour répondre à vos demandes de soutien.",
+    why4:
+      "Pour vous envoyer les courriels que vous avez demandés. Les courriels de marketing sont distincts et facultatifs, et les refuser n'a aucune incidence sur votre compte.",
+    why5:
+      "Pour comprendre où les gens nous découvrent, afin de joindre davantage de personnes à qui ce service est destiné. C'est la seule finalité qui dépend de votre consentement.",
+
+    whoHeading: "Qui peut y accéder",
+    who1:
+      "Les employeurs voient ce que vous choisissez de leur envoyer. Lorsque vous postulez, cela signifie votre candidature et les renseignements de profil qui y sont joints. Vos paramètres de confidentialité déterminent la visibilité de votre profil le reste du temps.",
+    who2:
+      "Notre personnel de soutien et de modération peut voir les détails de votre compte et le nombre de vos activités, par exemple combien de candidatures vous avez envoyées. Il ne peut pas lire vos messages ni vos publications communautaires depuis la console d'administration. Lire une conversation exige une action de modération, qui est consignée au nom de la personne qui l'a effectuée.",
+    who3:
+      "Les rapports statistiques sont uniquement agrégés et ne sont accessibles qu'aux administrateurs principaux. Aucun rapport ne renvoie une ligne individuelle.",
+    who4:
+      "Nous ne vendons pas vos renseignements et nous ne les communiquons pas à des annonceurs.",
+
+    retentionHeading: "Combien de temps nous le conservons",
+    retention1:
+      "Les renseignements de votre compte : jusqu'à ce que vous supprimiez votre compte.",
+    retention2:
+      "Les événements de sécurité : 180 jours, puis suppression automatique.",
+    retention3: "Les statistiques : 90 jours, puis suppression automatique.",
+    retention4:
+      "Les brouillons de candidature que vous n'envoyez jamais : 90 jours.",
+    retention5:
+      "Les archives d'exportation de données que vous demandez : elles expirent après un court délai et le lien de téléchargement ne sert qu'une fois.",
+
+    rightsHeading: "Vos droits",
+    rightsIntro:
+      "En vertu de la loi fédérale canadienne (la LPRPDE) et des lois provinciales sur la protection des renseignements personnels, dont la Loi 25 du Québec, vous pouvez demander à consulter ce que nous détenons à votre sujet, à le corriger ou à le faire supprimer.",
+    rights1:
+      "<b>Le consulter.</b> Les paramètres de votre compte comprennent une exportation de données, qui produit une archive de tout ce que nous détenons à votre sujet et vous en envoie le lien par courriel.",
+    rights2:
+      "<b>Le corriger.</b> La plus grande partie est modifiable directement dans votre profil et vos paramètres.",
+    rights3:
+      "<b>Le supprimer.</b> Vous pouvez désactiver votre compte depuis vos paramètres. Écrivez-nous si vous souhaitez qu'il soit entièrement supprimé plutôt que désactivé.",
+    rights4:
+      "<b>Retirer votre consentement.</b> Effacer les données du site dans votre navigateur réinitialise votre choix sur les statistiques et le site vous posera la question de nouveau. Les courriels de marketing ont leur propre paramètre et un lien de désabonnement dans chaque message.",
+
+    straightHeading: "Ce que nous voulons dire clairement",
+    straight1:
+      "<b>Les statistiques utilisent un identifiant rotatif.</b> Pour pouvoir compter le nombre de personnes distinctes qui ont visité le site plutôt que le nombre de pages consultées, chaque visite porte un code court dérivé de votre compte ou de votre adresse réseau. Il change chaque jour, il ne peut donc pas servir à vous suivre d'un jour à l'autre, et il n'est pas conservé avec votre nom. Savoir si ce code constitue un renseignement personnel au sens de la loi canadienne est une question que nous avons soumise à un examen qualifié plutôt que d'y répondre nous-mêmes.",
+    straight2:
+      "<b>La journalisation de sécurité n'est pas facultative.</b> Les événements de connexion sont enregistrés que vous acceptiez les statistiques ou non, parce qu'ils servent à protéger votre compte et non à mesurer l'achalandage.",
+    straight3:
+      "<b>Où vos données résident.</b> Nos serveurs et notre base de données sont hébergés chez des fournisseurs à l'extérieur du Canada, ce qui signifie que vos renseignements peuvent être conservés ou traités à l'étranger et assujettis aux lois de ces pays.",
+
+    changesHeading: "Modifications",
+    changes1:
+      "Si nous changeons ce que nous recueillons ou pourquoi, nous mettrons cette page et sa date à jour. Si le changement exige votre consentement, nous vous le demanderons de nouveau plutôt que de le présumer.",
+
+    contactHeading: "Nous joindre",
+    contact1:
+      "Pour toute demande concernant vos renseignements, ou pour vous plaindre de la façon dont nous les avons traités, écrivez-nous par le <contact>formulaire de contact</contact>. Si notre réponse ne vous satisfait pas, vous pouvez porter plainte au Commissariat à la protection de la vie privée du Canada, ou à la Commission d'accès à l'information si vous êtes au Québec.",
+  },
+
+  Cookies: {
+    title: "Politique sur les témoins",
+    lastUpdated: "Dernière mise à jour : {date}",
+    intro:
+      "Cette politique explique comment Vetriconn utilise les témoins (aussi appelés cookies) et les technologies semblables lorsque vous visitez notre site, pourquoi nous les utilisons et comment vous pouvez les contrôler. Elle fait partie de notre <privacy>politique de confidentialité</privacy>. Veuillez la lire avec ce document.",
+
+    whatHeading: "Qu'est-ce qu'un témoin?",
+    what1:
+      "Un témoin est un petit fichier texte qu'un site enregistre sur votre ordinateur ou votre téléphone lors de votre visite. Il permet au site de retenir certaines choses à votre sujet, comme le fait que vous êtes connecté ou la façon dont vous préférez voir la page, pour que vous n'ayez pas à les régler de nouveau à chaque page.",
+    what2:
+      "Les sites utilisent aussi des technologies semblables qui fonctionnent de la même manière mais conservent l'information dans votre navigateur plutôt que dans un témoin. Lorsque cette politique dit témoins, elle désigne les deux.",
+
+    consentHeading: "Votre consentement",
+    consent1:
+      "À votre première visite, nous vous demandons si vous acceptez les témoins de statistiques. Rien de facultatif n'est conservé avant votre réponse. Si vous acceptez, nous déposons les témoins décrits sous Témoins de statistiques ci-dessous. Si vous refusez, nous ne le faisons pas, et le site fonctionne normalement sans eux.",
+    consent2:
+      "Un petit nombre de témoins sont nécessaires au fonctionnement même du site, et ceux-là sont déposés quelle que soit votre réponse. Ils sont décrits sous Témoins nécessaires ci-dessous. Nous ne pouvons pas offrir le service sans eux, ils ne font donc pas partie du choix.",
+
+    withdrawHeading: "Retirer votre consentement",
+    withdraw1:
+      "Vous pouvez changer d'avis à tout moment en effaçant les témoins et les données de ce site dans les paramètres de votre navigateur. Cela supprime votre réponse enregistrée avec tout le reste, et nous vous poserons la question de nouveau à votre prochaine visite.",
+
+    whyHeading: "Pourquoi nous utilisons des témoins",
+    whyIntro: "Nous utilisons des témoins pour :",
+    why1: "Vous garder connecté lorsque vous passez d'une page à l'autre",
+    why2:
+      "Retenir la façon dont vous préférez lire le site, par exemple un texte plus grand ou un contraste plus élevé",
+    why3:
+      "Retenir votre réponse à cette question sur les témoins pour ne pas vous la poser sans cesse",
+    why4:
+      "Comprendre de quels sites les gens arrivent, pour savoir où joindre davantage de vétérans et de retraités",
+    whyClosing:
+      "Nous n'utilisons pas de témoins pour la publicité. Nous ne vendons pas ce qu'ils enregistrent et nous ne permettons à aucune autre entreprise de déposer des témoins par notre site.",
+
+    setHeading: "Les témoins que nous déposons",
+    necessaryHeading: "Témoins nécessaires",
+    necessary1:
+      "<b>La connexion.</b> Lorsque vous vous connectez, nous déposons un témoin qui vous garde connecté pendant que vous naviguez sur le site. Il est lisible uniquement par nos serveurs, jamais par les scripts qui s'exécutent dans la page, et il se termine à son expiration ou à votre déconnexion.",
+    necessary2:
+      "<b>Vos réglages de lecture.</b> Si vous modifiez la taille du texte ou le contraste, nous enregistrons ce choix pour que le site ait la même apparence la prochaine fois. Il demeure jusqu'à ce que vous l'effaciez.",
+    necessary3:
+      "<b>Votre choix sur les témoins.</b> Nous enregistrons votre réponse à la question ci-dessus pour ne pas la reposer à chaque page. Elle demeure jusqu'à ce que vous l'effaciez.",
+
+    analyticsHeading: "Témoins de statistiques",
+    analytics1:
+      "Ceux-ci ne sont déposés que si vous les acceptez. Ils nous permettent d'enregistrer de quel site vous venez, toute étiquette de campagne présente dans le lien que vous avez suivi, et les pages que vous ouvrez, afin de savoir lesquels de nos efforts joignent réellement des gens. L'un d'eux indique simplement que votre visite a déjà été comptée, pour qu'une même visite ne soit pas enregistrée deux fois, et il se termine à la fermeture de l'onglet.",
+    analytics2:
+      "Ce qu'ils enregistrent est conservé 90 jours, puis supprimé automatiquement. Nous ne conservons pas votre adresse IP ni la chaîne d'identification de votre navigateur, et lorsqu'une adresse Web est enregistrée, nous ne gardons que le domaine, pas la page complète.",
+
+    disablingHeading: "Désactiver les témoins",
+    disabling1:
+      "Vous pouvez bloquer ou supprimer les témoins dans les paramètres de votre navigateur. Chaque navigateur est différent, consultez donc son menu d'aide pour savoir comment faire. Bloquer tous les témoins touche la plupart des sites que vous visitez, pas seulement celui-ci, et sur ce site cela vous empêchera de vous connecter et fera perdre vos réglages de lecture.",
+    disabling2:
+      "Si vous voulez seulement bloquer les témoins facultatifs, il suffit de refuser quand nous posons la question, ou d'effacer les données de ce site et de refuser la prochaine fois.",
+
+    changesHeading: "Modifications de cette politique",
+    changes1:
+      "Si nous commençons à utiliser des témoins pour une raison qui n'est pas décrite ici, nous mettrons cette page et sa date à jour, et nous demanderons votre consentement de nouveau là où la loi l'exige.",
+
+    contactHeading: "Nous joindre",
+    contact1:
+      "Si vous avez une question sur cette politique ou sur ce que nous détenons à votre sujet, écrivez-nous par le <contact>formulaire de contact</contact>. Notre <privacy>politique de confidentialité</privacy> couvre les renseignements que vous nous fournissez directement, comme votre profil et vos candidatures.",
+  },
+
+  Jobs: {
+    heroHeadlineLead: "Trouvez le",
+    heroHeadlineUnderline: "poste qui vous convient",
+    heroHeadlineFor: "pour",
+    heroHeadlineHighlight: "l'expérience que vous apportez",
+    heroBody:
+      "Parcourez des offres d'emploi vérifiées pour les vétérans et les retraités du Canada, des postes flexibles qui correspondent à votre expérience, à vos compétences et à votre mode de vie.",
+    heroAlt1: "Professionnel au travail à son bureau",
+    heroAlt2: "Professionnel d'expérience en collaboration",
+    heroAlt3: "Vétéran dans un cadre professionnel",
+
+    openRolesEyebrow: "Postes à pourvoir",
+    resultsFor: 'Résultats pour "{query}"',
+    recentlyPosted: "Publiés récemment",
+    loadFailedShort: "Impossible de charger les emplois pour le moment.",
+    opportunityCount:
+      "{count, plural, =0 {Aucune occasion offerte} one {# occasion offerte} other {# occasions offertes}}",
+
+    searchPlaceholder: "Chercher par poste, entreprise ou mot-clé",
+    searchAriaLabel: "Chercher des emplois",
+    searchSubmit: "Chercher",
+    searchingMore:
+      "Nous consultons d'autres sources pour cette recherche. Les nouvelles offres apparaîtront quand vous actualiserez la page, ou relancez la recherche dans un moment.",
+
+    listAriaLabel: "Offres d'emploi",
+    loadingJobs: "Chargement des emplois",
+    cardAriaLabel: "{role} chez {company}",
+    locationFallback: "Canada",
+
+    emptyLoadFailed: "Impossible de charger les emplois en ce moment",
+    emptyLoadFailedBody:
+      "Un problème est survenu de notre côté. Veuillez réessayer dans un moment.",
+    emptyNoMatch: 'Aucun emploi ne correspond à "{query}"',
+    emptyNoMatchBody:
+      "Essayez un autre mot, ou parcourez tout ce qui est offert.",
+    emptyNone: "Aucun emploi offert en ce moment",
+    emptyNoneBody:
+      "Revenez bientôt, de nouvelles occasions sont publiées régulièrement.",
+    browseAll: "Voir tous les emplois",
+
+    paginationAriaLabel: "Pages de la liste d'emplois",
+    previous: "Précédent",
+    next: "Suivant",
+    pageOf: "Page {page} sur {total}",
+
+    ctaHeading: "Prêt à passer à l'étape suivante?",
+    ctaBody:
+      "Créez votre compte Vetriconn gratuit pour voir tous les détails des postes, enregistrer des offres et postuler en un seul clic.",
+    alreadyHaveAccount: "Vous avez déjà un compte?",
+  },
+
+  JobDetail: {
+    notFoundTitle: "Emploi introuvable",
+    notFoundBody:
+      "Cette offre n'est plus disponible. Les offres sont retirées lorsqu'un poste est pourvu ou qu'il expire.",
+    backToJobs: "Voir les emplois offerts",
+    metaNotFoundTitle: "Emploi introuvable",
+    metaNotFoundDescription:
+      "L'emploi que vous cherchez n'existe pas ou a été retiré.",
+  },
+
+  Terms: {
+    title: "Conditions d'utilisation",
+    effectiveAndUpdated:
+      "En vigueur le {effective}. Dernière mise à jour : {updated}.",
+    intro1:
+      "Ces conditions s'appliquent à toute personne qui utilise Vetriconn. Les sections A, B et C portent respectivement sur les chercheurs d'emploi, les employeurs et les diffuseurs : la plupart des lecteurs n'ont besoin que de celle qui les décrit, en plus de la section D, qui s'applique à tous. Lorsqu'une section qui vous concerne entre en conflit avec la section D, votre section a préséance.",
+    intro2:
+      "Deux documents complémentaires sont mentionnés tout au long du texte et font partie de ce que vous acceptez : la <privacy>politique de confidentialité</privacy> et la <cookies>politique sur les témoins</cookies>.",
+    contentsHeading: "Sommaire",
+    onThisPage: "Sur cette page",
+    englishOnlyNotice:
+      "Les conditions ci-dessous sont présentées en anglais. Il s'agit du texte juridique tel qu'il nous a été fourni, et c'est la version anglaise qui fait foi. Si vous souhaitez de l'aide pour comprendre ces conditions, écrivez-nous par le formulaire de contact et une personne les parcourra avec vous.",
+    footerQuestions:
+      "Pour toute question sur ces conditions, écrivez-nous par le <contact>formulaire de contact</contact>. Si vous avez besoin d'aide pour lire cette page avec une technologie d'assistance, appelez-nous au <phone>1-647-889-9542</phone> ou écrivez à <email>accessibility@VetriConn.com</email>.",
+  },
+
+  Auth: {
+    signInAside: "Bon retour dans la communauté <brand>Vetriconn</brand>",
+    signInHeading: "Bon retour",
+    signInBody:
+      "Connectez-vous pour accéder à votre compte et trouver des occasions.",
+    sessionExpired:
+      "Votre session a expiré. Veuillez vous reconnecter pour continuer.",
+    unverifiedNotice:
+      "Votre adresse courriel n'est pas encore vérifiée. Cherchez le lien de vérification dans votre boîte de réception, ou nous pouvons vous en envoyer un nouveau.",
+    resendSent:
+      "Envoyé. Vérifiez votre boîte de réception (et votre dossier de courrier indésirable).",
+    resendSending: "Envoi en cours...",
+    resend: "Renvoyer le courriel de vérification",
+    resendFailedTitle: "Impossible de renvoyer le courriel",
+    resendFailedBody: "Veuillez réessayer dans un moment.",
+    emailLabel: "Courriel",
+    emailPlaceholder: "vous@exemple.com",
+    emailHelperSignIn: "Utilisez le courriel avec lequel vous vous êtes inscrit.",
+    passwordLabel: "Mot de passe",
+    passwordPlaceholder: "Entrez votre mot de passe",
+    forgotPassword: "Mot de passe oublié?",
+    rememberMe: "Se souvenir de moi sur cet appareil",
+    signingIn: "Connexion en cours...",
+    signInSubmit: "Se connecter",
+    newHere: "Nouveau sur Vetriconn?",
+    createFreeAccount: "Créer un compte gratuit",
+    createFreeAccountNote: "Quelques minutes suffisent pour commencer",
+    trustSecure: "Connexion sécurisée",
+    trustPrivacy: "Confidentialité protégée",
+    checkDetailsTitle: "Vérifiez vos renseignements",
+    checkDetailsBody: "Veuillez corriger les erreurs et réessayer",
+    loginFailedTitle: "La connexion a échoué",
+    loginFailedBody: "La connexion a échoué",
+
+    forgotHeading: "Mot de passe oublié?",
+    forgotBody:
+      "Entrez le courriel de votre compte et nous vous enverrons un lien pour en définir un nouveau.",
+    forgotEmailHelper:
+      "Utilisez le même courriel que pour vous connecter.",
+    forgotEmailEmpty: "Entrez le courriel avec lequel vous vous connectez.",
+    forgotEmailInvalid: "Cette adresse courriel ne semble pas valide.",
+    forgotSending: "Envoi en cours...",
+    forgotSubmit: "Envoyer le lien de réinitialisation",
+    forgotSentHeadingInbox: "Vérifiez votre boîte de réception",
+    forgotSentBody:
+      "Si un compte existe pour <address>{email}</address>, nous avons envoyé un lien pour réinitialiser votre mot de passe. Il expire dans une heure.",
+    forgotSentSpam:
+      "Toujours rien? Vérifiez votre dossier de courrier indésirable avant de réessayer.",
+    backToSignIn: "Retour à la connexion",
+    useDifferentEmail: "Utiliser un autre courriel",
+    forgotToastTitle: "Demande traitée",
+    forgotToastBody:
+      "Si un compte existe avec ce courriel, un lien de réinitialisation est en route.",
+    forgotFailedTitle: "La demande a échoué",
+    forgotFailedBody: "Veuillez réessayer dans un moment.",
+
+    resetHeading: "Réinitialiser votre mot de passe",
+    resetBody: "Entrez un nouveau mot de passe sécuritaire pour votre compte.",
+    resetInvalidLink:
+      "Ce lien de réinitialisation n'est pas valide. Veuillez en demander un nouveau.",
+    resetSuccessInline:
+      "Mot de passe réinitialisé. Redirection vers la connexion...",
+    newPasswordLabel: "Nouveau mot de passe",
+    newPasswordPlaceholder: "Entrez votre nouveau mot de passe",
+    confirmPasswordLabel: "Confirmer le nouveau mot de passe",
+    confirmPasswordPlaceholder: "Entrez de nouveau votre nouveau mot de passe",
+    resetting: "Réinitialisation...",
+    resetSubmit: "Réinitialiser le mot de passe",
+    resetToastTitle: "Mot de passe réinitialisé",
+    resetToastBody:
+      "Votre mot de passe a été réinitialisé. Vous pouvez maintenant vous connecter.",
+    resetFailedTitle: "Impossible de réinitialiser votre mot de passe",
+    resetFailedGeneric: "Impossible de réinitialiser le mot de passe",
+
+    pwTooShort: "Le mot de passe doit compter au moins 8 caractères",
+    pwNeedsUpper: "Le mot de passe doit contenir une majuscule",
+    pwNeedsLower: "Le mot de passe doit contenir une minuscule",
+    pwNeedsNumber: "Le mot de passe doit contenir un chiffre",
+    pwNeedsSymbol: "Le mot de passe doit contenir un caractère spécial",
+    pwMismatch: "Les mots de passe ne correspondent pas",
+  },
+
+  Signup: {
+    aside: "Joignez la communauté <brand>Vetriconn</brand>",
+    alreadyHaveAccount: "Vous avez déjà un compte?",
+    agreeTo:
+      "En vous inscrivant, vous acceptez nos <terms>conditions d'utilisation</terms> et notre <privacy>politique de confidentialité</privacy>",
+
+    stepOf: "Étape {current} sur {total} : {name}",
+    back: "Retour",
+    continueLabel: "Continuer",
+    skipForNow: "Passer pour l'instant",
+
+    step1Title: "Créez votre compte",
+    step1Subtitle: "Vos renseignements sont en sécurité avec nous",
+    fullName: "Nom complet",
+    fullNamePlaceholder: "Entrez votre nom complet",
+    emailAddress: "Adresse courriel",
+    emailAddressPlaceholder: "Entrez votre adresse courriel",
+    emailTaken: "Un compte existe déjà avec ce courriel",
+    password: "Mot de passe",
+    passwordPlaceholder: "Créez un mot de passe",
+    confirmPassword: "Confirmer le mot de passe",
+    confirmPasswordPlaceholder: "Confirmez votre mot de passe",
+
+    marketingOptIn:
+      "M'envoyer de temps à autre des nouvelles de Vetriconn et de l'embauche au Canada.",
+    marketingOptInNote:
+      "Facultatif. Vous recevrez de toute façon les messages concernant vos candidatures, vos offres et votre compte, et vous pouvez les arrêter à tout moment.",
+    step2Title: "Comment les employeurs peuvent-ils vous joindre?",
+    step2Subtitle:
+      "Cela nous aide à vous proposer des occasions près de chez vous.",
+    phoneNumber: "Numéro de téléphone",
+    phoneHelper:
+      "Les employeurs peuvent l'utiliser pour vous joindre au sujet d'une occasion.",
+    regionProvince: "Province",
+    regionState: "État",
+    regionProvinceOrState: "Province ou État",
+    regionPlaceholder: "Sélectionnez votre {region}",
+    regionOptional: "Facultatif",
+    city: "Ville",
+    cityPlaceholder: "Entrez votre ville",
+
+    step3Title: "Parlez-nous de votre expérience de travail",
+    step3Subtitle:
+      "Cela nous aide à trouver les occasions qui vous conviennent. Vous pourrez toujours le modifier plus tard.",
+    jobTitle: "Titre de votre poste le plus récent",
+    jobTitlePlaceholder: "Par exemple : infirmière autorisée, gérant de magasin",
+    industry: "Domaine de compétence ou secteur",
+    industryPlaceholder: "Sélectionnez votre secteur",
+    industryHelper: "Dans quel domaine avez-vous le plus d'expérience?",
+    yearsOfExperience: "Années d'expérience",
+    yearsOfExperiencePlaceholder: "Sélectionnez votre niveau d'expérience",
+
+    createFailedTitle: "Impossible de créer votre compte",
+    createFailedBody:
+      "Veuillez vérifier vos renseignements et réessayer.",
+    unexpectedTitle: "Une erreur est survenue",
+    unexpectedBody: "Une erreur inattendue est survenue. Veuillez réessayer.",
+
+    verifyHeading: "Vérifiez votre courriel pour terminer votre inscription",
+    verifySentTo:
+      "Nous avons envoyé un lien de vérification à <address>{email}</address>",
+    verifySentToFallback:
+      "Nous avons envoyé un lien de vérification à votre adresse courriel",
+    verifyPoint1:
+      "Cliquez sur le lien de vérification dans votre courriel pour créer et activer votre compte",
+    verifyPoint2:
+      "Vérifiez votre dossier de courrier indésirable si vous ne le voyez pas dans votre boîte de réception",
+    verifyPoint3: "Le lien expire après 24 heures",
+    verifyPoint4:
+      "Vous serez redirigé automatiquement une fois la vérification faite",
+    notReceived: "Vous n'avez pas reçu le courriel?",
+    maxAttempts:
+      "Nombre maximal de renvois atteint. Veuillez joindre le <support>soutien</support> pour obtenir de l'aide.",
+    resendAvailableIn: "Nouvel envoi possible dans <time>{time}</time>",
+    attempts: "Tentatives : {used}/{max}",
+    resending: "Envoi en cours...",
+    resendVerification: "Renvoyer le courriel de vérification",
+    alreadyVerified: "Déjà vérifié? Passer à la connexion",
+    needHelp:
+      "Besoin d'aide? Joignez notre <support>équipe de soutien</support>",
+    verifiedTitle: "Courriel vérifié",
+    verifiedBody: "Redirection vers la connexion...",
+    tooManyTitle: "Trop de tentatives",
+    tooManyBody:
+      "Vous avez atteint la limite de renvois. Veuillez joindre le soutien si vous avez besoin d'aide.",
+    resentTitle: "Courriel envoyé",
+    resentBody:
+      "Le courriel de vérification a été renvoyé. Veuillez vérifier votre boîte de réception.",
+    resendFailedTitle: "Impossible de renvoyer le courriel",
+    resendFailedBody: "Veuillez réessayer dans quelques instants.",
+  },
+
+  CookieConsent: {
+    title: "Nous utilisons des témoins",
+    body:
+      "Certains vous gardent connecté et retiennent vos réglages de lecture. D'autres nous permettent de voir de quel site vous venez, pour savoir où joindre davantage de vétérans et de retraités. Consultez notre <policy>politique sur les témoins</policy>.",
+    necessaryTitle: "Strictement nécessaires",
+    necessaryBody:
+      "Votre session de connexion, vos réglages de taille de texte et de contraste, et ce choix. Le site ne peut pas fonctionner sans eux.",
+    alwaysActive: "Toujours actifs",
+    analyticsTitle: "Statistiques",
+    analyticsBody:
+      "De quel site vous arrivez et quelles pages vous ouvrez. Conservées 90 jours, jamais vendues, aucun tiers.",
+    allowAnalytics: "Autoriser les statistiques",
+    managePreferences: "Gérer les préférences",
+    savePreferences: "Enregistrer les préférences",
+    decline: "Refuser",
+    accept: "Accepter",
+  },
+
+  Errors: {
+    notFoundHeading: "Page introuvable",
+    notFoundBody:
+      "Désolé, la page que vous cherchez n'existe pas ou a été déplacée.",
+    goHome: "Retour à l'accueil",
+    goBack: "Page précédente",
+    errorHeading: "Une erreur est survenue",
+    errorBody:
+      "La page a rencontré un problème de notre côté. Vos données sont en sécurité et un nouvel essai règle habituellement la situation.",
+    tryAgain: "Réessayer",
+  },
+};
+
+export default fr;

@@ -2,12 +2,14 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Image from "next/image";
+import { useTranslations } from "next-intl";
 import DottedBox from "@/public/images/dotted_box.svg";
 
+/** Paths only. The alt text is copy and comes from the catalogue below. */
 const COLLAGE_IMAGES = [
-  { src: "/images/hero/4.jpg", alt: "Veteran finding new career" },
-  { src: "/images/hero/5.jpg", alt: "Retiree at work" },
-  { src: "/images/hero/6.jpg", alt: "Professional collaboration" },
+  "/images/hero/4.jpg",
+  "/images/hero/5.jpg",
+  "/images/hero/6.jpg",
 ] as const;
 
 const CAROUSEL_INTERVAL_MS = 5000;
@@ -18,6 +20,7 @@ const CAROUSEL_INTERVAL_MS = 5000;
  * the rotation, hover/user pause, and the reduced-motion gate.
  */
 export const HeroCarousel = () => {
+  const t = useTranslations("Home");
   const [activeImageIndex, setActiveImageIndex] = useState(0);
   // Hover-pause and the user's explicit pause are separate: leaving the
   // carousel with the mouse must not restart a rotation someone stopped.
@@ -51,7 +54,7 @@ export const HeroCarousel = () => {
           onMouseLeave={() => setIsHoverPaused(false)}
           role="region"
           aria-roledescription="carousel"
-          aria-label="Photos of people at work"
+          aria-label={t("carouselLabel")}
         >
           {/* Out of sight until the carousel is hovered or the button is
               keyboard-focused — but never hidden while paused, or the resume
@@ -64,7 +67,7 @@ export const HeroCarousel = () => {
               isUserPaused ? "opacity-100" : "opacity-0 group-hover:opacity-100 pointer-coarse:opacity-60"
             }`}
             aria-label={
-              isUserPaused ? "Resume image rotation" : "Pause image rotation"
+              isUserPaused ? t("carouselResume") : t("carouselPause")
             }
           >
             {isUserPaused ? (
@@ -91,9 +94,9 @@ export const HeroCarousel = () => {
 
           {/* Carousel frame */}
           <div className="absolute inset-0 md:inset-2 rounded-2xl overflow-hidden shadow-xl z-4 bg-white">
-            {COLLAGE_IMAGES.map((image, index) => (
+            {COLLAGE_IMAGES.map((src, index) => (
               <div
-                key={image.src}
+                key={src}
                 className={`absolute inset-0 transition-opacity duration-500 ${
                   index === activeImageIndex
                     ? "opacity-100 pointer-events-auto"
@@ -102,8 +105,10 @@ export const HeroCarousel = () => {
                 aria-hidden={index !== activeImageIndex}
               >
                 <Image
-                  src={image.src}
-                  alt={image.alt}
+                  src={src}
+                  // One key per slide rather than an array, so a missing
+                  // French alt is a compile error like every other string.
+                  alt={t(`carouselAlt${index + 1}` as "carouselAlt1")}
                   fill
                   className="object-cover w-full h-full"
                   sizes="(max-width: 80em) 92vw, 40vw"

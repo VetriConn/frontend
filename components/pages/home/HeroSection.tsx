@@ -1,17 +1,33 @@
-import Link from "next/link";
 import BrushUnderline from "@/components/ui/BrushUnderline";
 import { HeroCarousel } from "./HeroCarousel";
 import { HiOutlineArrowRight } from "react-icons/hi2";
 import DottedBox from "@/public/images/dotted_box.svg";
+import { getTranslations } from "next-intl/server";
+// NextLink for the dashboard, which sits outside the locale segment; the
+// locale-aware Link for the translated routes.
+import NextLink from "next/link";
+import { Link } from "@/i18n/navigation";
 
-// The copy column is static — it renders on the server; only the carousel
+// The copy column is static, it renders on the server; only the carousel
 // column (HeroCarousel) hydrates.
-export const HeroSection = () => {
+export const HeroSection = async () => {
+  const t = await getTranslations("Home");
+  const tCommon = await getTranslations("Common");
+
+  // The four work types, read from Common because the home hero, the "who
+  // it's for" band and the /about mission line all state the same list.
+  const workTypes = [
+    tCommon("partTime"),
+    tCommon("fullTime"),
+    tCommon("volunteer"),
+    tCommon("remoteAndOnSite"),
+  ];
+
   return (
     // The two-column treatment starts at xl, not lg.
     //
     // The copy column is 47% of the container, so at lg (1024) it is 411px
-    // holding a 52px headline - four lines for six words, beside a paragraph
+    // holding a 52px headline, four lines for six words, beside a paragraph
     // squeezed to three. Widening did not fix it either: the headline is
     // clamped against vw, so type and column grew together and it stayed four
     // lines at 1280. Stacked, the same headline gets the full ~912px and
@@ -31,16 +47,26 @@ export const HeroSection = () => {
       <div className="flex flex-col xl:flex-row items-center justify-between gap-10 xl:gap-16 relative w-full max-w-[1600px] mx-auto px-[5%] md:px-10 lg:px-14 xl:text-left text-center">
         <div className="w-full xl:w-[47%] max-w-2xl relative">
           {/* One emphasis device. The words carried italic AND an underline AND
-              a colour before - and the underline read as a link. */}
+              a colour before, and the underline read as a link.
+
+              The headline is assembled from six catalogue keys rather than one
+              string with inline tags, because French puts the pieces in a
+              different order: "Relier les retraités et les vétérans à un
+              travail qui a du sens". A single string with embedded markup
+              would have locked in the English word order. */}
           <h1 className="font-lato text-[clamp(2.25rem,1.2rem+3.6vw,3.25rem)] xl:text-[clamp(2.5rem,1.2rem+3vw,4.25rem)] leading-[1.05] tracking-[-0.025em] font-bold text-text mb-6">
-            Reconnecting <BrushUnderline>retirees</BrushUnderline> and{" "}
-            <BrushUnderline>veterans</BrushUnderline> through{" "}
-            <span className="text-primary">purposeful work</span>
+            {t("heroHeadline.lead")}{" "}
+            <BrushUnderline>{t("heroHeadline.retirees")}</BrushUnderline>{" "}
+            {t("heroHeadline.and")}{" "}
+            <BrushUnderline>{t("heroHeadline.veterans")}</BrushUnderline>{" "}
+            {t("heroHeadline.through")}{" "}
+            <span className="text-primary">
+              {t("heroHeadline.purposefulWork")}
+            </span>
           </h1>
 
           <p className="font-open-sans text-gray-600 mb-7 max-w-[46ch] mx-auto xl:mx-0 text-base md:text-lg leading-relaxed">
-            From careers to causes, we connect you to purposeful opportunities
-            quickly, easily, and on your terms.
+            {t("heroBody")}
           </p>
 
           <div className="flex flex-col sm:flex-row gap-3 md:gap-4 w-full xl:w-auto justify-center xl:justify-start">
@@ -48,8 +74,11 @@ export const HeroSection = () => {
               href="/signup"
               className="inline-flex items-center justify-center gap-2 bg-primary text-white font-semibold rounded-full py-3.5 px-8 min-h-[52px] transition-colors shadow-sm hover:bg-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-offset-2 w-full sm:w-auto text-center group no-underline whitespace-nowrap"
             >
-              Get Started
-              <HiOutlineArrowRight className="w-4 h-4 md:w-5 md:h-5 transition-transform group-hover:-rotate-45" aria-hidden="true" />
+              {tCommon("getStarted")}
+              <HiOutlineArrowRight
+                className="w-4 h-4 md:w-5 md:h-5 transition-transform group-hover:-rotate-45"
+                aria-hidden="true"
+              />
             </Link>
             {/* Somewhere to go for the visitor who wants to look before
                 committing to an account. */}
@@ -57,7 +86,7 @@ export const HeroSection = () => {
               href="/jobs"
               className="inline-flex items-center justify-center gap-2 bg-white text-gray-800 font-semibold rounded-full py-3.5 px-8 min-h-[52px] border border-gray-300 transition-colors hover:bg-gray-50 hover:border-gray-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-offset-2 w-full sm:w-auto text-center no-underline whitespace-nowrap"
             >
-              Browse jobs
+              {tCommon("browseJobs")}
             </Link>
           </div>
 
@@ -67,27 +96,28 @@ export const HeroSection = () => {
               stay the loudest thing in the column. */}
           <div className="mt-8 max-w-lg mx-auto xl:mx-0">
             <p className="meta-list flex flex-wrap items-center justify-center xl:justify-start gap-y-1 text-[0.8125rem] font-semibold uppercase tracking-[0.08em] text-gray-500">
-              {["Part-time", "Full-time", "Volunteer", "Remote & on-site"].map(
-                (item) => (
-                  <span key={item}>{item}</span>
-                ),
-              )}
+              {workTypes.map((item) => (
+                <span key={item}>{item}</span>
+              ))}
             </p>
           </div>
 
           {/* Employers lead in behind job seekers rather than being stranded.
-              No counts here until the numbers are worth stating. */}
+              No counts here until the numbers are worth stating.
+
+              NextLink, not the locale-aware Link: the job builder is in the
+              dashboard, which sits outside the locale segment. */}
           <div className="mt-5">
-            <Link
+            <NextLink
               href="/dashboard/post-job"
               className="inline-flex items-center min-h-[44px] text-sm font-semibold text-gray-600 hover:text-primary transition-colors no-underline"
             >
-              Hiring? Post a job
-            </Link>
+              {t("heroEmployerCta")}
+            </NextLink>
           </div>
         </div>
 
-        {/* Right — the rotating image column, the hero's one client leaf */}
+        {/* Right, the rotating image column, the hero's one client leaf */}
         <HeroCarousel />
       </div>
     </header>

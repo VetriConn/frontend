@@ -31,7 +31,12 @@ export interface TermsSection {
   blocks: TermsBlock[];
 }
 
-export const TERMS_EFFECTIVE_DATE = "1 July 2025";
+/**
+ * A Date rather than the pre-formatted "1 July 2025" it used to be, so the
+ * page can render it as "1 July 2025" or "1 juillet 2025" from one value
+ * instead of carrying a formatted string per language.
+ */
+export const TERMS_EFFECTIVE_DATE = new Date("2025-07-01T00:00:00Z");
 
 const p = (text: string): TermsBlock => ({ kind: "p", text });
 const h3 = (text: string): TermsBlock => ({ kind: "h3", text });

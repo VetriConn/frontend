@@ -4,6 +4,7 @@ import Eyebrow from "@/components/ui/Eyebrow";
 import Reveal from "@/components/ui/Reveal";
 import React, { useState } from "react";
 import clsx from "clsx";
+import { useTranslations } from "next-intl";
 // Both marks from one family. Facebook was a hand-rolled SVG and LinkedIn
 // was Feather's, so the pair never matched in weight or corner radius —
 // and Feather's "in" is a lookalike rather than the real mark.
@@ -21,6 +22,8 @@ interface ContactSectionProps {
 }
 
 export const ContactSection = ({ id }: ContactSectionProps) => {
+  const t = useTranslations("Home");
+  const tNav = useTranslations("Nav");
   const [formData, setFormData] = useState<ContactMessage>({
     full_name: "",
     email: "",
@@ -51,13 +54,13 @@ export const ContactSection = ({ id }: ContactSectionProps) => {
       !formData.email.trim() ||
       !formData.message.trim()
     ) {
-      setSubmitStatus({ type: "error", message: "Please fill in all fields." });
+      setSubmitStatus({ type: "error", message: t("contactErrorEmpty") });
       return;
     }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email)) {
       setSubmitStatus({
         type: "error",
-        message: "Please enter a valid email address.",
+        message: t("contactErrorEmail"),
       });
       return;
     }
@@ -66,23 +69,28 @@ export const ContactSection = ({ id }: ContactSectionProps) => {
       await sendContactMessage(formData);
       setSubmitStatus({
         type: "success",
-        message: "Thank you! Your message has been sent successfully.",
+        message: t("contactSuccess"),
       });
       showToast({
         type: "success",
-        title: "Message sent",
-        description: "Thank you for contacting us. We'll get back to you soon.",
+        title: t("contactToastSuccessTitle"),
+        description: t("contactToastSuccessBody"),
       });
       setFormData({ full_name: "", email: "", message: "" });
     } catch (error) {
+      /*
+        A message thrown by the API is the backend's own wording and is
+        English-only (the backend is out of scope for translation). It is
+        still shown rather than swallowed, because "something went wrong"
+        helps nobody; only the fallback and the toast title, which are ours,
+        are translated.
+      */
       const errorMessage =
-        error instanceof Error
-          ? error.message
-          : "Failed to send message. Please try again.";
+        error instanceof Error ? error.message : t("contactErrorGeneric");
       setSubmitStatus({ type: "error", message: errorMessage });
       showToast({
         type: "error",
-        title: "Couldn't send your message",
+        title: t("contactToastErrorTitle"),
         description: errorMessage,
       });
     } finally {
@@ -106,22 +114,24 @@ export const ContactSection = ({ id }: ContactSectionProps) => {
               two-column, left-aligned layout it lined up with nothing - it sat
               over the gutter between the columns. */}
           <Reveal className="w-full">
-            <Eyebrow>Contact</Eyebrow>
+            <Eyebrow>{t("contactEyebrow")}</Eyebrow>
             {/* Was an <h1>: a second top-level heading on a page that already
                 has one in the hero. */}
             <h2 className="heading-1 mb-5">
-              Talk to a <span className="text-primary">real person</span>.
+              {t("contactHeadlinePrefix")}{" "}
+              <span className="text-primary">
+                {t("contactHeadlineHighlight")}
+              </span>
+              .
             </h2>
             <p className="body-text text-lg leading-relaxed mb-8 max-w-[42ch] mobile:text-base mobile:mb-6">
-              Whether you have a question about a listing, need a hand with your
-              account, or want to tell us what&apos;s missing - we read every
-              message.
+              {t("contactBody")}
             </p>
 
             <dl className="space-y-6">
               <div>
                 <dt className="font-open-sans text-sm text-text-muted mb-1">
-                  Email
+                  {t("contactEmailLabel")}
                 </dt>
                 <dd className="font-lato text-lg md:text-xl font-bold text-gray-900 break-all">
                   <a
@@ -135,28 +145,28 @@ export const ContactSection = ({ id }: ContactSectionProps) => {
 
               <div>
                 <dt className="font-open-sans text-sm text-text-muted mb-1">
-                  Phone
+                  {t("contactPhoneLabel")}
                 </dt>
                 <dd className="font-lato text-lg md:text-xl font-bold text-gray-900 leading-snug">
                   <a href="tel:+16478899542" className="inline-flex items-center min-h-[44px] no-underline hover:text-primary transition-colors">
-                    English - 1 (647) 889 9542
+                    {t("contactPhoneEnglish")} : 1 (647) 889 9542
                   </a>
                   <br />
                   <a href="tel:+16135019162" className="inline-flex items-center min-h-[44px] no-underline hover:text-primary transition-colors">
-                    French - 1 (613) 501 9162
+                    {t("contactPhoneFrench")} : 1 (613) 501 9162
                   </a>
                 </dd>
                 <p className="font-open-sans text-sm text-text-muted mt-2">
-                  Monday to Friday, 9 AM to 6 PM ET
+                  {t("contactHours")}
                 </p>
               </div>
 
               <div>
                 <dt className="font-open-sans text-sm text-text-muted mb-1">
-                  Office
+                  {t("contactOfficeLabel")}
                 </dt>
                 <dd className="font-lato text-lg md:text-xl font-bold text-gray-900">
-                  Ottawa, Ontario
+                  {t("contactOffice")}
                 </dd>
               </div>
             </dl>
@@ -164,7 +174,7 @@ export const ContactSection = ({ id }: ContactSectionProps) => {
             <div className="flex gap-4 mt-10">
               <a
                 href="https://www.facebook.com/profile.php?id=61580233844003"
-                aria-label="Vetriconn on Facebook"
+                aria-label={tNav("facebook")}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="flex items-center justify-center w-12 h-12 rounded-full bg-white border border-gray-200 text-primary text-xl transition-colors hover:border-primary/40 hover:bg-red-50"
@@ -173,7 +183,7 @@ export const ContactSection = ({ id }: ContactSectionProps) => {
               </a>
               <a
                 href="https://www.linkedin.com/company/vetriconn-inc/?viewAsMember=true"
-                aria-label="Vetriconn on LinkedIn"
+                aria-label={tNav("linkedin")}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="flex items-center justify-center w-12 h-12 rounded-full bg-white border border-gray-200 text-primary text-xl transition-colors hover:border-primary/40 hover:bg-red-50"
@@ -209,14 +219,14 @@ export const ContactSection = ({ id }: ContactSectionProps) => {
                 htmlFor="contact-name"
                 className="block font-open-sans text-sm font-medium text-gray-700 mb-1.5"
               >
-                Full name
+                {t("contactNameLabel")}
               </label>
               <input
                 id="contact-name"
                 type="text"
                 name="name"
                 autoComplete="name"
-                placeholder="Enter your full name"
+                placeholder={t("contactNamePlaceholder")}
                 className={FIELD_CLASS}
                 value={formData.full_name}
                 onChange={handleInputChange}
@@ -230,14 +240,14 @@ export const ContactSection = ({ id }: ContactSectionProps) => {
                 htmlFor="contact-email"
                 className="block font-open-sans text-sm font-medium text-gray-700 mb-1.5"
               >
-                Email
+                {t("contactEmailFieldLabel")}
               </label>
               <input
                 id="contact-email"
                 type="email"
                 name="email"
                 autoComplete="email"
-                placeholder="Enter your email address"
+                placeholder={t("contactEmailPlaceholder")}
                 className={FIELD_CLASS}
                 value={formData.email}
                 onChange={handleInputChange}
@@ -251,12 +261,12 @@ export const ContactSection = ({ id }: ContactSectionProps) => {
                 htmlFor="contact-message"
                 className="block font-open-sans text-sm font-medium text-gray-700 mb-1.5"
               >
-                How can we help you?
+                {t("contactMessageLabel")}
               </label>
               <textarea
                 id="contact-message"
                 name="message"
-                placeholder="Enter your message"
+                placeholder={t("contactMessagePlaceholder")}
                 className={clsx(FIELD_CLASS, "min-h-[140px] resize-y")}
                 rows={6}
                 value={formData.message}
@@ -272,7 +282,7 @@ export const ContactSection = ({ id }: ContactSectionProps) => {
                 className="group inline-flex items-center justify-center gap-2 bg-primary text-white font-open-sans font-semibold rounded-full py-3.5 px-8 min-h-[52px] cursor-pointer transition-colors hover:bg-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-offset-2 disabled:bg-gray-300 disabled:cursor-not-allowed w-full sm:w-auto"
                 disabled={isSubmitting}
               >
-                {isSubmitting ? "Sending…" : "Send message"}
+                {isSubmitting ? t("contactSubmitting") : t("contactSubmit")}
                 <HiOutlineArrowRight
                   className="w-4 h-4 transition-transform group-hover:translate-x-0.5"
                   aria-hidden="true"

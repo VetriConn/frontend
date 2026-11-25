@@ -8,7 +8,8 @@ import {
   STEP_CONFIGS,
   INITIAL_FORM_DATA,
 } from "@/types/signup";
-import Link from "next/link";
+import { useTranslations } from "next-intl";
+import { Link } from "@/i18n/navigation";
 import DottedBox7 from "@/public/images/dotted_box_7.svg";
 import DottedBox9 from "@/public/images/dotted_box_9.svg";
 import DottedBox4 from "@/public/images/dotted_box_4.svg";
@@ -178,6 +179,9 @@ function clearStateFromStorage(): void {
  * Requirements: 1.5, 1.6, 9.1, 9.2, 9.3, 9.5
  */
 export function SignupWizard() {
+  const t = useTranslations("Signup");
+  const tNav = useTranslations("Nav");
+  const tCommon = useTranslations("Common");
   const [state, dispatch] = useReducer(signupReducer, initialState);
   const [isActionLocked, setIsActionLocked] = useState(false);
   const [statusToken, setStatusToken] = useState<string | null>(null);
@@ -334,9 +338,10 @@ export function SignupWizard() {
         // Show toast notification for error
         showToast({
           type: "error",
-          title: "Couldn't create your account",
-          description:
-            response.message || "Please check your information and try again.",
+          title: t("createFailedTitle"),
+          // The API message is the backend's own wording and English-only;
+          // only our fallback is translated.
+          description: response.message || t("createFailedBody"),
         });
         dispatch({ type: "SET_SUBMITTING", payload: false });
         return false;
@@ -350,13 +355,13 @@ export function SignupWizard() {
     } catch {
       showToast({
         type: "error",
-        title: "Error",
-        description: "An unexpected error occurred. Please try again.",
+        title: t("unexpectedTitle"),
+        description: t("unexpectedBody"),
       });
       dispatch({ type: "SET_SUBMITTING", payload: false });
       return false;
     }
-  }, [formData, showToast]);
+  }, [formData, showToast, t]);
 
   /**
    * Handle final step submission and progression to completion
@@ -516,8 +521,11 @@ export function SignupWizard() {
       <div className="hidden md:flex md:w-1/2 lg:w-[45%] self-start sticky top-0 h-screen relative items-center justify-center p-8 text-left bg-[linear-gradient(70deg,rgba(0,0,0,0.65),rgba(0,0,0,0.45)),url('/images/hero/3.jpg')] bg-center bg-cover">
         <DottedBox9 className="absolute top-50 right-10 w-32 h-auto z-0 opacity-60" />
         <h1 className="font-lato text-2xl md:text-4xl mb-4 text-white font-semibold leading-tight drop-shadow-lg">
-          Join the <br />{" "}
-          <span className="text-primary drop-shadow-lg">Vetriconn</span> community
+          {t.rich("aside", {
+            brand: (chunks) => (
+              <span className="text-primary drop-shadow-lg">{chunks}</span>
+            ),
+          })}
         </h1>
         <DottedBox7 className="absolute bottom-80 left-15 w-32 h-auto z-0 opacity-60" />
       </div>
@@ -534,7 +542,7 @@ export function SignupWizard() {
           <div className="w-full max-w-xl">
             <Link
               href="/"
-              aria-label="Go to homepage"
+              aria-label={tNav("goToHomepage")}
               className="inline-block mb-3"
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -550,10 +558,13 @@ export function SignupWizard() {
             {/* Footer links - minimal, below card */}
             <div className="mt-4 text-center space-y-1.5">
             <p className="text-sm text-gray-600">
-              Already have an account?{" "}
-              <a href="/signin" className="text-primary hover:underline font-medium">
-                Sign in
-              </a>
+              {t("alreadyHaveAccount")}{" "}
+              <Link
+                href="/signin"
+                className="text-primary hover:underline font-medium"
+              >
+                {tCommon("signIn")}
+              </Link>
             </p>
             <p className="text-xs text-gray-500">
               {/* This is the sentence the account is created under, so both
@@ -564,24 +575,28 @@ export function SignupWizard() {
                   target="_blank": this sits under a part-filled wizard, so a
                   same-tab navigation would throw the form away to go and read
                   what you are agreeing to. */}
-              By signing up, you agree to our{" "}
-              <a
-                href="/terms"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-primary hover:underline"
-              >
-                Terms &amp; Conditions
-              </a>{" "}
-              and{" "}
-              <a
-                href="/privacy"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-primary hover:underline"
-              >
-                Privacy Policy
-              </a>
+              {t.rich("agreeTo", {
+                terms: (chunks) => (
+                  <Link
+                    href="/terms"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-primary hover:underline"
+                  >
+                    {chunks}
+                  </Link>
+                ),
+                privacy: (chunks) => (
+                  <Link
+                    href="/privacy"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-primary hover:underline"
+                  >
+                    {chunks}
+                  </Link>
+                ),
+              })}
             </p>
             </div>
           </div>

@@ -8,7 +8,13 @@
  * and consent collected that way is arguably not consent.
  */
 
-import { render, screen, within } from "@testing-library/react";
+// renderWithIntl, not rtl's render: the cookie notice reads its copy from
+// the message catalogue, and useTranslations throws without a provider.
+import {
+  renderWithIntl as render,
+  screen,
+  within,
+} from "@/test-utils/renderWithIntl";
 import userEvent from "@testing-library/user-event";
 import CookieConsent from "@/components/providers/CookieConsent";
 import { readConsent, analyticsAllowed } from "@/lib/consent";

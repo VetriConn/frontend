@@ -76,10 +76,35 @@ export const hasRegions = (country: string | undefined): boolean =>
   regionsFor(country).length > 0;
 
 /** What to call the region in this country. */
+/**
+ * Which of the three region labels a country takes.
+ *
+ * A catalogue key rather than a word, so the translated surfaces (the sign-up
+ * wizard) and the English-only ones (regionLabelFor below, used by the
+ * dashboard's shared form kit) cannot disagree about which country gets
+ * which label. Change the branching here and both follow.
+ */
+export type RegionLabelKey =
+  | "regionState"
+  | "regionProvince"
+  | "regionProvinceOrState";
+
+export const regionLabelKeyFor = (
+  country: string | undefined,
+): RegionLabelKey => {
+  if (country === UNITED_STATES) return "regionState";
+  if (country === CANADA) return "regionProvince";
+  return "regionProvinceOrState";
+};
+
+/** The English label. Used where there is no translator in scope. */
 export const regionLabelFor = (country: string | undefined): string => {
-  if (country === UNITED_STATES) return "State";
-  if (country === CANADA) return "Province";
-  return "Province or state";
+  const ENGLISH: Record<RegionLabelKey, string> = {
+    regionState: "State",
+    regionProvince: "Province",
+    regionProvinceOrState: "Province or state",
+  };
+  return ENGLISH[regionLabelKeyFor(country)];
 };
 
 /** Display name for a stored code, falling back to the raw value. */

@@ -6,6 +6,13 @@ import type {
   JobPosting,
   SearchAction,
 } from "@/components/seo/JsonLd";
+import {
+  defaultLocale,
+  locales,
+  localeTags,
+  openGraphLocales,
+  type Locale,
+} from "@/i18n/routing";
 
 /**
  * Site-wide SEO configuration
@@ -21,9 +28,15 @@ interface SiteConfig {
 }
 
 /**
- * Page-specific metadata input
+ * Page-specific metadata input.
+ *
+ * `path` is locale-independent and leading-slashed ("/about", or "" for the
+ * home page). The locale segment is added here, so no caller has to build a
+ * localised URL by hand and no page can accidentally declare a canonical URL
+ * for the wrong language.
  */
 interface PageSeoInput {
+  locale: Locale;
   title: string;
   description: string;
   path: string;
@@ -144,52 +157,117 @@ export const SITE_CONFIG: SiteConfig = {
 };
 
 /**
- * Metadata templates for key pages
+ * French keyword set.
+ *
+ * Deliberately shorter than the English list rather than a phrase-by-phrase
+ * translation of it. The `keywords` meta tag carries no weight with Google,
+ * and a hundred machine-translated search phrases would be a hundred strings
+ * nobody has checked; these cover the clusters that matter (retirees,
+ * veterans, older workers, Canada, work type) in terms a French-speaking
+ * Canadian would actually type.
  */
-export const METADATA_TEMPLATES = {
-  homepage: {
-    title: "Vetriconn | Jobs for Retirees & Veterans in Canada",
-    description:
-      "Find meaningful jobs for retirees and veterans in Canada. Part-time, full-time, and volunteer opportunities for seniors.",
-  },
-  jobs: {
-    title: "Browse Jobs for Retirees & Veterans | Vetriconn Canada",
-    description:
-      "Search flexible job opportunities for retirees, veterans, and seniors across Canada. Part-time roles and remote work available.",
-  },
-  signup: {
-    title: "Join Vetriconn | Register for Senior & Veteran Jobs in Canada",
-    description:
-      "Create your free account to access jobs for retirees and veterans in Canada. Connect with employers seeking experienced professionals.",
-  },
-  signin: {
-    title: "Sign In | Vetriconn - Jobs for Retirees & Veterans",
-    description:
-      "Sign in to your Vetriconn account to browse and apply for jobs designed for retirees and veterans in Canada.",
-  },
-  about: {
-    title: "About Us | Vetriconn - Reconnecting Experience with Opportunity",
-    description:
-      "Learn about Vetriconn's mission to strengthen the Canadian workforce by reconnecting retirees and veterans with meaningful employment and volunteer opportunities.",
-  },
-  faq: {
-    title: "FAQ | Vetriconn - Frequently Asked Questions",
-    description:
-      "Find answers to common questions about Vetriconn, our platform for connecting Canadian retirees and veterans with jobs, volunteer roles, and community opportunities.",
-  },
-} as const;
+const SITE_KEYWORDS_FR: string[] = [
+  // Retraites
+  "emplois pour retraites",
+  "emplois retraites Canada",
+  "travail apres la retraite",
+  "emplois a temps partiel pour aines",
+  "emploi pour aines",
+  "emplois pour personnes agees",
+  "deuxieme carriere",
+  "emplois 55 ans et plus",
+  "emplois 60 ans et plus",
+
+  // Veterans
+  "emplois pour veterans",
+  "emplois veterans Canada",
+  "emploi militaire retraite",
+  "transition militaire civile",
+  "embaucher un veteran",
+  "Forces armees canadiennes emploi",
+
+  // Travailleurs experimentes
+  "emplois pour travailleurs experimentes",
+  "travailleurs d experience",
+  "employeurs favorables aux aines",
+  "changement de carriere mi-vie",
+
+  // Canada
+  "site d emploi canadien",
+  "emplois au Canada",
+  "emploi Ontario aines",
+  "emplois Quebec retraites",
+  "emplois Montreal retraites",
+
+  // Type de travail
+  "travail flexible retraites",
+  "emploi a temps partiel Canada",
+  "teletravail pour aines",
+  "travail a domicile aines",
+  "emplois saisonniers aines",
+  "contrat travail aines",
+
+  // Sens et engagement
+  "travail utile retraite",
+  "benevolat pour aines",
+  "emploi sans but lucratif retraites",
+  "mentorat aines",
+];
+
+/** The keyword list for a locale. */
+export function localeKeywords(locale: Locale): string[] {
+  return locale === "fr" ? SITE_KEYWORDS_FR : SITE_CONFIG.keywords;
+}
 
 /**
- * Generates Next.js Metadata object from page-specific input
- * Includes Open Graph, Twitter Card, and canonical URL generation
+ * The absolute URL of a page in a given locale.
+ *
+ * Both locales carry a prefix (see i18n/routing.ts), so the home page is
+ * /en or /fr, never bare /.
  */
-export function generateMetadata(input: PageSeoInput): Metadata {
-  const { title, description, path, keywords } = input;
+export function localeUrl(locale: Locale, path: string): string {
+  return `${SITE_CONFIG.url}/${locale}${path}`;
+}
 
-  const canonicalUrl = `${SITE_CONFIG.url}${path}`;
-  const allKeywords = keywords
-    ? [...SITE_CONFIG.keywords, ...keywords]
-    : SITE_CONFIG.keywords;
+/**
+ * The hreflang block for a page: one entry per published locale plus
+ * x-default.
+ *
+ * Search engines use this to serve the right language to the right visitor
+ * instead of treating /en/about and /fr/about as duplicates competing with
+ * each other. x-default points at English, which is where an unmatched
+ * visitor should land.
+ */
+export function localeAlternates(path: string): Record<string, string> {
+  const languages: Record<string, string> = {};
+  for (const locale of locales) {
+    languages[localeTags[locale]] = localeUrl(locale, path);
+  }
+  languages["x-default"] = localeUrl(defaultLocale, path);
+  return languages;
+}
+
+/** The locales other than the active one, as Open Graph tags. */
+function otherOpenGraphLocales(locale: Locale): string[] {
+  return locales
+    .filter((candidate) => candidate !== locale)
+    .map((candidate) => openGraphLocales[candidate]);
+}
+
+/**
+ * Generates a Next.js Metadata object from page-specific input.
+ *
+ * Covers the canonical URL, the hreflang alternates, Open Graph and the
+ * Twitter card. Titles and descriptions arrive already translated: they come
+ * from the `Metadata` namespace in the message catalogue, because a page
+ * title is copy a reader sees in a search result, not configuration.
+ */
+export function buildPageMetadata(input: PageSeoInput): Metadata {
+  const { locale, title, description, path, keywords } = input;
+
+  const canonicalUrl = localeUrl(locale, path);
+  const base = localeKeywords(locale);
+  const allKeywords = keywords ? [...base, ...keywords] : base;
 
   return {
     title,
@@ -206,10 +284,12 @@ export function generateMetadata(input: PageSeoInput): Metadata {
     robots: { index: true, follow: true },
     alternates: {
       canonical: canonicalUrl,
+      languages: localeAlternates(path),
     },
     openGraph: {
       type: "website",
-      locale: SITE_CONFIG.locale,
+      locale: openGraphLocales[locale],
+      alternateLocale: otherOpenGraphLocales(locale),
       url: canonicalUrl,
       title,
       description,
@@ -235,10 +315,70 @@ export function generateMetadata(input: PageSeoInput): Metadata {
 }
 
 /**
- * Generates metadata for a specific job listing page
+ * The root layout's metadata: the title template and the site-wide defaults.
+ *
+ * Both root layouts call this. The copy is passed in by the caller rather
+ * than read from the catalogue here, because lib/ is imported by client
+ * components and pulling a server-only translation call in would poison that.
  */
-export function generateJobMetadata(job: Job): Metadata {
-  const title = `${job.role} at ${job.company_name} | Vetriconn`;
+export function buildRootMetadata(locale: Locale): Metadata {
+  const canonicalUrl = localeUrl(locale, "");
+
+  return {
+    // Set by each page; this is only the frame the pages hang in.
+    title: {
+      default: SITE_CONFIG.name,
+      template: `%s | ${SITE_CONFIG.name}`,
+    },
+    description: SITE_CONFIG.description,
+    keywords: localeKeywords(locale),
+    authors: [{ name: SITE_CONFIG.name }],
+    creator: SITE_CONFIG.name,
+    publisher: SITE_CONFIG.name,
+    metadataBase: new URL(SITE_CONFIG.url),
+    alternates: {
+      canonical: canonicalUrl,
+      languages: localeAlternates(""),
+    },
+    openGraph: {
+      type: "website",
+      locale: openGraphLocales[locale],
+      alternateLocale: otherOpenGraphLocales(locale),
+      url: canonicalUrl,
+      siteName: SITE_CONFIG.name,
+      images: [
+        {
+          url: SITE_CONFIG.ogImage,
+          width: 1200,
+          height: 630,
+          alt: SITE_CONFIG.name,
+        },
+      ],
+    },
+    twitter: {
+      card: "summary_large_image",
+      site: SITE_CONFIG.twitterHandle,
+      creator: SITE_CONFIG.twitterHandle,
+      images: [SITE_CONFIG.ogImage],
+    },
+    robots: { index: true, follow: true },
+  };
+}
+
+/**
+ * Generates metadata for a specific job listing page.
+ *
+ * The role, company and description are the employer's own words and are not
+ * translated (that was the scope decision: product chrome only). Only the
+ * frame around them changes language, which is why the fallback sentence is
+ * passed in already translated.
+ */
+export function generateJobMetadata(
+  job: Job,
+  locale: Locale,
+  fallbackDescription: string,
+): Metadata {
+  const title = `${job.role}, ${job.company_name}`;
 
   // Create a description from job data, truncated to fit meta description limits
   const rawDescription = job.description || job.summary || "";
@@ -247,11 +387,10 @@ export function generateJobMetadata(job: Job): Metadata {
       ? `${rawDescription.substring(0, 137)}...`
       : rawDescription;
 
-  const description =
-    truncatedDescription ||
-    `Apply for ${job.role} at ${job.company_name}. Find jobs for retirees and veterans in Canada on Vetriconn.`;
+  const description = truncatedDescription || fallbackDescription;
 
-  return generateMetadata({
+  return buildPageMetadata({
+    locale,
     title,
     description,
     path: `/jobs/${job.id}`,
@@ -283,13 +422,17 @@ export function generateOrganizationSchema(): Organization {
 /**
  * Generates WebSite schema markup with search action for sitelinks search box
  * Requirements: 2.2
+ *
+ * The search target is locale-prefixed, so a searcher who found the French
+ * site is handed the French board rather than being bounced through a
+ * redirect into English.
  */
-export function generateWebSiteSchema(): WebSite {
+export function generateWebSiteSchema(locale: Locale = defaultLocale): WebSite {
   const searchAction: SearchAction = {
     "@type": "SearchAction",
     target: {
       "@type": "EntryPoint",
-      urlTemplate: `${SITE_CONFIG.url}/jobs?q={search_term_string}`,
+      urlTemplate: `${localeUrl(locale, "/jobs")}?q={search_term_string}`,
     },
     "query-input": "required name=search_term_string",
   };
@@ -298,7 +441,7 @@ export function generateWebSiteSchema(): WebSite {
     "@context": "https://schema.org",
     "@type": "WebSite",
     name: SITE_CONFIG.name,
-    url: SITE_CONFIG.url,
+    url: localeUrl(locale, ""),
     potentialAction: searchAction,
   };
 }

@@ -1,7 +1,13 @@
 "use client";
 import { useState } from "react";
+// next/navigation, not @/i18n/navigation: every destination this router
+// pushes to (the dashboard, the admin console, a company invite) lives
+// outside the locale segment, so a locale-aware router would prefix a URL
+// that has no localised form. The <Link> below is the locale-aware one,
+// because /forgot-password and /signup are translated routes.
 import { useRouter, useSearchParams } from "next/navigation";
-import Link from "next/link";
+import { useTranslations } from "next-intl";
+import { Link } from "@/i18n/navigation";
 import DottedBox7 from "@/public/images/dotted_box_7.svg";
 import DottedBox9 from "@/public/images/dotted_box_9.svg";
 import DottedBox4 from "@/public/images/dotted_box_4.svg";
@@ -23,6 +29,7 @@ import {
 } from "@/lib/auth-redirect";
 
 export const SignIn = () => {
+  const t = useTranslations("Auth");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [rememberMe, setRememberMe] = useState(false);
@@ -99,7 +106,7 @@ export const SignIn = () => {
       if (response.success && response.data) {
         await finishSignIn(response.data.user?.role);
       } else {
-        throw new Error(response.error || "Login failed");
+        throw new Error(response.error || t("loginFailedBody"));
       }
     } catch (error) {
       if (error instanceof Error && "issues" in error) {
@@ -112,12 +119,18 @@ export const SignIn = () => {
         setErrors(errorMessages);
         showToast({
           type: "error",
-          title: "Check your details",
-          description: "Please fix the errors and try again",
+          title: t("checkDetailsTitle"),
+          description: t("checkDetailsBody"),
         });
       } else {
+        /*
+          A message thrown by the API is the backend's own wording and is
+          English-only; the backend is out of scope for translation. It is
+          shown rather than swallowed, because a generic failure helps
+          nobody. Only our own fallback and the toast title are translated.
+        */
         const errorMessage =
-          error instanceof Error ? error.message : "Login failed";
+          error instanceof Error ? error.message : t("loginFailedBody");
         if (/verify your email/i.test(errorMessage)) {
           // Recoverable without support: show the persistent notice with the
           // resend affordance rather than a toast that vanishes in seconds.
@@ -126,7 +139,7 @@ export const SignIn = () => {
         } else {
           showToast({
             type: "error",
-            title: "Login failed",
+            title: t("loginFailedTitle"),
             description: errorMessage,
           });
         }
@@ -147,9 +160,11 @@ export const SignIn = () => {
       <div className="flex-1 bg-gray-100 items-center justify-center p-8 text-left bg-[linear-gradient(70deg,rgba(0,0,0,0.65),rgba(0,0,0,0.45)),url('/images/hero/1.jpg')] bg-right bg-cover hidden mobile:hidden tablet:hidden relative md:flex">
         <DottedBox9 className="absolute top-50 right-10 w-32 h-auto z-0 opacity-60" />
         <h1 className="font-lato text-2xl md:text-4xl mb-4 text-white font-semibold leading-tight drop-shadow-lg">
-          Welcome back to the <br />{" "}
-          <span className="text-primary drop-shadow-lg">Vetriconn</span>{" "}
-          community
+          {t.rich("signInAside", {
+            brand: (chunks) => (
+              <span className="text-primary drop-shadow-lg">{chunks}</span>
+            ),
+          })}
         </h1>
         <DottedBox7 className="absolute bottom-80 left-15 w-32 h-auto z-0 opacity-60" />
       </div>
@@ -161,13 +176,11 @@ export const SignIn = () => {
           {/* Logo */}
           <img src="/images/logo.png" alt="Vetriconn" className="w-40 mb-8" />
 
-          <h2 className="text-xl md:text-3xl mb-4">Welcome back</h2>
-          <p className="text-sm md:text-base mb-4">
-            Sign in to continue to your account and find opportunities.
-          </p>
+          <h2 className="text-xl md:text-3xl mb-4">{t("signInHeading")}</h2>
+          <p className="text-sm md:text-base mb-4">{t("signInBody")}</p>
           {sessionExpired && (
             <div className="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
-              Your session expired. Please sign in again to continue.
+              {t("sessionExpired")}
             </div>
           )}
           {needsVerification && (
@@ -175,14 +188,9 @@ export const SignIn = () => {
               role="status"
               className="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800"
             >
-              <p className="mb-2">
-                Your email address isn&apos;t verified yet. Check your inbox for
-                the verification link, or we can send a new one.
-              </p>
+              <p className="mb-2">{t("unverifiedNotice")}</p>
               {resendState === "sent" ? (
-                <p className="font-medium">
-                  Sent. Check your inbox (and your spam folder).
-                </p>
+                <p className="font-medium">{t("resendSent")}</p>
               ) : (
                 <button
                   type="button"
@@ -196,16 +204,16 @@ export const SignIn = () => {
                       setResendState("idle");
                       showToast({
                         type: "error",
-                        title: "Couldn't resend the email",
-                        description: "Please try again in a moment.",
+                        title: t("resendFailedTitle"),
+                        description: t("resendFailedBody"),
                       });
                     }
                   }}
                   className="font-semibold text-primary hover:underline disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer bg-transparent border-none p-0 min-h-[44px]"
                 >
                   {resendState === "sending"
-                    ? "Sending..."
-                    : "Resend verification email"}
+                    ? t("resendSending")
+                    : t("resend")}
                 </button>
               )}
             </div>
@@ -213,12 +221,12 @@ export const SignIn = () => {
           <form onSubmit={handleSubmit}>
             <FormField
               name="email"
-              label="Email"
+              label={t("emailLabel")}
               type="email"
-              placeholder="you@example.com"
+              placeholder={t("emailPlaceholder")}
               value={email}
               onChange={setEmail}
-              helperText="Use the email you registered with."
+              helperText={t("emailHelperSignIn")}
             />
 
             {errors.email && (
@@ -228,8 +236,8 @@ export const SignIn = () => {
             )}
             <PasswordField
               name="password"
-              label="Password"
-              placeholder="Enter your password"
+              label={t("passwordLabel")}
+              placeholder={t("passwordPlaceholder")}
               value={password}
               onChange={setPassword}
             />
@@ -243,7 +251,7 @@ export const SignIn = () => {
                 href="/forgot-password"
                 className="text-sm text-primary hover:text-primary-hover hover:underline"
               >
-                Forgot password?
+                {t("forgotPassword")}
               </Link>
             </div>
             <div className="flex items-start gap-2 text-sm mb-6">
@@ -254,7 +262,7 @@ export const SignIn = () => {
                 onChange={(e) => setRememberMe(e.target.checked)}
                 className="appearance-none w-5 h-5 border-2 border-primary rounded-full cursor-pointer relative checked:before:content-[''] checked:before:absolute checked:before:top-1/2 checked:before:left-1/2 checked:before:-translate-x-1/2 checked:before:-translate-y-1/2 checked:before:w-2.5 checked:before:h-2.5 checked:before:bg-primary checked:before:rounded-full"
               />
-              <label htmlFor="remember-me">Remember me on this device</label>
+              <label htmlFor="remember-me">{t("rememberMe")}</label>
             </div>
             {/* Same treatment as the signup wizard's Continue (WizardNav):
                 full-width and large-tap on mobile, a compact right-aligned
@@ -265,7 +273,7 @@ export const SignIn = () => {
                 className="w-full rounded-lg bg-primary px-8 py-3 font-medium text-white transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:bg-gray-300 disabled:text-text-muted sm:w-auto"
                 disabled={isButtonDisabled}
               >
-                {isSubmitting ? "Signing In…" : "Sign In"}
+                {isSubmitting ? t("signingIn") : t("signInSubmit")}
               </button>
             </div>
           </form>
@@ -273,20 +281,20 @@ export const SignIn = () => {
           {/* Divider with text */}
           <div className="flex items-center gap-4 my-8">
             <div className="flex-1 h-px bg-gray-200"></div>
-            <span className="text-sm text-gray-500">New to Vetriconn?</span>
+            <span className="text-sm text-gray-500">{t("newHere")}</span>
             <div className="flex-1 h-px bg-gray-200"></div>
           </div>
 
           {/* Create account CTA */}
           <div className="text-center mb-8">
-            <a
+            <Link
               href={signUpHref}
               className="text-primary text-lg font-medium hover:underline"
             >
-              Create a free account
-            </a>
+              {t("createFreeAccount")}
+            </Link>
             <p className="text-gray-500 text-sm mt-2">
-              It only takes a few minutes to get started
+              {t("createFreeAccountNote")}
             </p>
           </div>
 
@@ -306,7 +314,7 @@ export const SignIn = () => {
                   d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"
                 />
               </svg>
-              <span>Secure login</span>
+              <span>{t("trustSecure")}</span>
             </div>
             <div className="flex items-center gap-2 text-gray-500 text-sm">
               <svg
@@ -322,7 +330,7 @@ export const SignIn = () => {
                   d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"
                 />
               </svg>
-              <span>Privacy protected</span>
+              <span>{t("trustPrivacy")}</span>
             </div>
           </div>
         </div>

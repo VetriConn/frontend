@@ -2,6 +2,11 @@ import { SignupFormData } from "@/types/signup";
 import { HiCheckCircle } from "react-icons/hi2";
 import { HiOutlineEnvelope } from "react-icons/hi2";
 import { useState, useEffect, useCallback, useRef } from "react";
+import { useTranslations } from "next-intl";
+// next/link rather than the locale-aware one: the proxy resolves a bare
+// "/#contact-section" to the reader's locale and keeps the fragment, and
+// both links open in a new tab so a part-filled wizard is not thrown away.
+import NextLink from "next/link";
 import { useToaster } from "@/components/ui/Toaster";
 import { useRouter, useSearchParams } from "next/navigation";
 import { getApiUrl } from "@/lib/api-config";
@@ -25,6 +30,7 @@ export function CompletionStep({
   statusToken,
   onResendEmail,
 }: CompletionStepProps) {
+  const t = useTranslations("Signup");
   const { showToast } = useToaster();
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -85,8 +91,8 @@ export function CompletionStep({
         // User has verified! Auto-redirect to signin
         showToast({
           type: "success",
-          title: "Email verified",
-          description: "Redirecting you to sign in...",
+          title: t("verifiedTitle"),
+          description: t("verifiedBody"),
         });
         
         // Clear polling interval
@@ -180,9 +186,8 @@ export function CompletionStep({
     if (resendAttempts >= MAX_ATTEMPTS) {
       showToast({
         type: "error",
-        title: "Too many attempts",
-        description:
-          "You've reached the maximum resend limit. Please contact support if you need help.",
+        title: t("tooManyTitle"),
+        description: t("tooManyBody"),
       });
       return;
     }
@@ -196,9 +201,8 @@ export function CompletionStep({
 
       showToast({
         type: "success",
-        title: "Email sent",
-        description:
-          "Verification email has been resent. Please check your inbox.",
+        title: t("resentTitle"),
+        description: t("resentBody"),
       });
 
       // Apply exponential backoff - increase wait time with each attempt
@@ -207,11 +211,11 @@ export function CompletionStep({
     } catch (error) {
       showToast({
         type: "error",
-        title: "Couldn't resend the email",
+        title: t("resendFailedTitle"),
         description:
           error instanceof Error
             ? error.message
-            : "Please try again in a few moments.",
+            : t("resendFailedBody"),
       });
     } finally {
       setIsResending(false);
@@ -236,19 +240,22 @@ export function CompletionStep({
       {/* Heading */}
       <div className="text-center space-y-2">
         <h2 className="text-2xl font-bold text-gray-900">
-          Verify your email to finish signing up
+          {t("verifyHeading")}
         </h2>
         <p className="text-gray-600">
           {/* Naming the address is worth the line: it is the last chance to
-              notice a typo before waiting on mail that will never arrive. */}
-          We&apos;ve sent a verification link to{" "}
-          {formData.email ? (
-            <span className="font-semibold text-gray-900">
-              {formData.email}
-            </span>
-          ) : (
-            "your email address"
-          )}
+              notice a typo before waiting on mail that will never arrive.
+              Two whole sentences rather than one with a conditional tail,
+              because "to your email address" is not a grammatical
+              substitution for a named address in French. */}
+          {formData.email
+            ? t.rich("verifySentTo", {
+                email: formData.email,
+                address: (chunks) => (
+                  <span className="font-semibold text-gray-900">{chunks}</span>
+                ),
+              })
+            : t("verifySentToFallback")}
         </p>
       </div>
 
@@ -257,51 +264,65 @@ export function CompletionStep({
         <div className="flex items-start gap-3">
           <HiCheckCircle className="w-5 h-5 text-primary mt-0.5 flex-shrink-0" />
           <p className="text-sm text-gray-700">
-            Click the verification link in your email to create and activate
-            your account
+            {t("verifyPoint1")}
           </p>
         </div>
         <div className="flex items-start gap-3">
           <HiCheckCircle className="w-5 h-5 text-primary mt-0.5 flex-shrink-0" />
           <p className="text-sm text-gray-700">
-            Check your spam folder if you don&rsquo;t see it in your inbox
+            {t("verifyPoint2")}
           </p>
         </div>
         <div className="flex items-start gap-3">
           <HiCheckCircle className="w-5 h-5 text-primary mt-0.5 flex-shrink-0" />
           <p className="text-sm text-gray-700">
-            The link expires after 24 hours
+            {t("verifyPoint3")}
           </p>
         </div>
         <div className="flex items-start gap-3">
           <HiCheckCircle className="w-5 h-5 text-primary mt-0.5 flex-shrink-0" />
           <p className="text-sm text-gray-700">
-            You&apos;ll be automatically redirected once verified
+            {t("verifyPoint4")}
           </p>
         </div>
       </div>
 
       {/* Resend Email Section */}
       <div className="text-center space-y-3">
-        <p className="text-sm text-gray-600">Didn&rsquo;t receive the email?</p>
+        <p className="text-sm text-gray-600">{t("notReceived")}</p>
 
         {resendAttempts >= MAX_ATTEMPTS ? (
           <div className="text-sm text-red-600">
-            Maximum resend attempts reached. Please contact{" "}
-            <a href="/support" className="underline hover:text-red-700">
-              support
-            </a>{" "}
-            for assistance.
+            {/* The contact form is a section of the home page; /support has
+                never been a route. */}
+            {t.rich("maxAttempts", {
+              support: (chunks) => (
+                <NextLink
+                  href="/#contact-section"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="underline hover:text-red-700"
+                >
+                  {chunks}
+                </NextLink>
+              ),
+            })}
           </div>
         ) : timeRemaining > 0 ? (
           <div className="text-sm text-gray-500">
-            Resend available in{" "}
-            <span className="font-semibold text-primary">
-              {formatTime(timeRemaining)}
-            </span>
+            {t.rich("resendAvailableIn", {
+              time: () => (
+                <span className="font-semibold text-primary">
+                  {formatTime(timeRemaining)}
+                </span>
+              ),
+            })}
             {resendAttempts > 0 && (
               <div className="text-xs text-gray-400 mt-1">
-                Attempts: {resendAttempts}/{MAX_ATTEMPTS}
+                {t("attempts", {
+                  used: resendAttempts,
+                  max: MAX_ATTEMPTS,
+                })}
               </div>
             )}
           </div>
@@ -313,11 +334,11 @@ export function CompletionStep({
               disabled={isResending}
               className="text-primary hover:text-primary/80 font-medium text-sm underline disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              {isResending ? "Sending..." : "Resend Verification Email"}
+              {isResending ? t("resending") : t("resendVerification")}
             </button>
             {resendAttempts > 0 && (
               <div className="text-xs text-gray-400">
-                Attempts: {resendAttempts}/{MAX_ATTEMPTS}
+                {t("attempts", { used: resendAttempts, max: MAX_ATTEMPTS })}
               </div>
             )}
           </div>
@@ -331,17 +352,25 @@ export function CompletionStep({
           onClick={() => router.push(signInHref)}
           className="text-sm text-gray-500 hover:text-gray-700 underline"
         >
-          Already verified? Continue to Sign In
+          {t("alreadyVerified")}
         </button>
       </div>
 
       {/* Help Text */}
       <div className="text-center pt-4 border-t border-gray-200">
         <p className="text-xs text-gray-500">
-          Need help? Contact our{" "}
-          <a href="/support" className="text-primary hover:underline">
-            support team
-          </a>
+          {t.rich("needHelp", {
+            support: (chunks) => (
+              <NextLink
+                href="/#contact-section"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-primary hover:underline"
+              >
+                {chunks}
+              </NextLink>
+            ),
+          })}
         </p>
       </div>
     </div>

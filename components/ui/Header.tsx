@@ -1,16 +1,35 @@
 "use client";
 import Image from "next/image";
 import { useState, useEffect } from "react";
-import Link from "next/link";
-import { usePathname } from "next/navigation";
 import clsx from "clsx";
+import { useTranslations } from "next-intl";
+// Two Links on purpose. `Link` is locale-aware and used for the translated
+// routes; `NextLink` is the plain one, for the dashboard, which lives
+// outside the locale segment and must not gain a prefix.
+import NextLink from "next/link";
+import { Link, usePathname } from "@/i18n/navigation";
 import { useUserProfile } from "@/hooks/useUserProfile";
 import { readAuthHint, setAuthHint } from "@/lib/auth-hint";
+import { LanguageSwitcher } from "@/components/ui/LanguageSwitcher";
+
+/**
+ * Link and usePathname come from @/i18n/navigation, not next/link and
+ * next/navigation. That is what keeps the locale prefix on every nav link,
+ * so a visitor reading /fr/jobs who clicks "À propos" lands on /fr/about
+ * rather than being dropped back into English. usePathname likewise returns
+ * the path without the locale, which is why the active-link comparisons
+ * below are against "/" and "/jobs" and not "/fr/jobs".
+ *
+ * The one exception is the dashboard link in AuthCta: the dashboard lives
+ * outside the locale segment and is not translated, so it uses a plain
+ * anchor. Routing it through the locale-aware Link would prepend a prefix to
+ * a URL that has no localised form.
+ */
 
 /**
  * The public header's one call to action.
  *
- * It offered "Sign In" to everybody, including people already signed in — who
+ * It offered "Sign In" to everybody, including people already signed in - who
  * do not need it and whose actual destination is their dashboard. The
  * signed-out pair is the server-rendered default (most public-page visitors
  * are signed out, and holding the slot blank cost a visible pop-in); a
@@ -20,7 +39,7 @@ import { readAuthHint, setAuthHint } from "@/lib/auth-hint";
 /**
  * Remembers whether the last resolved profile was signed in, so a reload can
  * paint the right label immediately instead of waiting on the network. Only a
- * label hint — never an authorisation decision: the destination is guarded
+ * label hint, never an authorisation decision: the destination is guarded
  * server-side either way, and the real answer overwrites this as soon as it
  * lands.
  */
@@ -31,6 +50,8 @@ function AuthCta({
   className: string;
   onNavigate?: () => void;
 }) {
+  const t = useTranslations("Nav");
+  const tCommon = useTranslations("Common");
   const { userProfile, isLoading, isError } = useUserProfile();
   const [hint, setHint] = useState<boolean | null>(null);
 
@@ -61,24 +82,38 @@ function AuthCta({
           className="font-open-sans text-sm md:text-base text-text font-semibold no-underline hover:text-primary transition-colors whitespace-nowrap"
           onClick={onNavigate}
         >
-          Create account
+          {tCommon("createAccount")}
         </Link>
       )}
-      <Link
-        href={signedIn ? "/dashboard" : "/signin"}
-        // The fixed minimum keeps the pill's width stable when the label swaps
-        // between "Sign in" and "Dashboard", so a late resolve can't shift
-        // the nav.
-        className={clsx(className, "min-w-[7.5rem]")}
-        onClick={onNavigate}
-      >
-        {signedIn ? "Dashboard" : "Sign in"}
-      </Link>
+      {signedIn ? (
+        /* NextLink, not the locale-aware Link: the dashboard is outside the
+           locale segment, so this stays /dashboard and never /fr/dashboard. */
+        <NextLink
+          href="/dashboard"
+          className={clsx(className, "min-w-[7.5rem]")}
+          onClick={onNavigate}
+        >
+          {t("dashboard")}
+        </NextLink>
+      ) : (
+        <Link
+          href="/signin"
+          // The fixed minimum keeps the pill's width stable when the label
+          // swaps between "Sign in" and "Dashboard", so a late resolve can't
+          // shift the nav. It has to hold the longer French labels too
+          // ("Se connecter", "Tableau de bord").
+          className={clsx(className, "min-w-[7.5rem]")}
+          onClick={onNavigate}
+        >
+          {tCommon("signIn")}
+        </Link>
+      )}
     </>
   );
 }
 
 export const Header = () => {
+  const t = useTranslations("Nav");
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const pathname = usePathname();
 
@@ -108,9 +143,20 @@ export const Header = () => {
     document.getElementById(id)?.scrollIntoView({ behavior: "smooth" });
   };
 
+  const mobileItemClass =
+    "mobile:py-3.5 mobile:text-lg mobile:font-semibold mobile:min-h-[48px] mobile:flex mobile:items-center mobile:justify-start mobile:border-b mobile:border-gray-100";
+
+  /** The four routed nav items, so desktop and drawer cannot drift apart. */
+  const navItems: Array<{ href: "/" | "/jobs" | "/about" | "/faq"; label: string }> = [
+    { href: "/", label: t("home") },
+    { href: "/jobs", label: t("jobs") },
+    { href: "/about", label: t("about") },
+    { href: "/faq", label: t("faq") },
+  ];
+
   return (
     <nav className="flex justify-between items-center py-2 max-w-[1600px] mx-auto px-6 shadow-[0_6px_4px_-4px_#e8e8e8]">
-      <Link href="/" aria-label="Vetriconn home" className="shrink-0">
+      <Link href="/" aria-label={t("homeAriaLabel")} className="shrink-0">
         <Image
           src="/images/logo.png"
           alt="Vetriconn"
@@ -126,7 +172,8 @@ export const Header = () => {
           "hidden mobile:block bg-transparent border-none cursor-pointer z-[60] py-4 px-2.5 relative",
         )}
         onClick={toggleMenu}
-        aria-label="Toggle menu"
+        aria-label={t("toggleMenu")}
+        aria-expanded={isMenuOpen}
       >
         <span
           className={clsx(
@@ -138,23 +185,26 @@ export const Header = () => {
           )}
         />
       </button>
-      <div className="flex gap-4 md:gap-6 ml-auto mr-8 mobile:hidden">
-        <Link href="/" className={navLinkClass(pathname === "/")}>
-          Home
-        </Link>
-        <Link href="/jobs" className={navLinkClass(pathname === "/jobs")}>
-          Jobs
-        </Link>
-        <Link href="/about" className={navLinkClass(pathname === "/about")}>
-          About
-        </Link>
-        <Link href="/faq" className={navLinkClass(pathname === "/faq")}>
-          FAQ
-        </Link>
+      {/* gap-3 rather than gap-4: the French labels ("Accueil", "Emplois",
+          "À propos", "Nous joindre") are wider than the English set, and the
+          extra breathing room pushed the row into the CTA at 1024px. */}
+      <div className="flex gap-3 md:gap-5 ml-auto mr-6 mobile:hidden">
+        {navItems.map((item) => (
+          <Link
+            key={item.href}
+            href={item.href}
+            className={navLinkClass(pathname === item.href)}
+          >
+            {item.label}
+          </Link>
+        ))}
         {/* eslint-disable-next-line @next/next/no-html-link-for-pages --
             An in-page anchor, not a route. On the home page the click is
             intercepted and scrolled; from anywhere else the browser needs
-            the fragment to land on, which <Link> would strip. */}
+            the fragment to land on, which <Link> would strip. The locale
+            prefix is omitted on purpose: the middleware redirects a bare
+            "/#contact-section" to the reader's locale and keeps the
+            fragment. */}
         <a
           href="/#contact-section"
           className={navLinkClass(false)}
@@ -165,10 +215,11 @@ export const Header = () => {
             }
           }}
         >
-          Contact Us
+          {t("contact")}
         </a>
       </div>
-      <div className="flex items-center gap-4 mobile:hidden">
+      <div className="flex items-center gap-3 mobile:hidden">
+        <LanguageSwitcher />
         <AuthCta className="font-open-sans text-sm md:text-base bg-primary text-white border-none py-2.5 px-7 rounded-full cursor-pointer transition-all hover:bg-primary-hover font-semibold inline-block text-center no-underline" />
       </div>
       <div
@@ -185,54 +236,24 @@ export const Header = () => {
               "mobile:flex mobile:flex-col mobile:items-stretch mobile:justify-start mobile:m-0 mobile:px-5 mobile:pt-2 mobile:flex-1 mobile:gap-0 mobile:overflow-y-auto",
           )}
         >
-          <Link
-            href="/"
-            className={clsx(
-              navLinkClass(pathname === "/"),
-              "mobile:py-3.5 mobile:text-lg mobile:font-semibold mobile:min-h-[48px] mobile:flex mobile:items-center mobile:justify-start mobile:border-b mobile:border-gray-100",
-            )}
-            onClick={() => setIsMenuOpen(false)}
-          >
-            Home
-          </Link>
-          <Link
-            href="/jobs"
-            className={clsx(
-              navLinkClass(pathname === "/jobs"),
-              "mobile:py-3.5 mobile:text-lg mobile:font-semibold mobile:min-h-[48px] mobile:flex mobile:items-center mobile:justify-start mobile:border-b mobile:border-gray-100",
-            )}
-            onClick={() => setIsMenuOpen(false)}
-          >
-            Jobs
-          </Link>
-          <Link
-            href="/about"
-            className={clsx(
-              navLinkClass(pathname === "/about"),
-              "mobile:py-3.5 mobile:text-lg mobile:font-semibold mobile:min-h-[48px] mobile:flex mobile:items-center mobile:justify-start mobile:border-b mobile:border-gray-100",
-            )}
-            onClick={() => setIsMenuOpen(false)}
-          >
-            About
-          </Link>
-          <Link
-            href="/faq"
-            className={clsx(
-              navLinkClass(pathname === "/faq"),
-              "mobile:py-3.5 mobile:text-lg mobile:font-semibold mobile:min-h-[48px] mobile:flex mobile:items-center mobile:justify-start mobile:border-b mobile:border-gray-100",
-            )}
-            onClick={() => setIsMenuOpen(false)}
-          >
-            FAQ
-          </Link>
+          {navItems.map((item) => (
+            <Link
+              key={item.href}
+              href={item.href}
+              className={clsx(
+                navLinkClass(pathname === item.href),
+                mobileItemClass,
+              )}
+              onClick={() => setIsMenuOpen(false)}
+            >
+              {item.label}
+            </Link>
+          ))}
           {/* eslint-disable-next-line @next/next/no-html-link-for-pages --
               Same in-page anchor, mobile drawer copy. */}
           <a
             href="/#contact-section"
-            className={clsx(
-              navLinkClass(false),
-              "mobile:py-3.5 mobile:text-lg mobile:font-semibold mobile:min-h-[48px] mobile:flex mobile:items-center mobile:justify-start mobile:border-b mobile:border-gray-100",
-            )}
+            className={clsx(navLinkClass(false), mobileItemClass)}
             onClick={() => {
               setIsMenuOpen(false);
               if (pathname === "/") {
@@ -240,8 +261,14 @@ export const Header = () => {
               }
             }}
           >
-            Contact Us
+            {t("contact")}
           </a>
+          {/* In the drawer the switcher sits with the nav items rather than
+              beside the CTA: on a phone it is one of the things a reader
+              came into the menu to find. */}
+          <div className="mobile:py-3.5 mobile:border-b mobile:border-gray-100">
+            <LanguageSwitcher onNavigate={() => setIsMenuOpen(false)} />
+          </div>
         </div>
         <div
           className={clsx(

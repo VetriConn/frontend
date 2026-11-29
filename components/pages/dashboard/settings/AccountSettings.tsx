@@ -217,12 +217,15 @@ export default function AccountSettings() {
     key: K,
     value: SettingsState[K],
   ) => {
-    const newSettings = { ...settings, [key]: value };
-    setSettings(newSettings);
+    setSettings({ ...settings, [key]: value });
 
     // Every preference, including jobSeekingStatus, is saved through the
     // settings endpoint, which maps it onto job_seeking_settings.status.
-    updateUserSettings(newSettings)
+    // Send only the one that changed. Sending the whole state also sent
+    // promotionalEmails on every toggle, and a stale false there withdrew
+    // marketing consent the person never touched; the endpoint leaves alone
+    // any key it is not sent.
+    updateUserSettings({ [key]: value })
       .then(() => mutateProfile())
       .catch((error: unknown) => {
         showToast({

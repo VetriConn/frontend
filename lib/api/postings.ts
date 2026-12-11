@@ -154,7 +154,10 @@ export interface CandidateProfile {
 
 export interface ReceivedApplicationDetail {
   application: ApplicationItem;
+  /** Null when there is no profile, or the applicant keeps it private. */
   candidate: CandidateProfile | null;
+  /** True when the profile exists and is withheld by the applicant's setting. */
+  candidate_profile_private?: boolean;
 }
 
 export async function getReceivedApplication(

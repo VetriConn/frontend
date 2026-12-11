@@ -45,6 +45,7 @@ import {
   cleanFaqs,
   cleanStages,
   linesToList,
+  listForUpdate,
   type JobFormData,
   type FormErrors,
 } from "./jobForm";
@@ -461,12 +462,17 @@ const CreateJobPosting = ({
   // qualifications, responsibilities, salary_range and a draft_payload blob —
   // all silently stripped by the backend validator; the flat fields below are
   // what actually crosses, now as vocabulary-checked columns.
+  const listForSave = useCallback(
+    <T,>(list: T[] | undefined) => listForUpdate(list, Boolean(editingJobId)),
+    [editingJobId],
+  );
+
   const buildPayload = useCallback(
     (status: "draft" | "published"): CreateJobInput => ({
       role: formData.job_title,
       description: formData.description,
-      responsibilities: linesToList(formData.responsibilities),
-      qualifications: linesToList(formData.requirements),
+      responsibilities: listForSave(linesToList(formData.responsibilities)),
+      qualifications: listForSave(linesToList(formData.requirements)),
       skills: formData.skills,
       experience_level: asVocab(
         EXPERIENCE_LEVEL_VALUES,
@@ -524,14 +530,16 @@ const CreateJobPosting = ({
       start_date: formData.start_date,
       // Phase-2 fields, cleaned: drop blank rows and trim, so an empty editor
       // row never reaches the server (which would reject it) or a listing.
-      screening_questions: cleanScreeningQuestions(formData.screening_questions),
-      faqs: cleanFaqs(formData.faqs),
-      hiring_stages: cleanStages(formData.hiring_stages),
+      screening_questions: listForSave(
+        cleanScreeningQuestions(formData.screening_questions),
+      ),
+      faqs: listForSave(cleanFaqs(formData.faqs)),
+      hiring_stages: listForSave(cleanStages(formData.hiring_stages)),
       status,
       // Empty means posting as the individual employer.
       company_id: effectiveCompanyId || undefined,
     }),
-    [formData, effectiveCompanyId],
+    [formData, effectiveCompanyId, listForSave],
   );
 
   const handleSaveDraft = useCallback(async () => {

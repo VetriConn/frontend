@@ -16,6 +16,8 @@ interface DisableTwoFactorDialogProps {
   onDisabled: () => void;
 }
 
+const CODE_LENGTH = 6;
+
 const DisableTwoFactorDialog = ({
   open,
   onClose,
@@ -24,6 +26,7 @@ const DisableTwoFactorDialog = ({
   const { showToast } = useToaster();
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -31,6 +34,7 @@ const DisableTwoFactorDialog = ({
     if (!open) {
       setPassword("");
       setShowPassword(false);
+      setCode("");
       setBusy(false);
       setError("");
     }
@@ -53,15 +57,20 @@ const DisableTwoFactorDialog = ({
       setError("Enter your password to continue.");
       return;
     }
+    if (code.length !== CODE_LENGTH) {
+      setError("Enter the 6-digit code from your authenticator app.");
+      return;
+    }
     setBusy(true);
     setError("");
     try {
-      await disableTwoFactor(password);
+      await disableTwoFactor(password, code);
       onDisabled();
       showToast({
         type: "success",
         title: "Two-step verification turned off",
-        description: "Re-enable it any time from settings.",
+        description:
+          "For your security you will be asked to sign in again. Re-enable it any time from settings.",
       });
       onClose();
     } catch (err) {
@@ -140,6 +149,21 @@ const DisableTwoFactorDialog = ({
               </button>
             </div>
           </label>
+          <label className="block">
+            <span className="text-xs font-semibold text-gray-700">
+              Code from your authenticator app
+            </span>
+            <input
+              value={code}
+              onChange={(e) =>
+                setCode(e.target.value.replace(/\D/g, "").slice(0, CODE_LENGTH))
+              }
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              placeholder="000000"
+              className="mt-1.5 w-full text-center text-lg tracking-[0.4em] font-mono px-3.5 py-2.5 border border-gray-200 rounded-xl outline-none focus:border-primary focus:ring-2 focus:ring-primary/10"
+            />
+          </label>
           {error && <p className="text-xs text-rose-600">{error}</p>}
         </div>
 
@@ -153,7 +177,9 @@ const DisableTwoFactorDialog = ({
           </button>
           <button
             onClick={handleConfirm}
-            disabled={busy || password.length === 0}
+            disabled={
+              busy || password.length === 0 || code.length !== CODE_LENGTH
+            }
             className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-sm font-semibold bg-rose-600 text-white hover:bg-rose-700 disabled:opacity-50 disabled:cursor-not-allowed"
           >
             {busy ? "Turning off…" : "Turn off two-step"}

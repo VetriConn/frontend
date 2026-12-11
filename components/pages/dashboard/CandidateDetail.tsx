@@ -309,6 +309,16 @@ export function CandidateDetail({ applicationId }: { applicationId: string }) {
         </div>
       </div>
 
+      {data?.candidate_profile_private && (
+        <p
+          role="note"
+          className={`${PANEL_SURFACE} mb-6 p-4 text-sm text-gray-600`}
+        >
+          This applicant keeps their profile private. You are seeing what they
+          sent with this application.
+        </p>
+      )}
+
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         {/* ── Left column ── */}
         <div className="space-y-6">

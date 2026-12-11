@@ -19,23 +19,34 @@ export interface ScraperSourceSummary {
   inserted: number;
   updated: number;
   skipped: number;
+  /** Set when this source failed or was skipped ("paused"). */
+  error?: string;
+}
+
+/** What POST /jobs/admin/scrape answers: one run across every source. */
+interface ScraperRunSummary {
+  startedAt: string;
+  finishedAt: string;
+  results: ScraperSourceSummary[];
+  pruned: number;
 }
 
 /**
  * Run the job scraper now instead of waiting for the six-hourly cron.
  * Admin only. `pages` caps how many result pages each source walks.
+ *
+ * Returns the per-source results. A source that failed still comes back
+ * inside a 200, with `error` set, so the caller has to look.
  */
 export async function triggerJobScrape(
   pages?: number,
 ): Promise<ScraperSourceSummary[]> {
   const query = pages ? `?pages=${pages}` : "";
-  const response = await apiFetch<
-    ApiEnvelope<ScraperSourceSummary[] | ScraperSourceSummary>
-  >(`${API_BASE_URL}/api/v1/jobs/admin/scrape${query}`, { method: "POST" });
-
-  const summary = response.data;
-  if (!summary) return [];
-  return Array.isArray(summary) ? summary : [summary];
+  const response = await apiFetch<ApiEnvelope<ScraperRunSummary>>(
+    `${API_BASE_URL}/api/v1/jobs/admin/scrape${query}`,
+    { method: "POST" },
+  );
+  return response.data?.results ?? [];
 }
 
 // ─── Admin job moderation ────────────────────────────────────────────────────

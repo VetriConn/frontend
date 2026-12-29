@@ -66,13 +66,37 @@ function cardPreview(job: Job): string {
 // Deliberately locale-free: these strings are handed to the locale-aware
 // Link from @/i18n/navigation, which adds the /en or /fr prefix. Building the
 // prefix in here would double it.
-function pageHref(page: number, q?: string): string {
+/** The pay filter, as the backend takes it. Undefined means both kinds. */
+type VolunteerFilter = "true" | "false" | undefined;
+
+// One builder for every link that lands back on the board, so the search
+// term, the pay filter and the page number cannot be carried by one link and
+// quietly dropped by another.
+function jobsHref(options: {
+  page?: number;
+  q?: string;
+  volunteer?: VolunteerFilter;
+}): string {
   const params = new URLSearchParams();
-  if (q) params.set("q", q);
-  if (page > 1) params.set("page", String(page));
+  if (options.q) params.set("q", options.q);
+  if (options.volunteer) params.set("volunteer", options.volunteer);
+  if (options.page && options.page > 1) {
+    params.set("page", String(options.page));
+  }
   const qs = params.toString();
   return qs ? `/jobs?${qs}` : "/jobs";
 }
+
+/**
+ * The pay filter's three states, in the order they are shown. Each is a
+ * separate URL rather than a control that needs JavaScript, for the same
+ * reason the search is a plain GET form.
+ */
+const PAY_FILTERS = [
+  { value: undefined, labelKey: "payFilterAll" },
+  { value: "false", labelKey: "payFilterPaid" },
+  { value: "true", labelKey: "payFilterVolunteer" },
+] as const;
 
 // ── Job Card ─────────────────────────────────────────────────────────
 
@@ -83,11 +107,14 @@ function JobCard({
   job,
   cardAriaLabel,
   locationFallback,
+  volunteerLabel,
 }: {
   job: Job;
   /** Already interpolated by the caller, which holds the translator. */
   cardAriaLabel: string;
   locationFallback: string;
+  /** Shown when the role is unpaid. The caller holds the translator. */
+  volunteerLabel: string;
 }) {
   const salary = formatSalary(job);
   const experience = getExperience(job);
@@ -141,6 +168,15 @@ function JobCard({
           )}
         </div>
 
+        {/* Unpaid roles sit on the same board as paid ones, so the card has to
+            say so where it cannot be missed. Nobody should reach an
+            application form and only there discover the role pays nothing. */}
+        {job.compensation?.basis === "volunteer" && (
+          <p className="mt-2.5 inline-flex items-center rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-800">
+            {volunteerLabel}
+          </p>
+        )}
+
         {/* Preview — what the role actually involves, when the listing states it */}
         {preview && (
           <p className="text-sm text-gray-600 line-clamp-2 leading-relaxed">
@@ -177,7 +213,7 @@ export default async function JobsPage({
   searchParams,
 }: {
   params: Promise<{ locale: string }>;
-  searchParams: Promise<{ q?: string; page?: string }>;
+  searchParams: Promise<{ q?: string; page?: string; volunteer?: string }>;
 }) {
   const locale = await resolveLocale(routeParams);
   setRequestLocale(locale);
@@ -188,11 +224,18 @@ export default async function JobsPage({
   const params = await searchParams;
   const q = params.q?.trim() || undefined;
   const page = Math.max(1, Number(params.page) || 1);
+  // Only the two values the backend accepts. Anything else is read as no
+  // filter rather than forwarded, so a hand-edited URL cannot turn a public
+  // page into a 400.
+  const volunteer: VolunteerFilter =
+    params.volunteer === "true" || params.volunteer === "false"
+      ? params.volunteer
+      : undefined;
 
   let result: JobsPage = { jobs: [] };
   let fetchFailed = false;
   try {
-    result = await getJobs({ page, limit: PAGE_SIZE, search: q });
+    result = await getJobs({ page, limit: PAGE_SIZE, search: q, volunteer });
   } catch {
     fetchFailed = true;
   }
@@ -397,6 +440,12 @@ export default async function JobsPage({
               className="w-full min-h-[52px] pl-11 pr-4 text-base bg-white border border-gray-200 rounded-full outline-none focus:border-primary focus:ring-2 focus:ring-primary/10"
             />
           </div>
+          {/* The form is a GET, so whatever is not in it is dropped from the
+              resulting URL. Without this, searching would silently clear the
+              pay filter. */}
+          {volunteer && (
+            <input type="hidden" name="volunteer" value={volunteer} />
+          )}
           <button
             type="submit"
             className="inline-flex items-center justify-center gap-2 bg-primary hover:bg-primary-hover text-white font-semibold py-3 px-8 min-h-[52px] rounded-full transition-colors shadow-sm whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-offset-2"
@@ -404,6 +453,34 @@ export default async function JobsPage({
             {t("searchSubmit")}
           </button>
         </form>
+
+        {/* Pay filter. Plain links, like the language switcher and the
+            pagination: each state is its own shareable, crawlable URL and
+            none of it needs JavaScript. Switching filter drops the page
+            number, because page 7 of the whole board is rarely page 7 of the
+            volunteer roles. */}
+        <nav
+          aria-label={t("payFilterAriaLabel")}
+          className="-mt-4 mb-8 flex flex-wrap items-center gap-2"
+        >
+          {PAY_FILTERS.map((filter) => {
+            const isActive = volunteer === filter.value;
+            return (
+              <Link
+                key={filter.labelKey}
+                href={jobsHref({ q, volunteer: filter.value })}
+                aria-current={isActive ? "true" : undefined}
+                className={
+                  isActive
+                    ? "inline-flex items-center min-h-[44px] px-5 rounded-full bg-primary text-white text-sm font-semibold no-underline"
+                    : "inline-flex items-center min-h-[44px] px-5 rounded-full border border-gray-200 bg-white text-sm font-semibold text-gray-700 no-underline hover:border-primary hover:text-primary transition-colors"
+                }
+              >
+                {t(filter.labelKey)}
+              </Link>
+            );
+          })}
+        </nav>
 
         {/* The board is thin for this query and the scraper is fetching more
             from the source in the background. */}
@@ -429,6 +506,7 @@ export default async function JobsPage({
                     company: job.company_name,
                   })}
                   locationFallback={t("locationFallback")}
+                  volunteerLabel={t("volunteerBadge")}
                 />
               </div>
             ))}
@@ -474,7 +552,7 @@ export default async function JobsPage({
           >
             {page > 1 ? (
               <Link
-                href={`${pageHref(page - 1, q)}#main-content`}
+                href={`${jobsHref({ page: page - 1, q, volunteer })}#main-content`}
                 className="inline-flex items-center gap-2 min-h-[52px] px-6 rounded-full border border-gray-200 bg-white text-sm font-semibold text-gray-700 hover:border-primary hover:text-primary transition-colors no-underline"
               >
                 <HiOutlineChevronLeft className="w-4 h-4" aria-hidden="true" />
@@ -488,7 +566,7 @@ export default async function JobsPage({
             </p>
             {page < totalPages ? (
               <Link
-                href={`${pageHref(page + 1, q)}#main-content`}
+                href={`${jobsHref({ page: page + 1, q, volunteer })}#main-content`}
                 className="inline-flex items-center gap-2 min-h-[52px] px-6 rounded-full border border-gray-200 bg-white text-sm font-semibold text-gray-700 hover:border-primary hover:text-primary transition-colors no-underline"
               >
                 {t("next")}

@@ -491,6 +491,12 @@ const en = {
     searchPlaceholder: "Search by role, company, or keyword",
     searchAriaLabel: "Search jobs",
     searchSubmit: "Search",
+    /** Pay filter on the board, and the badge unpaid listings carry. */
+    payFilterAriaLabel: "Filter by pay",
+    payFilterAll: "All roles",
+    payFilterPaid: "Paid roles",
+    payFilterVolunteer: "Volunteer",
+    volunteerBadge: "Volunteer, unpaid",
     searchingMore:
       "We're checking more sources for this search. New listings will appear when you refresh, or search again in a moment.",
 

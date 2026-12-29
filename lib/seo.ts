@@ -5,7 +5,11 @@ import type {
   WebSite,
   JobPosting,
   SearchAction,
+  EventSchema,
+  Place,
+  VirtualLocation,
 } from "@/components/seo/JsonLd";
+import type { EventRecord } from "@/types/event";
 import {
   defaultLocale,
   locales,
@@ -396,6 +400,111 @@ export function generateJobMetadata(
     path: `/jobs/${job.id}`,
     keywords: [job.role, job.company_name, job.location, "job opportunity"],
   });
+}
+
+/**
+ * Metadata for one event page.
+ *
+ * Unlike a job, an event's title and description are written by a Vetriconn
+ * admin rather than by an employer, so nothing here has to tiptoe around
+ * somebody else's words; the copy is simply used as written. Events carry no
+ * language field, so an admin writes one event in one language and a reader of
+ * the other sees it as written. That is a recorded gap in the module docs, not
+ * something a metadata builder can paper over.
+ */
+export function buildEventMetadata(event: EventRecord, locale: Locale): Metadata {
+  // The description is rich text. Meta descriptions are plain, so the tags
+  // come out and the whitespace they implied becomes a single space, or
+  // "<p>One</p><p>Two</p>" reaches a search result as "OneTwo".
+  const plain = event.description
+    .replace(/<[^>]*>/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  const description =
+    plain.length > 155 ? `${plain.substring(0, 152)}...` : plain;
+
+  return buildPageMetadata({
+    locale,
+    title: event.title,
+    description,
+    path: `/events/${event._id}`,
+    keywords: [event.title, event.organizer_name, event.city].filter(
+      (value): value is string => Boolean(value),
+    ),
+  });
+}
+
+/**
+ * Event schema markup, so a career fair can surface as a rich result.
+ *
+ * The two enumerations carry the facts a list of dates cannot. A cancelled
+ * event is marked EventCancelled rather than left off, because its page stays
+ * reachable on purpose and a search engine that already knows the URL should
+ * learn the event is off rather than keep offering it. A virtual event is
+ * marked OnlineEventAttendanceMode so it is not shown to somebody filtering
+ * for what is near them, and a hybrid one carries both of its locations.
+ */
+export function generateEventSchema(
+  event: EventRecord,
+  locale: Locale = defaultLocale,
+): EventSchema {
+  const ATTENDANCE_MODES: Record<string, string> = {
+    in_person: "https://schema.org/OfflineEventAttendanceMode",
+    virtual: "https://schema.org/OnlineEventAttendanceMode",
+    hybrid: "https://schema.org/MixedEventAttendanceMode",
+  };
+  const STATUSES: Record<string, string> = {
+    published: "https://schema.org/EventScheduled",
+    cancelled: "https://schema.org/EventCancelled",
+  };
+
+  const physical: Place | null = event.city
+    ? {
+        "@type": "Place",
+        name: event.venue_name || undefined,
+        address: {
+          "@type": "PostalAddress",
+          streetAddress: event.address || undefined,
+          addressLocality: event.city,
+          addressRegion: event.state_province || undefined,
+          addressCountry: "CA",
+        },
+      }
+    : null;
+
+  const onlineUrl = event.online_url || event.registration_url;
+  const virtual: VirtualLocation | null = onlineUrl
+    ? { "@type": "VirtualLocation", url: onlineUrl }
+    : null;
+
+  const locations: (Place | VirtualLocation)[] = [];
+  if (event.format !== "virtual" && physical) locations.push(physical);
+  if (event.format !== "in_person" && virtual) locations.push(virtual);
+
+  const schema: EventSchema = {
+    "@context": "https://schema.org",
+    "@type": "Event",
+    name: event.title,
+    description: event.description.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim(),
+    // Already offset-bearing, straight from the API. Reformatting them here
+    // is exactly the mistake the backend's validator exists to prevent.
+    startDate: event.starts_at,
+    endDate: event.ends_at,
+    eventAttendanceMode:
+      ATTENDANCE_MODES[event.format] ?? ATTENDANCE_MODES.in_person,
+    eventStatus: STATUSES[event.status] ?? STATUSES.published,
+    url: localeUrl(locale, `/events/${event._id}`),
+    organizer: {
+      "@type": "Organization",
+      name: event.organizer_name,
+    },
+  };
+
+  if (locations.length === 1) schema.location = locations[0];
+  if (locations.length > 1) schema.location = locations;
+  if (event.image_url) schema.image = event.image_url;
+
+  return schema;
 }
 
 /**

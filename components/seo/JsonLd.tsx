@@ -38,8 +38,12 @@ export interface WebSite {
 
 export interface Place {
   "@type": "Place";
+  /** The venue's own name, where there is one. Events have these; jobs do not. */
+  name?: string;
   address: {
     "@type": "PostalAddress";
+    /** The street line. An event has one; a job listing gives a city at best. */
+    streetAddress?: string;
     addressLocality?: string;
     addressRegion?: string;
     addressCountry: string;
@@ -79,7 +83,44 @@ export interface JobPosting {
   };
 }
 
-type JsonLdData = Organization | WebSite | JobPosting;
+/**
+ * An event, as schema.org describes one.
+ *
+ * `startDate` and `endDate` must carry their offset, which is why the API
+ * refuses a naive instant and why lib/event-datetime.ts exists: a date-time
+ * without one is read by a search engine in its own zone, so a rich result
+ * would advertise the wrong hour.
+ *
+ * `eventAttendanceMode` and `eventStatus` are the two enumerations Google
+ * reads, and they are the reason an event is worth marking up at all: they are
+ * how a cancelled event stops being offered as something to attend, and how a
+ * virtual one is not shown to somebody filtering for things near them.
+ */
+export interface EventSchema {
+  "@context": "https://schema.org";
+  "@type": "Event";
+  name: string;
+  description: string;
+  startDate: string;
+  endDate: string;
+  eventAttendanceMode: string;
+  eventStatus: string;
+  url: string;
+  organizer: {
+    "@type": "Organization";
+    name: string;
+  };
+  location?: Place | VirtualLocation | (Place | VirtualLocation)[];
+  image?: string;
+}
+
+/** Where a virtual or hybrid event happens: a URL rather than an address. */
+export interface VirtualLocation {
+  "@type": "VirtualLocation";
+  url: string;
+}
+
+type JsonLdData = Organization | WebSite | JobPosting | EventSchema;
 
 interface JsonLdProps {
   data: JsonLdData;

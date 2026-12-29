@@ -119,3 +119,39 @@ export const UNPUBLISH_JOB_CONFIRM: ConfirmCopy = {
   confirmLabel: "Unpublish",
   tone: "danger",
 };
+
+/*
+ * The two event dialogs.
+ *
+ * Cancelling and deleting an event are not two words for one action, which is
+ * the whole reason both exist and both ask. Cancelling keeps the page
+ * answering so a link somebody shared says the event is off; deleting takes
+ * the page away, which is right for an event entered by mistake and wrong for
+ * one anybody may already have seen. Each description says which it is, in
+ * those terms, because the admin choosing between them is choosing between
+ * those two outcomes and nothing else on the screen says so.
+ *
+ * Both collect a reason. Cancelling sends it on as cancellation_reason, which
+ * the public page shows to a reader; deleting sends it to the audit log only,
+ * since there is no page left to show it on. The placeholders are written to
+ * make that difference obvious while the admin is typing.
+ */
+export const CANCEL_EVENT_CONFIRM: ConfirmCopy = {
+  title: "Cancel this event?",
+  description:
+    "The event comes off the public list and its page stays up saying it is cancelled, so anyone holding a link is told. The reason is shown to readers.",
+  reasonLabel: "Reason for cancelling",
+  reasonPlaceholder: "Why is this event not going ahead?",
+  confirmLabel: "Cancel Event",
+  tone: "danger",
+};
+
+export const DELETE_EVENT_CONFIRM: ConfirmCopy = {
+  title: "Delete this event?",
+  description:
+    "The event and its page go for good, and a shared link will 404. For an event anybody may have seen, cancel it instead. The reason goes to the audit log.",
+  reasonLabel: "Reason for deleting",
+  reasonPlaceholder: "Why is this being removed rather than cancelled?",
+  confirmLabel: "Delete Event",
+  tone: "danger",
+};

@@ -10,6 +10,7 @@ import {
   HiOutlineBriefcase,
   HiOutlineBuildingOffice2,
   HiOutlineUsers,
+  HiOutlineCalendarDays,
   HiOutlineChatBubbleLeftRight,
   HiOutlineChevronDown,
   HiOutlineXMark,
@@ -64,6 +65,13 @@ const NAV_ITEMS: NavItem[] = [
     label: "Community",
     href: "/admin/community",
     icon: HiOutlineChatBubbleLeftRight,
+  },
+  {
+    // One page; status is a filter on the table, not three sub-routes, the
+    // same shape Jobs and Companies settled on.
+    label: "Events",
+    href: "/admin/events",
+    icon: HiOutlineCalendarDays,
   },
   {
     label: "Support Tickets",

@@ -30,6 +30,34 @@ type ApiFetchInit = RequestInit & {
   skipContentTypeHeaderCheck?: boolean;
 };
 
+/**
+ * A request the server answered, and refused.
+ *
+ * `message` is the server's own sentence, exactly as before, so every existing
+ * `catch` and every `rejects.toThrow("...")` reads the same thing; `status` is
+ * the part that used to be thrown away. Callers that need to tell one refusal
+ * from another had nothing to go on but the prose, which is a contract no
+ * backend author knows they are holding: the events editor has to tell a 409
+ * from a 500 to say "somebody else changed this" instead of "that failed".
+ *
+ * Only raised for a response. A network failure is still a plain Error,
+ * because there is no status to carry.
+ */
+export class ApiError extends Error {
+  readonly status: number;
+
+  constructor(status: number, message: string) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+  }
+}
+
+/** Whether a thrown value is the server refusing with a given status. */
+export function isApiStatus(error: unknown, status: number): boolean {
+  return error instanceof ApiError && error.status === status;
+}
+
 // Once a dead session is detected we send the user to sign in exactly once —
 // concurrent failing requests must not stack up redirects.
 let redirectingToSignin = false;
@@ -153,7 +181,7 @@ export async function apiFetch<T>(
         handleExpiredSession();
       }
 
-      throw new Error(message);
+      throw new ApiError(response.status, message);
     }
 
     return payload as T;

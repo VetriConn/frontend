@@ -73,6 +73,8 @@ const SHARED_BY_DESIGN = new Set<string>([
   "About.benefitsHeadlineHighlight",
   "Jobs.locationFallback", // "Canada".
   "Signup.regionProvince", // "Province" is the same word in both.
+  "Events.filterProvince", // The same word again, on the events filter.
+  "Events.filterFormat", // "Format" is the same word in both.
 ]);
 
 describe("message catalogues", () => {

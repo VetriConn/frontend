@@ -25,6 +25,9 @@ const SURFACE_TIERS: Record<string, AdminRole[]> = {
   "/admin/users": ["super_admin", "moderator"],
   "/admin/reports": ["super_admin", "reviewer", "moderator"],
   "/admin/community": ["super_admin", "moderator"],
+  // Mirrors the event.manage permission, which the backend grants to
+  // super_admin and moderator (eventRouter.ts's requireAdmin list).
+  "/admin/events": ["super_admin", "moderator"],
   "/admin/support": ["super_admin", "reviewer", "moderator", "billing"],
   "/admin/team": ["super_admin"],
 };

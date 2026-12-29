@@ -12,6 +12,12 @@ interface SitemapJob {
   createdAt?: string;
 }
 
+/** Only the two fields the sitemap reads off an event. */
+interface SitemapEvent {
+  _id: string;
+  updatedAt?: string;
+}
+
 /** A page that exists in every locale, with its crawl hints. */
 interface StaticEntry {
   /** Locale-independent, leading-slashed. "" is the home page. */
@@ -23,6 +29,9 @@ interface StaticEntry {
 const STATIC_PAGES: StaticEntry[] = [
   { path: "", changeFrequency: "weekly", priority: 1.0 },
   { path: "/jobs", changeFrequency: "daily", priority: 0.9 },
+  // Events are written by hand and most of them are weeks out, so the list
+  // changes far less often than the board does.
+  { path: "/events", changeFrequency: "weekly", priority: 0.8 },
   { path: "/about", changeFrequency: "monthly", priority: 0.6 },
   { path: "/faq", changeFrequency: "monthly", priority: 0.5 },
   { path: "/signup", changeFrequency: "monthly", priority: 0.5 },
@@ -100,5 +109,52 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     // Static-only sitemap beats a 500 from the crawler's point of view.
   }
 
-  return [...staticPages, ...jobPages];
+  /*
+    Events, swept the same way and with the same failure behaviour.
+
+    `when=all` rather than the default: a career fair that has happened keeps
+    its page, and a page that still answers belongs in the sitemap. Listing
+    only the upcoming ones would quietly drop every event the week after it
+    ran, which is the point at which people are most likely to be searching
+    for what it was.
+
+    Three pages of 100 rather than the board's ten: events are written by hand,
+    so three hundred is already years of them.
+  */
+  const eventPages: MetadataRoute.Sitemap = [];
+  try {
+    for (let page = 1; page <= 3; page++) {
+      const res = await fetch(
+        `${API_CONFIG.BASE_URL}/api/v1/events?when=all&page=${page}&limit=100`,
+        { next: { revalidate: 3600 } },
+      );
+      if (!res.ok) break;
+      const body = (await res.json()) as {
+        data?: SitemapEvent[];
+        pagination?: { totalPages?: number };
+      };
+      const events = body.data ?? [];
+      for (const event of events) {
+        const path = `/events/${event._id}`;
+        const lastModified = event.updatedAt
+          ? new Date(event.updatedAt)
+          : now;
+        for (const locale of locales) {
+          eventPages.push({
+            url: localeUrl(locale, path),
+            lastModified,
+            changeFrequency: "weekly",
+            priority: 0.6,
+            alternates: { languages: localeAlternates(path) },
+          });
+        }
+      }
+      if (!body.pagination?.totalPages || page >= body.pagination.totalPages)
+        break;
+    }
+  } catch {
+    // Same reasoning as the board above.
+  }
+
+  return [...staticPages, ...jobPages, ...eventPages];
 }

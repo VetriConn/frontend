@@ -114,6 +114,9 @@ const fr: Messages = {
       "Comment Vetriconn utilise les témoins, pourquoi, combien de temps ils durent et comment les désactiver.",
     jobFallbackDescription:
       "Postulez au poste de {role} chez {company}. Trouvez des emplois pour retraités et vétérans au Canada sur Vetriconn.",
+    eventsTitle: "Activités pour les retraités et les vétérans au Canada",
+    eventsDescription:
+      "Salons de l'emploi, ateliers, commémorations et journées de bénévolat pour les retraités et les vétérans canadiens. Voyez ce qui se passe près de chez vous, sur place ou en ligne.",
   },
 
   Home: {
@@ -501,6 +504,114 @@ const fr: Messages = {
     metaNotFoundTitle: "Emploi introuvable",
     metaNotFoundDescription:
       "L'emploi que vous cherchez n'existe pas ou a été retiré.",
+  },
+
+  /*
+    "Activité" rather than "événement" throughout.
+
+    Both are correct French, and "activité" is the word Canadian public bodies
+    use for a programme of career fairs, workshops and commemorations, which
+    is what this list is. "Événement" in Québécois usage leans towards the
+    one-off and the newsworthy, so a monthly networking morning announced as
+    an "événement" reads a little grand for what it is.
+  */
+  Events: {
+    heroEyebrow: "À l'horaire",
+    heroHeadlineLead: "Des activités pour celles et ceux qui ont",
+    heroHeadlineUnderline: "servi et travaillé",
+    heroBody:
+      "Salons de l'emploi, ateliers, commémorations et journées de bénévolat partout au Canada. Certaines se tiennent dans une salle près de chez vous, d'autres se suivent depuis la table de cuisine.",
+
+    upcomingHeading: "À venir",
+    pastHeading: "Déjà passées",
+    eventCount:
+      "{count, plural, =0 {Aucune activité} one {# activité} other {# activités}}",
+    loadFailedShort: "Les activités n'ont pas pu être chargées",
+    loadingEvents: "Chargement des activités",
+    listAriaLabel: "Activités",
+    cardAriaLabel: "Voir les détails de {title}",
+
+    filterWhen: "Afficher",
+    filterCategory: "Catégorie",
+    filterFormat: "Format",
+    filterProvince: "Province",
+    filterAny: "Toutes",
+    clearFilters: "Effacer tous les filtres",
+    cityPlaceholder: "Chercher par ville",
+    cityAriaLabel: "Chercher des activités par ville",
+    searchSubmit: "Chercher",
+
+    whenUpcoming: "Prochainement",
+    whenPast: "Passées",
+    whenAll: "Toutes les activités",
+
+    categoryCareerFair: "Salon de l'emploi",
+    categoryNetworking: "Réseautage",
+    categoryWorkshop: "Atelier",
+    categoryCommunity: "Communauté",
+    categoryCommemoration: "Commémoration",
+    categoryVolunteering: "Bénévolat",
+    categoryOther: "Autre",
+
+    formatInPerson: "Sur place",
+    formatVirtual: "En ligne",
+    formatHybrid: "Sur place et en ligne",
+
+    /*
+      Les heures suivent la convention canadienne-française : "18 h à 21 h".
+      Jamais un tiret, qu'un lecteur d'écran annonce comme un silence.
+    */
+    timeSeparator: "à",
+
+    emptyNone: "Aucune activité au calendrier pour l'instant",
+    emptyNoneBody:
+      "Rien n'a encore été annoncé. De nouvelles activités s'ajoutent à mesure qu'elles sont confirmées : cela vaut la peine de revenir voir.",
+    emptyNoMatch: "Aucune activité ne correspond à ces filtres",
+    emptyNoMatchBody:
+      "Essayez une catégorie plus large, une autre province, ou effacez les filtres pour voir tout ce qui s'en vient.",
+    emptyLoadFailed: "Les activités n'ont pas pu être chargées",
+    emptyLoadFailedBody:
+      "Un problème est survenu de notre côté. Un nouvel essai dans un moment règle habituellement la situation.",
+    browseAll: "Voir toutes les activités",
+
+    previous: "Précédent",
+    next: "Suivant",
+    pageOf: "Page {page} sur {total}",
+    paginationAriaLabel: "Pagination des activités",
+
+    ctaHeading: "Vous cherchez aussi du travail?",
+    ctaBody:
+      "Le babillard d'emplois regroupe des postes à temps partiel, à temps plein et bénévoles pour les retraités et les vétérans partout au Canada.",
+  },
+
+  EventDetail: {
+    notFoundTitle: "Activité introuvable",
+    notFoundBody:
+      "Cette activité n'est plus affichée. Elle a peut-être été retirée, ou le lien est erroné.",
+    backToEvents: "Retour aux activités",
+    seeAllEvents: "Voir toutes les activités",
+    metaNotFoundTitle: "Activité introuvable",
+    metaNotFoundDescription:
+      "L'activité que vous cherchez n'existe pas ou a été retirée.",
+
+    whenHeading: "Quand",
+    whereHeading: "Où",
+    organizerHeading: "Organisée par",
+    timeZoneHeading: "Fuseau horaire",
+    timeZoneNote:
+      "Toutes les heures sont indiquées en {zone}, le fuseau horaire de l'activité.",
+    aboutHeading: "À propos de cette activité",
+    onlineOnly: "En ligne",
+
+    registerCta: "S'inscrire",
+    joinCta: "Participer en ligne",
+
+    cancelledTitle: "Cette activité a été annulée",
+    cancelledBody:
+      "L'organisateur l'a annulée. Cette page reste en ligne pour que toute personne ayant le lien sache de ne pas se déplacer.",
+    cancelledWithReason: "L'organisateur l'a annulée : {reason}",
+    pastNotice:
+      "Cette activité a déjà eu lieu. Elle reste sur le site à titre de rappel de ce qui a été offert.",
   },
 
   Terms: {

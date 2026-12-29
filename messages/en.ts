@@ -109,6 +109,9 @@ const en = {
       "How Vetriconn uses cookies, why, how long they last, and how to turn them off.",
     jobFallbackDescription:
       "Apply for {role} at {company}. Find jobs for retirees and veterans in Canada on Vetriconn.",
+    eventsTitle: "Events for retirees and veterans in Canada",
+    eventsDescription:
+      "Career fairs, workshops, commemorations and volunteering days for Canadian retirees and veterans. Find what is on near you, in person or online.",
   },
 
   /** The home page, section by section. */
@@ -532,6 +535,121 @@ const en = {
     metaNotFoundTitle: "Job not found",
     metaNotFoundDescription:
       "The job you're looking for doesn't exist or has been removed.",
+  },
+
+  /**
+   * The public events list: hero, filters, cards, empty states, pagination.
+   *
+   * The category and format names are here rather than beside the codes in
+   * lib/event-fields.ts, which holds only the key each code maps to. A
+   * category is a word a reader sees, so it is copy, and copy lives in the
+   * catalogue; the admin console reads the codes back as English by
+   * de-slugging them, so there is no second list of these words anywhere.
+   */
+  Events: {
+    heroEyebrow: "What is on",
+    heroHeadlineLead: "Events for people who",
+    heroHeadlineUnderline: "served and worked",
+    heroBody:
+      "Career fairs, workshops, commemorations and volunteering days across Canada. Some are in a hall down the road, some you can join from your kitchen table.",
+
+    upcomingHeading: "Coming up",
+    pastHeading: "Already happened",
+    eventCount:
+      "{count, plural, =0 {No events} one {# event} other {# events}}",
+    loadFailedShort: "Events could not be loaded",
+    loadingEvents: "Loading events",
+    listAriaLabel: "Events",
+    cardAriaLabel: "View details of {title}",
+
+    filterWhen: "Show",
+    filterCategory: "Category",
+    filterFormat: "Format",
+    filterProvince: "Province",
+    filterAny: "Any",
+    clearFilters: "Clear all filters",
+    cityPlaceholder: "Search by city",
+    cityAriaLabel: "Search events by city",
+    searchSubmit: "Search",
+
+    whenUpcoming: "Coming up",
+    whenPast: "Already happened",
+    whenAll: "All events",
+
+    categoryCareerFair: "Career fair",
+    categoryNetworking: "Networking",
+    categoryWorkshop: "Workshop",
+    categoryCommunity: "Community",
+    categoryCommemoration: "Commemoration",
+    categoryVolunteering: "Volunteering",
+    categoryOther: "Other",
+
+    formatInPerson: "In person",
+    formatVirtual: "Online",
+    formatHybrid: "In person and online",
+
+    /*
+      The word between a start time and an end time, and never a dash: a dash
+      between two times is read aloud as nothing, so a screen reader
+      announces "6:00 p.m. 9:00 p.m.".
+    */
+    timeSeparator: "to",
+
+    emptyNone: "No events on the calendar yet",
+    emptyNoneBody:
+      "Nothing has been announced yet. New events are added as they are confirmed, so it is worth checking back.",
+    emptyNoMatch: "No events match those filters",
+    emptyNoMatchBody:
+      "Try a wider category, another province, or clear the filters to see everything coming up.",
+    emptyLoadFailed: "Events could not be loaded",
+    emptyLoadFailedBody:
+      "Something went wrong on our side. Trying again in a moment usually fixes it.",
+    browseAll: "See all events",
+
+    previous: "Previous",
+    next: "Next",
+    pageOf: "Page {page} of {total}",
+    paginationAriaLabel: "Events pagination",
+
+    ctaHeading: "Looking for work as well?",
+    ctaBody:
+      "The job board carries part-time, full-time and volunteer roles for retirees and veterans across Canada.",
+  },
+
+  /** One event's page, including the states where it is off or over. */
+  EventDetail: {
+    notFoundTitle: "Event not found",
+    notFoundBody:
+      "This event is no longer listed. It may have been removed, or the link may be wrong.",
+    backToEvents: "Back to events",
+    seeAllEvents: "See all events",
+    metaNotFoundTitle: "Event not found",
+    metaNotFoundDescription:
+      "The event you are looking for does not exist or has been removed.",
+
+    whenHeading: "When",
+    whereHeading: "Where",
+    organizerHeading: "Organized by",
+    timeZoneHeading: "Time zone",
+    /*
+      Said plainly on the page, because the times above are the event's own
+      and not the reader's. Somebody reading this three time zones away has
+      no other way to know that, and a quiet assumption either way is how
+      people arrive three hours early.
+    */
+    timeZoneNote: "All times are {zone}, the event's own time zone.",
+    aboutHeading: "About this event",
+    onlineOnly: "Online",
+
+    registerCta: "Register",
+    joinCta: "Join online",
+
+    cancelledTitle: "This event has been cancelled",
+    cancelledBody:
+      "The organizer has called it off. This page stays up so anyone holding a link knows not to turn up.",
+    cancelledWithReason: "The organizer has called it off: {reason}",
+    pastNotice:
+      "This event has already taken place. It stays on the site as a record of what was on.",
   },
 
   /**

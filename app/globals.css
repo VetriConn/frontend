@@ -60,8 +60,9 @@
  * In em, not px, and that is the whole point.
  *
  * The navbar is what these thresholds have to clear, and its content is sized
- * in rem: at the default 16px it needs 871px (logo 180 + links 359 + the 2rem
- * gap before the auth group + auth 253 + 48 of padding). Raise the browser's
+ * in rem: at the default 16px the English bar needs 871px (logo 180 + links
+ * 359 + the 2rem gap before the auth group + auth 253 + 48 of padding), which
+ * is where the original 56.25em came from. Raise the browser's
  * default font to 20px and that content grows to roughly 1033px, but a px
  * breakpoint does not move — so the bar broke at a 960px viewport, with
  * "Home" flush against the maple leaf and "Contact Us" wrapped onto a second
@@ -69,19 +70,31 @@
  * touched their font size.
  *
  * em in a media query resolves against the browser's default font size, so
- * these scale with exactly the setting that scales the content. 56.25em is
- * 900px at the 16px default, and 1125px at 20px — still ahead of the 1033 the
- * bar needs there.
+ * these scale with exactly the setting that scales the content.
  *
- * 900 rather than the old 850 because 850 did not clear 871 even at the
- * default size: at 851, one pixel above the old collapse point, the gap
- * between the logo and the first link measured 0.
+ * French moved the number this has to clear. The site publishes both
+ * languages from one layout, so the threshold has to fit the longer of the
+ * two. Measured in the browser at the 16px default, the French bar needs
+ * 1030px: the logo is unchanged at 180, the links grow from 359 to 424
+ * ("Nous joindre", "A propos"), and the auth group grows from 253 to 378
+ * ("Se connecter", "Creer un compte"). At 900 the French bar overflowed the
+ * viewport by about 120px, which is a horizontal scrollbar on every page.
+ *
+ * 66.25em is 1060px at the 16px default and 1325px at 20px, ahead of the
+ * 1288 the French bar needs there. 1060 rather than 1030 exactly, for the
+ * same reason 900 was chosen over the 871 English needed: a threshold that
+ * sits on the measurement leaves nothing for a label that gains a word.
+ *
+ * Raising it collapses the English bar to the hamburger earlier than it used
+ * to, between 900 and 1060. That is the trade this variant already makes,
+ * one crossover for the whole site rather than a nav that disagrees with the
+ * page under it.
  *
  * Shared with 22 other files, deliberately: a hamburger over a desktop-width
  * content grid is the inconsistency this variant exists to prevent, so the
  * nav and the page it sits on cross over together.
  */
-@custom-variant mobile (@media (max-width: 56.25em));
+@custom-variant mobile (@media (max-width: 66.25em));
 @custom-variant tablet (@media (max-width: 48em));
 
 @layer base {
@@ -530,7 +543,7 @@ html.high-contrast .bg-primary {
    this styles the links once they are drawer rows, so if it trails the
    variant the rows appear first and keep the word-width stroke, which is the
    full-width bar described above. */
-@media (max-width: 56.25em) {
+@media (max-width: 66.25em) {
   .nav-brush::after {
     display: none;
   }

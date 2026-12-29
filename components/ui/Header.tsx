@@ -133,7 +133,10 @@ export const Header = () => {
     clsx(
       // Colour is exclusive-or: text-text and text-primary tie on specificity,
       // so stacking both let the base win and the active label never went red.
-      "nav-brush font-open-sans text-base md:text-lg transition-colors cursor-pointer inline-block no-underline",
+      // whitespace-nowrap: the French labels are two words where the English
+      // are one ("Nous joindre", "À propos"), and without it they broke
+      // mid-label and doubled the height of the whole row.
+      "nav-brush font-open-sans text-base md:text-lg transition-colors cursor-pointer inline-block no-underline whitespace-nowrap",
       "hover:text-primary focus-visible:outline-none focus-visible:text-primary",
       isActive ? "is-active text-primary" : "text-text",
     );
@@ -220,7 +223,7 @@ export const Header = () => {
       </div>
       <div className="flex items-center gap-3 mobile:hidden">
         <LanguageSwitcher />
-        <AuthCta className="font-open-sans text-sm md:text-base bg-primary text-white border-none py-2.5 px-7 rounded-full cursor-pointer transition-all hover:bg-primary-hover font-semibold inline-block text-center no-underline" />
+        <AuthCta className="font-open-sans text-sm md:text-base bg-primary text-white border-none py-2.5 px-7 rounded-full cursor-pointer transition-all hover:bg-primary-hover font-semibold inline-block text-center no-underline whitespace-nowrap" />
       </div>
       <div
         className={clsx(

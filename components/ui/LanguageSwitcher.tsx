@@ -1,9 +1,16 @@
 "use client";
 
+import { Suspense } from "react";
 import clsx from "clsx";
 import { useLocale, useTranslations } from "next-intl";
+import { useSearchParams } from "next/navigation";
 import { Link, usePathname } from "@/i18n/navigation";
-import { localeNames, locales, type Locale } from "@/i18n/routing";
+import {
+  localeNames,
+  localeShortNames,
+  locales,
+  type Locale,
+} from "@/i18n/routing";
 
 /**
  * The English / French toggle.
@@ -22,54 +29,97 @@ import { localeNames, locales, type Locale } from "@/i18n/routing";
  * which is what makes the choice survive navigation: every subsequent link in
  * the page is rendered by the same locale-aware Link and keeps the prefix.
  */
-export function LanguageSwitcher({
-  className,
-  onNavigate,
-}: {
+interface LanguageSwitcherProps {
   className?: string;
   onNavigate?: () => void;
-}) {
+}
+
+export function LanguageSwitcher(props: LanguageSwitcherProps) {
+  /*
+   * useSearchParams() takes a statically rendered route out of prerendering
+   * unless it sits under a Suspense boundary, and this switcher is in the
+   * header and the footer of every page. The fallback is the same switcher
+   * with no query string, which is the right answer for the pages that have
+   * no query to keep, and it means the static HTML still carries real links
+   * for crawlers and for readers without JavaScript.
+   */
+  return (
+    <Suspense fallback={<SwitcherLinks {...props} query="" />}>
+      <SwitcherWithQuery {...props} />
+    </Suspense>
+  );
+}
+
+function SwitcherWithQuery(props: LanguageSwitcherProps) {
+  const query = useSearchParams().toString();
+  return <SwitcherLinks {...props} query={query} />;
+}
+
+function SwitcherLinks({
+  className,
+  onNavigate,
+  query,
+}: LanguageSwitcherProps & { query: string }) {
   const t = useTranslations("LanguageSwitcher");
   const active = useLocale();
-  // Locale-free, so "/jobs?q=chef" stays put when the language changes.
+  // Locale-free: next-intl's usePathname strips the /en or /fr segment.
   const pathname = usePathname();
+  /*
+   * The search string has to be carried by hand. usePathname() returns the
+   * path alone, so until this was added, switching language on a filtered or
+   * searched board threw the reader back to an unfiltered page and made them
+   * start again. The board is the one page where that cost anything, and it
+   * is also the page where a French reader is most likely to switch.
+   */
+  const href = query ? `${pathname}?${query}` : pathname;
 
   return (
     <nav
       aria-label={t("label")}
-      className={clsx("flex items-center gap-1", className)}
+      className={clsx("flex items-center", className)}
     >
       {locales.map((locale: Locale, index) => {
         const isActive = locale === active;
         return (
           <span key={locale} className="flex items-center">
             {index > 0 && (
-              <span className="px-1 text-gray-300" aria-hidden="true">
+              <span className="text-gray-300" aria-hidden="true">
                 |
               </span>
             )}
             <Link
-              href={pathname}
+              href={href}
               locale={locale}
               onClick={onNavigate}
               // The active language is still a link rather than a disabled
               // span: it is a valid self-referencing URL, and aria-current
               // is what tells assistive tech which one is in force.
               aria-current={isActive ? "true" : undefined}
+              // The link prints a code, so the accessible name has to carry
+              // the language itself. Without this a screen reader announces
+              // "EN", which is not a language to anybody who cannot see the
+              // pair side by side.
+              aria-label={
+                isActive
+                  ? localeNames[locale]
+                  : t("switchTo", { language: localeNames[locale] })
+              }
               lang={locale}
               title={isActive ? undefined : t("switchTo", { language: localeNames[locale] })}
               className={clsx(
                 "font-open-sans text-sm no-underline transition-colors",
                 // 44px target: this sits in a header an older visitor taps.
-                "min-h-[44px] inline-flex items-center px-2",
+                // The height is the tap target and stays; only the width was
+                // ever the problem.
+                "min-h-[44px] inline-flex items-center px-1.5",
                 isActive
                   ? "font-bold text-primary"
                   : "font-semibold text-text hover:text-primary",
               )}
             >
-              {/* The language names itself, so a reader who cannot read the
-                  current language can still recognise their own. */}
-              {localeNames[locale]}
+              {/* The code, not the full name: see localeShortNames. The
+                  full name is the accessible name and the hover title. */}
+              {localeShortNames[locale]}
             </Link>
           </span>
         );

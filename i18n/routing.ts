@@ -32,10 +32,23 @@ export const openGraphLocales: Record<Locale, string> = {
   fr: "fr_CA",
 };
 
-/** The language's own name for itself, for the switcher. */
+/** The language's own name for itself. The switcher's accessible name. */
 export const localeNames: Record<Locale, string> = {
   en: "English",
   fr: "Français",
+};
+
+/**
+ * What the switcher prints. "English | Français" took more header width than
+ * a two-option toggle deserves, next to five nav links and two buttons. The
+ * codes are the same in both languages, so they are not translated copy, and
+ * a French reader still recognises FR at a glance. The full name stays as
+ * the accessible name and in the hover title, so nothing is lost to a screen
+ * reader or to anyone who hesitates over it.
+ */
+export const localeShortNames: Record<Locale, string> = {
+  en: "EN",
+  fr: "FR",
 };
 
 export const routing = defineRouting({

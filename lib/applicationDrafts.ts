@@ -24,6 +24,11 @@ export interface ApplicationDraftRecord {
   preferredSchedule?: string;
   workLocationPreference?: string;
   additionalInfo?: string;
+  coverLetter?: string;
+  portfolioUrl?: string;
+  personalWebsite?: string;
+  /** A resume already on the profile. A file picked from disk is not saved. */
+  resumeDocumentId?: string;
   screeningAnswers?: Record<string, string[]>;
   savedAt?: string;
 }
@@ -43,6 +48,10 @@ function mapFromBackend(raw: ApplicationDraftResponse): ApplicationDraftRecord {
     preferredSchedule: raw.preferred_schedule || undefined,
     workLocationPreference: raw.work_location_preference || undefined,
     additionalInfo: raw.additional_info || undefined,
+    coverLetter: raw.cover_letter || undefined,
+    portfolioUrl: raw.portfolio_url || undefined,
+    personalWebsite: raw.personal_website || undefined,
+    resumeDocumentId: raw.resume_document_id || undefined,
     screeningAnswers:
       raw.screening_answers && Object.keys(raw.screening_answers).length
         ? raw.screening_answers
@@ -89,6 +98,10 @@ export async function saveApplicationDraft(
     preferred_schedule: draft.preferredSchedule,
     work_location_preference: draft.workLocationPreference,
     additional_info: draft.additionalInfo,
+    cover_letter: draft.coverLetter,
+    portfolio_url: draft.portfolioUrl,
+    personal_website: draft.personalWebsite,
+    resume_document_id: draft.resumeDocumentId,
     screening_answers: draft.screeningAnswers,
   });
 }

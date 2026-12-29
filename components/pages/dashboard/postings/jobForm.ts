@@ -256,3 +256,20 @@ export function linesToList(text: string): string[] | undefined {
     .filter(Boolean);
   return items.length ? items : undefined;
 }
+
+/**
+ * What a list field sends when the posting is saved.
+ *
+ * The cleaners above return undefined for an empty list, which drops the key
+ * from the JSON body, and the server reads an absent key as "leave this
+ * column alone". On an edit that made deleting every screening question, FAQ,
+ * stage or requirement look saved while the old ones stayed live. An edit
+ * sends the empty list, which is the removal; a new posting has nothing to
+ * remove and keeps omitting the key.
+ */
+export function listForUpdate<T>(
+  list: T[] | undefined,
+  editing: boolean,
+): T[] | undefined {
+  return editing ? (list ?? []) : list;
+}

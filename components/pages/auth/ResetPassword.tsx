@@ -8,17 +8,8 @@ import { AuthFooter } from "@/components/ui/AuthFooter";
 import { PasswordField } from "@/components/ui/PasswordField";
 import { useToaster } from "@/components/ui/Toaster";
 import { resetPasswordWithToken } from "@/lib/api";
+import { passwordProblem } from "@/lib/validation";
 
-function validatePassword(password: string): string | null {
-  if (password.length < 8) return "Password must be at least 8 characters";
-  if (!/[A-Z]/.test(password)) return "Password needs one uppercase letter";
-  if (!/[a-z]/.test(password)) return "Password needs one lowercase letter";
-  if (!/[0-9]/.test(password)) return "Password needs one number";
-  if (!/[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>/?]/.test(password)) {
-    return "Password needs one special character";
-  }
-  return null;
-}
 
 export function ResetPassword() {
   const searchParams = useSearchParams();
@@ -36,7 +27,7 @@ export function ResetPassword() {
     e.preventDefault();
     if (!token || isSubmitting) return;
 
-    const validationError = validatePassword(newPassword);
+    const validationError = passwordProblem(newPassword);
     if (validationError) {
       setFieldError(validationError);
       return;
@@ -125,8 +116,8 @@ export function ResetPassword() {
                 )}
 
                 <p className="text-xs text-gray-500 leading-relaxed">
-                  Password must be at least 8 characters and include uppercase,
-                  lowercase, number, and special character.
+                  Password must be at least 8 characters and include an
+                  uppercase letter, a lowercase letter and a number.
                 </p>
 
                 <button

@@ -31,6 +31,7 @@ import {
 } from "@/lib/api";
 import DataExportPanel from "./DataExportPanel";
 import TwoFactorSetupDialog from "@/components/security/TwoFactorSetupDialog";
+import { PASSWORD_RULES } from "@/lib/validation";
 import DisableTwoFactorDialog from "@/components/security/DisableTwoFactorDialog";
 import { CustomDropdown } from "@/components/ui/CustomDropdown";
 import { FIELD_LABEL } from "@/components/ui/fieldStyles";
@@ -274,13 +275,10 @@ export default function AccountSettings() {
   const [deactivateError, setDeactivateError] = useState("");
 
   // Password requirements
-  const passwordRequirements = [
-    { label: "At least 8 characters", met: newPassword.length >= 8 },
-    { label: "One uppercase letter", met: /[A-Z]/.test(newPassword) },
-    { label: "One lowercase letter", met: /[a-z]/.test(newPassword) },
-    { label: "One number", met: /[0-9]/.test(newPassword) },
-    { label: "One special character", met: /[^A-Za-z0-9]/.test(newPassword) },
-  ];
+  const passwordRequirements = PASSWORD_RULES.map((rule) => ({
+    label: rule.label,
+    met: rule.test(newPassword),
+  }));
 
   const allRequirementsMet = passwordRequirements.every((r) => r.met);
   const passwordsMatch =

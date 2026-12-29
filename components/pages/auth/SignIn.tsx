@@ -190,7 +190,10 @@ export const SignIn = () => {
                   onClick={async () => {
                     setResendState("sending");
                     try {
-                      await resendVerificationEmail(email.trim());
+                      // It never throws: a rate limit or a failed send comes
+                      // back as success false, and "Sent" used to show anyway.
+                      const result = await resendVerificationEmail(email.trim());
+                      if (!result.success) throw new Error(result.message);
                       setResendState("sent");
                     } catch {
                       setResendState("idle");

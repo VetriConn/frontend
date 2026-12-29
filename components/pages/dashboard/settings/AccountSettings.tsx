@@ -31,6 +31,7 @@ import {
 } from "@/lib/api";
 import DataExportPanel from "./DataExportPanel";
 import TwoFactorSetupDialog from "@/components/security/TwoFactorSetupDialog";
+import { PASSWORD_RULES } from "@/lib/validation";
 import DisableTwoFactorDialog from "@/components/security/DisableTwoFactorDialog";
 import { CustomDropdown } from "@/components/ui/CustomDropdown";
 import { FIELD_LABEL } from "@/components/ui/fieldStyles";
@@ -217,12 +218,15 @@ export default function AccountSettings() {
     key: K,
     value: SettingsState[K],
   ) => {
-    const newSettings = { ...settings, [key]: value };
-    setSettings(newSettings);
+    setSettings({ ...settings, [key]: value });
 
     // Every preference, including jobSeekingStatus, is saved through the
     // settings endpoint, which maps it onto job_seeking_settings.status.
-    updateUserSettings(newSettings)
+    // Send only the one that changed. Sending the whole state also sent
+    // promotionalEmails on every toggle, and a stale false there withdrew
+    // marketing consent the person never touched; the endpoint leaves alone
+    // any key it is not sent.
+    updateUserSettings({ [key]: value })
       .then(() => mutateProfile())
       .catch((error: unknown) => {
         showToast({
@@ -271,13 +275,10 @@ export default function AccountSettings() {
   const [deactivateError, setDeactivateError] = useState("");
 
   // Password requirements
-  const passwordRequirements = [
-    { label: "At least 8 characters", met: newPassword.length >= 8 },
-    { label: "One uppercase letter", met: /[A-Z]/.test(newPassword) },
-    { label: "One lowercase letter", met: /[a-z]/.test(newPassword) },
-    { label: "One number", met: /[0-9]/.test(newPassword) },
-    { label: "One special character", met: /[^A-Za-z0-9]/.test(newPassword) },
-  ];
+  const passwordRequirements = PASSWORD_RULES.map((rule) => ({
+    label: rule.label,
+    met: rule.test(newPassword),
+  }));
 
   const allRequirementsMet = passwordRequirements.every((r) => r.met);
   const passwordsMatch =

@@ -54,6 +54,18 @@ const toFormState = (company: Company): FormState => ({
 });
 
 
+/** The fields whose value differs from the saved company. */
+const changedFields = (
+  saved: FormState,
+  current: FormState,
+): CompanyProfileInput => {
+  const changes: CompanyProfileInput = {};
+  for (const key of Object.keys(current) as Array<keyof FormState>) {
+    if (current[key] !== saved[key]) changes[key] = current[key];
+  }
+  return changes;
+};
+
 const CompanyProfileEditor = ({
   company,
   myRole,
@@ -101,13 +113,20 @@ const CompanyProfileEditor = ({
     return Object.keys(next).length === 0;
   };
 
+  // Only what the person changed is sent. Sending every field sent blanks the
+  // server refused (an empty email or website), so a company without them
+  // could not save at all, and it re-sent identity fields nobody touched.
+  // An emptied field is sent as "", which removes it.
+  const changes = changedFields(toFormState(company), form);
+  const hasChanges = Object.keys(changes).length > 0;
+
   const handleSave = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!validate()) return;
+    if (!hasChanges || !validate()) return;
 
     setIsSaving(true);
     try {
-      await updateCompany(company._id, form);
+      await updateCompany(company._id, changes);
       showToast({
         type: "success",
         title: "Company updated",
@@ -339,7 +358,7 @@ const CompanyProfileEditor = ({
           {canEdit && (
             <button
               type="submit"
-              disabled={isSaving}
+              disabled={isSaving || !hasChanges}
               className="py-2.5 px-5 bg-primary hover:bg-primary-hover disabled:opacity-60 disabled:cursor-not-allowed text-white font-semibold text-sm rounded-lg transition-colors"
             >
               {isSaving ? "Saving…" : "Save changes"}

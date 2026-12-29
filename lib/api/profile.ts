@@ -70,7 +70,6 @@ export type ProfileUpdate = Partial<
     | "job_title"
     | "industry"
     | "years_of_experience"
-    | "promotional_emails"
     | "looking_for"
     | "skills"
     | "socials"

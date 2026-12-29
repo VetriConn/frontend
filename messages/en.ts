@@ -652,7 +652,6 @@ const en = {
     pwNeedsUpper: "Password needs one uppercase letter",
     pwNeedsLower: "Password needs one lowercase letter",
     pwNeedsNumber: "Password needs one number",
-    pwNeedsSymbol: "Password needs one special character",
     pwMismatch: "Passwords do not match",
   },
 

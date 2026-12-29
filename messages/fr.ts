@@ -597,7 +597,6 @@ const fr: Messages = {
     pwNeedsUpper: "Le mot de passe doit contenir une majuscule",
     pwNeedsLower: "Le mot de passe doit contenir une minuscule",
     pwNeedsNumber: "Le mot de passe doit contenir un chiffre",
-    pwNeedsSymbol: "Le mot de passe doit contenir un caractère spécial",
     pwMismatch: "Les mots de passe ne correspondent pas",
   },
 

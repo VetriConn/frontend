@@ -12,33 +12,7 @@ import { AuthFooter } from "@/components/ui/AuthFooter";
 import { PasswordField } from "@/components/ui/PasswordField";
 import { useToaster } from "@/components/ui/Toaster";
 import { resetPasswordWithToken } from "@/lib/api";
-
-/** The rules, in the order they are checked. */
-type PasswordRuleKey =
-  | "pwTooShort"
-  | "pwNeedsUpper"
-  | "pwNeedsLower"
-  | "pwNeedsNumber"
-  | "pwNeedsSymbol";
-
-/**
- * Returns the catalogue key of the first rule broken, or null.
- *
- * A key rather than a sentence, because this runs at module scope where
- * there is no translator. The caller holds the hook and turns the key into
- * copy, which also means the union above fails the build if a rule is added
- * here without a message for it.
- */
-function validatePassword(password: string): PasswordRuleKey | null {
-  if (password.length < 8) return "pwTooShort";
-  if (!/[A-Z]/.test(password)) return "pwNeedsUpper";
-  if (!/[a-z]/.test(password)) return "pwNeedsLower";
-  if (!/[0-9]/.test(password)) return "pwNeedsNumber";
-  if (!/[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>/?]/.test(password)) {
-    return "pwNeedsSymbol";
-  }
-  return null;
-}
+import { passwordProblemKey } from "@/lib/validation";
 
 export function ResetPassword() {
   const t = useTranslations("Auth");
@@ -57,7 +31,7 @@ export function ResetPassword() {
     e.preventDefault();
     if (!token || isSubmitting) return;
 
-    const brokenRule = validatePassword(newPassword);
+    const brokenRule = passwordProblemKey(newPassword);
     if (brokenRule) {
       setFieldError(t(brokenRule));
       return;
@@ -145,8 +119,8 @@ export function ResetPassword() {
                 )}
 
                 <p className="text-xs text-gray-500 leading-relaxed">
-                  Password must be at least 8 characters and include uppercase,
-                  lowercase, number, and special character.
+                  Password must be at least 8 characters and include an
+                  uppercase letter, a lowercase letter and a number.
                 </p>
 
                 <button

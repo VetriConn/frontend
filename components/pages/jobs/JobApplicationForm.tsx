@@ -193,6 +193,16 @@ export default function JobApplicationForm({
             workLocationPreference:
               draft.workLocationPreference || prev.workLocationPreference,
             additionalInfo: draft.additionalInfo || prev.additionalInfo,
+            // The cover letter is the longest thing a person writes here, and
+            // "Save and Finish Later" used to drop it along with the links.
+            coverLetter: draft.coverLetter || prev.coverLetter,
+            portfolioUrl: draft.portfolioUrl || prev.portfolioUrl,
+            personalWebsite: draft.personalWebsite || prev.personalWebsite,
+            // Only when no file has been picked in the meantime: a file and a
+            // saved resume are one choice, and the file wins.
+            resumeDocumentId: prev.resume
+              ? prev.resumeDocumentId
+              : draft.resumeDocumentId || prev.resumeDocumentId,
             screeningAnswers: draft.screeningAnswers ?? prev.screeningAnswers,
           }));
         }
@@ -626,6 +636,10 @@ export default function JobApplicationForm({
         preferredSchedule: formData.preferredSchedule,
         workLocationPreference: formData.workLocationPreference,
         additionalInfo: formData.additionalInfo,
+        coverLetter: formData.coverLetter,
+        portfolioUrl: formData.portfolioUrl,
+        personalWebsite: formData.personalWebsite,
+        resumeDocumentId: formData.resumeDocumentId,
         // The answers are the part of a long application most worth saving -
         // "Draft saved" used to silently drop them.
         screeningAnswers: formData.screeningAnswers,

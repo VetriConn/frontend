@@ -30,11 +30,29 @@ const ScrapeJobsButton = ({ pages }: { pages?: number }) => {
         { inserted: 0, updated: 0, skipped: 0 },
       );
 
-      showToast({
-        type: "success",
-        title: "Scrape complete",
-        description: `${totals.inserted} new, ${totals.updated} updated, ${totals.skipped} skipped.`,
-      });
+      // A source that failed comes back inside a 200 with `error` set.
+      // "paused" is a source an admin switched off, which is not a failure.
+      const failed = summaries.filter((s) => s.error && s.error !== "paused");
+      const counts = `${totals.inserted} new, ${totals.updated} updated, ${totals.skipped} skipped.`;
+
+      if (failed.length > 0) {
+        const names = failed.map((s) => `${s.source}: ${s.error}`).join("; ");
+        showToast({
+          type: "error",
+          title:
+            failed.length === summaries.length
+              ? "Scrape failed"
+              : "Scrape finished with errors",
+          description:
+            failed.length === summaries.length ? names : `${counts} ${names}`,
+        });
+      } else {
+        showToast({
+          type: "success",
+          title: "Scrape complete",
+          description: counts,
+        });
+      }
     } catch (err) {
       showToast({
         type: "error",
@@ -66,7 +84,9 @@ const ScrapeJobsButton = ({ pages }: { pages?: number }) => {
           {lastRun
             .map(
               (s) =>
-                `${s.source}: ${s.found} found, ${s.inserted} new, ${s.updated} updated`,
+                s.error
+                  ? `${s.source}: ${s.error}`
+                  : `${s.source}: ${s.found} found, ${s.inserted} new, ${s.updated} updated`,
             )
             .join(" · ")}
         </p>

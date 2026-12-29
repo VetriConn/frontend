@@ -1,6 +1,7 @@
 import type { NextConfig } from "next";
 import bundleAnalyzer from "@next/bundle-analyzer";
 import createNextIntlPlugin from "next-intl/plugin";
+import { API_CONFIG } from "./lib/api-config";
 
 const withBundleAnalyzer = bundleAnalyzer({
   enabled: process.env.ANALYZE === "true",
@@ -32,6 +33,21 @@ const nextConfig: NextConfig = {
    * exactly as they appear in the delivered emails. Adding a locale segment
    * to the dashboard would break every one of them.
    */
+  /**
+   * Unsubscribe links in email are built on this site's origin, like every
+   * other emailed link, and the API lives on its own host. Without these two
+   * rules the link in a marketing email or a saved-search alert was a 404.
+   * GET is a person clicking the footer link; POST is a mailbox provider's
+   * one-click unsubscribe (RFC 8058). Both are forwarded as they are.
+   */
+  async rewrites() {
+    const api = API_CONFIG.BASE_URL;
+    if (!api) return [];
+    return ["saved-searches", "marketing"].map((scope) => ({
+      source: `/api/v1/${scope}/unsubscribe`,
+      destination: `${api}/api/v1/${scope}/unsubscribe`,
+    }));
+  },
   async redirects() {
     // Same-named pages that merged behind one role-aware route.
     const merged = ["inbox", "notifications", "settings"];

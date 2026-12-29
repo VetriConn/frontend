@@ -6,6 +6,16 @@ import { locales } from "@/i18n/routing";
 // Regenerate at most hourly - the board changes on a 6-hour scrape cadence.
 export const revalidate = 3600;
 
+/*
+  How long one page of a sweep may take.
+
+  Next gives the whole route sixty seconds at build time, and a sweep can ask
+  for ten pages, so an API that is merely slow rather than absent is enough to
+  spend that budget and fail the build. A listing missing from the sitemap for
+  an hour costs nothing; a failed deployment costs the release.
+*/
+const FETCH_TIMEOUT_MS = 8000;
+
 interface SitemapJob {
   _id: string;
   id?: string;
@@ -59,6 +69,25 @@ const STATIC_PAGES: StaticEntry[] = [
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const now = new Date();
 
+  /*
+    No API host, no sweeps.
+
+    API_CONFIG.BASE_URL reads NEXT_PUBLIC_BACKEND_URL_DEV or _PROD, and a
+    build environment that sets neither leaves it undefined. The URL below
+    then reads "undefined/api/v1/...", which fetch cannot parse.
+
+    That used to be survivable by accident: the thrown TypeError landed in the
+    catch and the sitemap came out static-only. It stopped being survivable
+    when a second sweep was added, because a fetch issued after one has
+    already thrown inside the same render never settles. The build then sits
+    on /sitemap.xml until Next times it out at sixty seconds, three times
+    over, and fails.
+
+    So the host is checked once, here, rather than being discovered through an
+    exception per loop. Every sweep below is inside this guard.
+  */
+  const apiBase = API_CONFIG.BASE_URL;
+
   const staticPages: MetadataRoute.Sitemap = STATIC_PAGES.flatMap((entry) =>
     locales.map((locale) => ({
       url: localeUrl(locale, entry.path),
@@ -70,43 +99,48 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   );
 
   const jobPages: MetadataRoute.Sitemap = [];
-  try {
-    // Bounded sweep: up to 10 pages of 100 covers a launch-scale board.
-    for (let page = 1; page <= 10; page++) {
-      const res = await fetch(
-        `${API_CONFIG.BASE_URL}/api/v1/jobs?page=${page}&limit=100`,
-        { next: { revalidate: 3600 } },
-      );
-      if (!res.ok) break;
-      const body = (await res.json()) as {
-        data?: SitemapJob[];
-        pagination?: { totalPages?: number };
-      };
-      const jobs = body.data ?? [];
-      for (const job of jobs) {
-        const path = `/jobs/${job.id || job._id}`;
-        const lastModified = job.createdAt ? new Date(job.createdAt) : now;
-        /*
+  if (apiBase) {
+    try {
+      // Bounded sweep: up to 10 pages of 100 covers a launch-scale board.
+      for (let page = 1; page <= 10; page++) {
+        const res = await fetch(
+          `${apiBase}/api/v1/jobs?page=${page}&limit=100`,
+          {
+            next: { revalidate: 3600 },
+            signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+          },
+        );
+        if (!res.ok) break;
+        const body = (await res.json()) as {
+          data?: SitemapJob[];
+          pagination?: { totalPages?: number };
+        };
+        const jobs = body.data ?? [];
+        for (const job of jobs) {
+          const path = `/jobs/${job.id || job._id}`;
+          const lastModified = job.createdAt ? new Date(job.createdAt) : now;
+          /*
           A listing is listed under both locales even though the employer's
           text is not translated. The page chrome around it is, and the URL
           exists in both, so leaving the French one out of the sitemap would
           hide a page that is live and indexable.
         */
-        for (const locale of locales) {
-          jobPages.push({
-            url: localeUrl(locale, path),
-            lastModified,
-            changeFrequency: "weekly",
-            priority: 0.7,
-            alternates: { languages: localeAlternates(path) },
-          });
+          for (const locale of locales) {
+            jobPages.push({
+              url: localeUrl(locale, path),
+              lastModified,
+              changeFrequency: "weekly",
+              priority: 0.7,
+              alternates: { languages: localeAlternates(path) },
+            });
+          }
         }
+        if (!body.pagination?.totalPages || page >= body.pagination.totalPages)
+          break;
       }
-      if (!body.pagination?.totalPages || page >= body.pagination.totalPages)
-        break;
+    } catch {
+      // Static-only sitemap beats a 500 from the crawler's point of view.
     }
-  } catch {
-    // Static-only sitemap beats a 500 from the crawler's point of view.
   }
 
   /*
@@ -122,38 +156,43 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     so three hundred is already years of them.
   */
   const eventPages: MetadataRoute.Sitemap = [];
-  try {
-    for (let page = 1; page <= 3; page++) {
-      const res = await fetch(
-        `${API_CONFIG.BASE_URL}/api/v1/events?when=all&page=${page}&limit=100`,
-        { next: { revalidate: 3600 } },
-      );
-      if (!res.ok) break;
-      const body = (await res.json()) as {
-        data?: SitemapEvent[];
-        pagination?: { totalPages?: number };
-      };
-      const events = body.data ?? [];
-      for (const event of events) {
-        const path = `/events/${event._id}`;
-        const lastModified = event.updatedAt
-          ? new Date(event.updatedAt)
-          : now;
-        for (const locale of locales) {
-          eventPages.push({
-            url: localeUrl(locale, path),
-            lastModified,
-            changeFrequency: "weekly",
-            priority: 0.6,
-            alternates: { languages: localeAlternates(path) },
-          });
+  if (apiBase) {
+    try {
+      for (let page = 1; page <= 3; page++) {
+        const res = await fetch(
+          `${apiBase}/api/v1/events?when=all&page=${page}&limit=100`,
+          {
+            next: { revalidate: 3600 },
+            signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+          },
+        );
+        if (!res.ok) break;
+        const body = (await res.json()) as {
+          data?: SitemapEvent[];
+          pagination?: { totalPages?: number };
+        };
+        const events = body.data ?? [];
+        for (const event of events) {
+          const path = `/events/${event._id}`;
+          const lastModified = event.updatedAt
+            ? new Date(event.updatedAt)
+            : now;
+          for (const locale of locales) {
+            eventPages.push({
+              url: localeUrl(locale, path),
+              lastModified,
+              changeFrequency: "weekly",
+              priority: 0.6,
+              alternates: { languages: localeAlternates(path) },
+            });
+          }
         }
+        if (!body.pagination?.totalPages || page >= body.pagination.totalPages)
+          break;
       }
-      if (!body.pagination?.totalPages || page >= body.pagination.totalPages)
-        break;
+    } catch {
+      // Same reasoning as the board above.
     }
-  } catch {
-    // Same reasoning as the board above.
   }
 
   return [...staticPages, ...jobPages, ...eventPages];

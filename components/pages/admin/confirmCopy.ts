@@ -155,3 +155,38 @@ export const DELETE_EVENT_CONFIRM: ConfirmCopy = {
   confirmLabel: "Delete Event",
   tone: "danger",
 };
+
+/*
+ * The two news dialogs.
+ *
+ * Hiding a headline is the only moderation action news has, and restoring it
+ * is the reversal. Both ask why, which is the lesson userStandingConfirm at
+ * the top of this file records: the trail could say why something came down
+ * and never why it went back up. Here that asymmetry would bite harder than
+ * usual, because the NEWS_VISIBILITY_CHANGED audit entry is the only trace
+ * either direction leaves anywhere. The item itself is overwritten by the feed
+ * on the next run and deleted by a TTL after six months.
+ *
+ * Neither reason reaches anybody outside the console. There is nobody to
+ * notify: the words are a federal department's and the item is a link to their
+ * page, so a hidden headline has no author waiting to hear why.
+ */
+export const HIDE_NEWS_CONFIRM: ConfirmCopy = {
+  title: "Hide this headline?",
+  description:
+    "It comes off the public news list straight away. The item stays in the database, so the next feed run will not put it back. The reason goes to the audit log.",
+  reasonLabel: "Reason for hiding",
+  reasonPlaceholder: "What is wrong with this headline?",
+  confirmLabel: "Hide Headline",
+  tone: "danger",
+};
+
+export const RESTORE_NEWS_CONFIRM: ConfirmCopy = {
+  title: "Restore this headline?",
+  description:
+    "It goes back on the public news list. The reason is recorded in the audit log beside whoever hid it.",
+  reasonLabel: "Reason",
+  reasonPlaceholder: "Why is this being put back?",
+  confirmLabel: "Restore Headline",
+  tone: "neutral",
+};

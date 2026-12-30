@@ -42,6 +42,18 @@ const STATIC_PAGES: StaticEntry[] = [
   // Events are written by hand and most of them are weeks out, so the list
   // changes far less often than the board does.
   { path: "/events", changeFrequency: "weekly", priority: 0.8 },
+  /*
+    The news list, and only the list.
+
+    Individual items are not ours to enumerate: each one is a link to the
+    department's own page, which that department's sitemap already carries. A
+    crawler following this page reaches them, and listing canada.ca URLs under
+    our hostname would be claiming pages we do not serve.
+
+    Daily, because the feeds are fetched every three hours and the first page
+    turns over with them.
+  */
+  { path: "/news", changeFrequency: "daily", priority: 0.7 },
   { path: "/about", changeFrequency: "monthly", priority: 0.6 },
   { path: "/faq", changeFrequency: "monthly", priority: 0.5 },
   { path: "/signup", changeFrequency: "monthly", priority: 0.5 },

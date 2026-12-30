@@ -53,6 +53,7 @@ const fr: Messages = {
     toggleMenu: "Afficher ou masquer le menu",
     home: "Accueil",
     jobs: "Emplois",
+    news: "Actualités",
     about: "À propos",
     faq: "FAQ",
     contact: "Nous joindre",
@@ -117,6 +118,9 @@ const fr: Messages = {
     eventsTitle: "Activités pour les retraités et les vétérans au Canada",
     eventsDescription:
       "Salons de l'emploi, ateliers, commémorations et journées de bénévolat pour les retraités et les vétérans canadiens. Voyez ce qui se passe près de chez vous, sur place ou en ligne.",
+    newsTitle: "Actualités pour les retraités et les vétérans au Canada",
+    newsDescription:
+      "Les manchettes d'Anciens Combattants Canada, de la Défense nationale et du gouvernement du Canada, chacune renvoyant au communiqué du ministère.",
   },
 
   Home: {
@@ -612,6 +616,60 @@ const fr: Messages = {
     cancelledWithReason: "L'organisateur l'a annulée : {reason}",
     pastNotice:
       "Cette activité a déjà eu lieu. Elle reste sur le site à titre de rappel de ce qui a été offert.",
+  },
+
+  /**
+   * La liste publique des actualités.
+   *
+   * Les manchettes elles-mêmes ne sont pas ici et ne peuvent pas l'être :
+   * elles arrivent des fils de Canada.ca telles quelles. Tout ce qui les
+   * entoure l'est, y compris `sourceNote`, qui dit au lecteur, dans sa
+   * langue, que les manchettes ne le sont pas.
+   */
+  News: {
+    heroEyebrow: "Dans l'actualité",
+    heroHeadlineLead: "Les annonces des",
+    heroHeadlineUnderline: "ministères fédéraux",
+    heroBody:
+      "Les communiqués d'Anciens Combattants Canada, de la Défense nationale et du volet aînés du gouvernement du Canada. Chaque manchette renvoie à la page du ministère, où se trouve le communiqué complet.",
+
+    sourceNote:
+      "Ces manchettes sont publiées en anglais par des ministères fédéraux, et chacune renvoie au communiqué d'origine.",
+
+    heading: "Dernières manchettes",
+    newsCount:
+      "{count, plural, =0 {Aucune manchette} one {# manchette} other {# manchettes}}",
+    loadFailed: "Les manchettes n'ont pas pu être chargées",
+    loadFailedBody:
+      "Un problème est survenu de notre côté. Un nouvel essai dans un moment règle habituellement la situation.",
+    loadingNews: "Chargement des manchettes",
+    listAriaLabel: "Manchettes",
+
+    filterCategory: "Sujet",
+    filterAll: "Tous les sujets",
+    categoryVeterans: "Anciens Combattants",
+    categoryDefence: "Défense nationale",
+    categorySeniors: "Aînés",
+
+    publishedOn: "Publié le {date}",
+    opensInNewTab: "s'ouvre dans un nouvel onglet",
+
+    emptyNone: "Aucune manchette pour l'instant",
+    emptyNoneBody:
+      "Les fils sont vérifiés toutes les quelques heures. Rien n'est encore arrivé : cela vaut la peine de revenir voir plus tard.",
+    emptyNoMatch: "Aucune manchette sur ce sujet",
+    emptyNoMatchBody:
+      "Rien n'a été publié récemment sous ce sujet. Essayez un autre sujet, ou voyez tout.",
+    browseAll: "Voir toutes les manchettes",
+
+    previous: "Précédent",
+    next: "Suivant",
+    pageOf: "Page {page} sur {total}",
+    paginationAriaLabel: "Pagination des actualités",
+
+    ctaHeading: "Vous cherchez du travail?",
+    ctaBody:
+      "Des postes à temps partiel, à temps plein et bénévoles pour les retraités et les vétérans vous attendent sur le babillard.",
   },
 
   Terms: {

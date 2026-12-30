@@ -43,6 +43,7 @@ const en = {
     toggleMenu: "Toggle menu",
     home: "Home",
     jobs: "Jobs",
+    news: "News",
     about: "About",
     faq: "FAQ",
     contact: "Contact us",
@@ -112,6 +113,9 @@ const en = {
     eventsTitle: "Events for retirees and veterans in Canada",
     eventsDescription:
       "Career fairs, workshops, commemorations and volunteering days for Canadian retirees and veterans. Find what is on near you, in person or online.",
+    newsTitle: "News for retirees and veterans in Canada",
+    newsDescription:
+      "Headlines from Veterans Affairs Canada, National Defence and the Government of Canada, each one linking to the department's own release.",
   },
 
   /** The home page, section by section. */
@@ -650,6 +654,81 @@ const en = {
     cancelledWithReason: "The organizer has called it off: {reason}",
     pastNotice:
       "This event has already taken place. It stays on the site as a record of what was on.",
+  },
+
+  /**
+   * The public news list.
+   *
+   * The headlines themselves are NOT in here and cannot be: they arrive from
+   * the Canada.ca feeds as written. Everything around them is, including
+   * `sourceNote`, which tells the reader in their own language that the
+   * headlines are not. See app/[locale]/news/page.tsx for the lang marking
+   * that goes with it.
+   */
+  News: {
+    heroEyebrow: "In the news",
+    heroHeadlineLead: "Announcements from",
+    heroHeadlineUnderline: "federal departments",
+    heroBody:
+      "Releases from Veterans Affairs Canada, National Defence and the Government of Canada's seniors desk. Each headline links to the department's own page, where the full release is.",
+
+    /*
+      Two jobs in one sentence, and both of them matter.
+
+      It credits the source, which is the condition Canada.ca attaches to
+      reproducing anything at all. And on the French page it is the honest
+      answer to why the headlines below are in English: the feeds are the
+      English endpoints and nothing translates them. Shown in both languages
+      rather than only in French, because the attribution half is owed to
+      every reader.
+    */
+    sourceNote:
+      "These headlines are published in English by federal departments, and each one links to the original release.",
+
+    heading: "Latest headlines",
+    newsCount:
+      "{count, plural, =0 {No headlines} one {# headline} other {# headlines}}",
+    loadFailed: "Headlines could not be loaded",
+    loadFailedBody:
+      "Something went wrong on our side. Trying again in a moment usually fixes it.",
+    loadingNews: "Loading headlines",
+    listAriaLabel: "News headlines",
+
+    filterCategory: "Topic",
+    filterAll: "All topics",
+    categoryVeterans: "Veterans Affairs",
+    categoryDefence: "National Defence",
+    categorySeniors: "Seniors",
+
+    publishedOn: "Published {date}",
+    /*
+      Appended to every headline link, for screen readers only.
+
+      A link that opens a new tab without saying so strands anybody navigating
+      by keyboard or screen reader. It is a suffix inside the link rather than
+      an aria-label on it, because an aria-label would replace the headline,
+      and the headline is the one piece of text on this page that has to be
+      announced as English inside a French document. Marking the language of
+      part of a string is something only real elements can do.
+    */
+    opensInNewTab: "opens in a new tab",
+
+    emptyNone: "No headlines yet",
+    emptyNoneBody:
+      "The feeds are checked every few hours. Nothing has come through yet, so it is worth looking again later.",
+    emptyNoMatch: "No headlines on that topic",
+    emptyNoMatchBody:
+      "Nothing has been published under this topic recently. Try another topic, or see everything.",
+    browseAll: "See all headlines",
+
+    previous: "Previous",
+    next: "Next",
+    pageOf: "Page {page} of {total}",
+    paginationAriaLabel: "News pagination",
+
+    ctaHeading: "Looking for work?",
+    ctaBody:
+      "Part-time, full-time and volunteer roles for retirees and veterans are waiting on the board.",
   },
 
   /**

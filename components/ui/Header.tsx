@@ -149,10 +149,14 @@ export const Header = () => {
   const mobileItemClass =
     "mobile:py-3.5 mobile:text-lg mobile:font-semibold mobile:min-h-[48px] mobile:flex mobile:items-center mobile:justify-start mobile:border-b mobile:border-gray-100";
 
-  /** The four routed nav items, so desktop and drawer cannot drift apart. */
-  const navItems: Array<{ href: "/" | "/jobs" | "/about" | "/faq"; label: string }> = [
+  /** The five routed nav items, so desktop and drawer cannot drift apart. */
+  const navItems: Array<{
+    href: "/" | "/jobs" | "/news" | "/about" | "/faq";
+    label: string;
+  }> = [
     { href: "/", label: t("home") },
     { href: "/jobs", label: t("jobs") },
+    { href: "/news", label: t("news") },
     { href: "/about", label: t("about") },
     { href: "/faq", label: t("faq") },
   ];

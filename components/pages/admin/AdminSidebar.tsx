@@ -15,6 +15,7 @@ import {
   HiOutlineChevronDown,
   HiOutlineXMark,
   HiOutlineLifebuoy,
+  HiOutlineNewspaper,
   HiOutlineUserGroup,
   HiOutlineFlag,
 } from "react-icons/hi2";
@@ -72,6 +73,13 @@ const NAV_ITEMS: NavItem[] = [
     label: "Events",
     href: "/admin/events",
     icon: HiOutlineCalendarDays,
+  },
+  {
+    // One page; visible and hidden are a filter on the table. Hiding is the
+    // only action, so there is nothing else for a sub-route to hold.
+    label: "News",
+    href: "/admin/news",
+    icon: HiOutlineNewspaper,
   },
   {
     label: "Support Tickets",

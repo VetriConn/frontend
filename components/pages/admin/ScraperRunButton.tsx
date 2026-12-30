@@ -1,0 +1,119 @@
+"use client";
+
+import { useState } from "react";
+import { HiOutlineArrowPath } from "react-icons/hi2";
+import type { ScraperSourceSummary } from "@/lib/api";
+import { useToaster } from "@/components/ui/Toaster";
+
+/**
+ * "Run it now" for a scraper that otherwise waits for its cron.
+ *
+ * This was ScrapeJobsButton, which the news scraper needed every line of. Both
+ * endpoints answer the same shape for the same reasons: the request stays open
+ * for the whole run, so there has to be a pending state that tolerates a slow
+ * answer, and a source that failed comes back INSIDE a 200 with `error` set,
+ * so the caller has to read the body rather than trust the status. Writing
+ * that twice is how one of the two ends up calling a failed run a success, or
+ * printing NaN, which is what this component was fixed for once already.
+ *
+ * What differs between the two is a function and two words, so that is what
+ * the props are. ScrapeJobsButton stays as the jobs wrapper, name and props
+ * unchanged.
+ *
+ * "paused" is not a failure: it is a source an admin switched off through
+ * /jobs/admin/scraper/sources/:name, which both scrapers share.
+ */
+const ScraperRunButton = ({
+  run,
+  idleLabel,
+  runningLabel,
+  subject,
+}: {
+  run: () => Promise<ScraperSourceSummary[]>;
+  idleLabel: string;
+  runningLabel: string;
+  /** Names what ran, for the toast titles: "Scrape" or "News scrape". */
+  subject: string;
+}) => {
+  const { showToast } = useToaster();
+  const [isRunning, setIsRunning] = useState(false);
+  const [lastRun, setLastRun] = useState<ScraperSourceSummary[] | null>(null);
+
+  const handleClick = async () => {
+    setIsRunning(true);
+    try {
+      const summaries = await run();
+      setLastRun(summaries);
+
+      const totals = summaries.reduce(
+        (acc, s) => ({
+          inserted: acc.inserted + s.inserted,
+          updated: acc.updated + s.updated,
+          skipped: acc.skipped + s.skipped,
+        }),
+        { inserted: 0, updated: 0, skipped: 0 },
+      );
+
+      const failed = summaries.filter((s) => s.error && s.error !== "paused");
+      const counts = `${totals.inserted} new, ${totals.updated} updated, ${totals.skipped} skipped.`;
+
+      if (failed.length > 0) {
+        const names = failed.map((s) => `${s.source}: ${s.error}`).join("; ");
+        showToast({
+          type: "error",
+          title:
+            failed.length === summaries.length
+              ? `${subject} failed`
+              : `${subject} finished with errors`,
+          description:
+            failed.length === summaries.length ? names : `${counts} ${names}`,
+        });
+      } else {
+        showToast({
+          type: "success",
+          title: `${subject} complete`,
+          description: counts,
+        });
+      }
+    } catch (err) {
+      showToast({
+        type: "error",
+        title: `${subject} failed`,
+        description:
+          err instanceof Error ? err.message : "Please try again in a moment.",
+      });
+    } finally {
+      setIsRunning(false);
+    }
+  };
+
+  return (
+    <div className="flex flex-col items-end gap-1.5">
+      <button
+        type="button"
+        onClick={handleClick}
+        disabled={isRunning}
+        className="inline-flex items-center gap-2 py-2 px-3.5 bg-white border border-gray-200 hover:bg-gray-50 disabled:opacity-60 disabled:cursor-not-allowed text-gray-700 font-medium text-sm rounded-lg transition-colors"
+      >
+        <HiOutlineArrowPath
+          className={isRunning ? "w-4 h-4 animate-spin" : "w-4 h-4"}
+        />
+        {isRunning ? runningLabel : idleLabel}
+      </button>
+
+      {lastRun && lastRun.length > 0 && (
+        <p className="text-xs text-gray-500 text-right">
+          {lastRun
+            .map((s) =>
+              s.error
+                ? `${s.source}: ${s.error}`
+                : `${s.source}: ${s.found} found, ${s.inserted} new, ${s.updated} updated`,
+            )
+            .join(" · ")}
+        </p>
+      )}
+    </div>
+  );
+};
+
+export default ScraperRunButton;

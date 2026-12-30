@@ -16,6 +16,8 @@ import {
   UNPUBLISH_JOB_CONFIRM,
   REJECT_COMPANY_CONFIRM,
   REMOVE_POST_CONFIRM,
+  HIDE_NEWS_CONFIRM,
+  RESTORE_NEWS_CONFIRM,
   userStandingConfirm,
 } from "@/components/pages/admin/confirmCopy";
 
@@ -24,6 +26,8 @@ const ALL = [
   UNPUBLISH_JOB_CONFIRM,
   REJECT_COMPANY_CONFIRM,
   REMOVE_POST_CONFIRM,
+  HIDE_NEWS_CONFIRM,
+  RESTORE_NEWS_CONFIRM,
   userStandingConfirm(true),
   userStandingConfirm(false),
 ];
@@ -106,5 +110,19 @@ describe("reversals record a reason", () => {
 
   it("the reinstate copy tells the user the reason reaches them", () => {
     expect(userStandingConfirm(false).description).toMatch(/data export/i);
+  });
+
+  it("restoring a headline asks why, exactly as hiding does", () => {
+    // Same asymmetry, one surface along. Here it would bite harder: the audit
+    // entry is the only record either direction leaves, since the item itself
+    // is overwritten by the next feed run.
+    expect(RESTORE_NEWS_CONFIRM.reasonLabel).toBeTruthy();
+    expect(RESTORE_NEWS_CONFIRM.reasonPlaceholder).toBeTruthy();
+    expect(HIDE_NEWS_CONFIRM.reasonLabel).toBeTruthy();
+  });
+
+  it("treats restoring a headline as non-destructive", () => {
+    expect(HIDE_NEWS_CONFIRM.tone).toBe("danger");
+    expect(RESTORE_NEWS_CONFIRM.tone).not.toBe("danger");
   });
 });

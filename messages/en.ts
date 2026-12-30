@@ -43,7 +43,7 @@ const en = {
     toggleMenu: "Toggle menu",
     home: "Home",
     jobs: "Jobs",
-    news: "News",
+    community: "Community",
     about: "About",
     faq: "FAQ",
     contact: "Contact us",
@@ -116,6 +116,9 @@ const en = {
     newsTitle: "News for retirees and veterans in Canada",
     newsDescription:
       "Headlines from Veterans Affairs Canada, National Defence and the Government of Canada, each one linking to the department's own release.",
+    communityTitle: "Community for retirees and veterans in Canada",
+    communityDescription:
+      "Events, news and a place to connect for Canadian retirees and veterans. The parts of Vetriconn that are not about applying for a job.",
   },
 
   /** The home page, section by section. */
@@ -729,6 +732,38 @@ const en = {
     ctaHeading: "Looking for work?",
     ctaBody:
       "Part-time, full-time and volunteer roles for retirees and veterans are waiting on the board.",
+  },
+
+  /**
+   * The community hub at /community.
+   *
+   * Events and news are the social half of the product and were each a
+   * top-level nav item competing with the job board. This page is where that
+   * half lives. It does not own their URLs: the grouping is navigation, not
+   * routing.
+   */
+  Community: {
+    heroEyebrow: "Community",
+    heroHeadlineLead: "More than",
+    heroHeadlineUnderline: "a job board",
+    heroBody:
+      "Events to turn up to, news worth knowing, and before long a place to talk to other members. The parts of Vetriconn that are not about applying for anything.",
+
+    sectionsAriaLabel: "Community sections",
+
+    eventsTitle: "Events",
+    eventsBody:
+      "Career fairs, workshops, commemorations and volunteering days across Canada, in a hall down the road or from your kitchen table.",
+    eventsCta: "See what is on",
+
+    newsTitle: "News",
+    newsBody:
+      "Headlines from Veterans Affairs Canada, National Defence and the Government of Canada, each one linking to the department's own release.",
+    newsCta: "Read the headlines",
+
+    soonTitle: "A place to talk, soon",
+    soonBody:
+      "Somewhere to share advice and swap stories with other members. It is still being built. The events and the news above are live now.",
   },
 
   /**

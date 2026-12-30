@@ -151,12 +151,15 @@ export const Header = () => {
 
   /** The five routed nav items, so desktop and drawer cannot drift apart. */
   const navItems: Array<{
-    href: "/" | "/jobs" | "/news" | "/about" | "/faq";
+    href: "/" | "/jobs" | "/community" | "/about" | "/faq";
     label: string;
   }> = [
     { href: "/", label: t("home") },
     { href: "/jobs", label: t("jobs") },
-    { href: "/news", label: t("news") },
+    // One item for events and news together. They are the social half of the
+    // product and each wanted a slot of its own, which this row has no room
+    // for in French. /community is the page that holds both.
+    { href: "/community", label: t("community") },
     { href: "/about", label: t("about") },
     { href: "/faq", label: t("faq") },
   ];

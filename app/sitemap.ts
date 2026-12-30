@@ -39,6 +39,14 @@ interface StaticEntry {
 const STATIC_PAGES: StaticEntry[] = [
   { path: "", changeFrequency: "weekly", priority: 1.0 },
   { path: "/jobs", changeFrequency: "daily", priority: 0.9 },
+  /*
+    The community hub, and the two lists it holds.
+
+    All three are listed in their own right. The hub is what the header links
+    to, and the lists are where the content is, so leaving either out would
+    hide live indexable pages from a crawler that has not followed every link.
+  */
+  { path: "/community", changeFrequency: "monthly", priority: 0.7 },
   // Events are written by hand and most of them are weeks out, so the list
   // changes far less often than the board does.
   { path: "/events", changeFrequency: "weekly", priority: 0.8 },

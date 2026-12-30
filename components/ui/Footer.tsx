@@ -102,8 +102,8 @@ const Footer = () => {
               <Link href="/jobs" className={LINK}>
                 {t("jobs")}
               </Link>
-              <Link href="/news" className={LINK}>
-                {t("news")}
+              <Link href="/community" className={LINK}>
+                {t("community")}
               </Link>
               <Link href="/about" className={LINK}>
                 {t("about")}

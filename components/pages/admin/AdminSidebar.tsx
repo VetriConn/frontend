@@ -10,12 +10,10 @@ import {
   HiOutlineBriefcase,
   HiOutlineBuildingOffice2,
   HiOutlineUsers,
-  HiOutlineCalendarDays,
   HiOutlineChatBubbleLeftRight,
   HiOutlineChevronDown,
   HiOutlineXMark,
   HiOutlineLifebuoy,
-  HiOutlineNewspaper,
   HiOutlineUserGroup,
   HiOutlineFlag,
 } from "react-icons/hi2";
@@ -63,23 +61,28 @@ const NAV_ITEMS: NavItem[] = [
     icon: HiOutlineFlag,
   },
   {
+    /*
+      The social half of the product, in one group.
+
+      Posts, events and news are three different jobs, but they are the three
+      surfaces that are not the job board, and the public site groups them the
+      same way at /community. Three flat entries in a row of nine read as
+      three unrelated queues.
+
+      "Posts" is a child even though it is the parent's own href, because a
+      group's label is a toggle and not a link: without it the moderation
+      queue would have no way in from the sidebar. Each of the three is
+      super_admin and moderator in SURFACE_TIERS, so the grouping gives nobody
+      a route they could not already reach.
+    */
     label: "Community",
     href: "/admin/community",
     icon: HiOutlineChatBubbleLeftRight,
-  },
-  {
-    // One page; status is a filter on the table, not three sub-routes, the
-    // same shape Jobs and Companies settled on.
-    label: "Events",
-    href: "/admin/events",
-    icon: HiOutlineCalendarDays,
-  },
-  {
-    // One page; visible and hidden are a filter on the table. Hiding is the
-    // only action, so there is nothing else for a sub-route to hold.
-    label: "News",
-    href: "/admin/news",
-    icon: HiOutlineNewspaper,
+    children: [
+      { label: "Posts", href: "/admin/community" },
+      { label: "Events", href: "/admin/events" },
+      { label: "News", href: "/admin/news" },
+    ],
   },
   {
     label: "Support Tickets",
@@ -101,19 +104,49 @@ const AdminSidebar = ({ isMobileOpen, onCloseMobile }: AdminSidebarProps) => {
   const { userProfile } = useUserProfile();
   const isSuper = isSuperAdmin(userProfile);
 
-  const [openGroup, setOpenGroup] = useState<string | null>(() =>
-    pathname.startsWith("/admin/jobs") ? "Jobs" : null,
-  );
-
   const isActive = (href: string) => {
     if (href === "/admin") return pathname === "/admin";
     return pathname === href || pathname.startsWith(href + "/");
   };
 
-  // Each tier sees the queues it can act on - not a wall of 403s. Team
-  // stays super-admin-only via the same map.
-  const visibleNavItems = NAV_ITEMS.filter((item) =>
-    canSeeAdminSurface(userProfile, item.href),
+  /*
+    Open the group the current route is in.
+
+    This used to read `pathname.startsWith("/admin/jobs") ? "Jobs" : null`,
+    which was left behind when Jobs stopped having children: it named a group
+    that no longer existed, so no group ever opened by itself. Derived from
+    the items now, so it cannot go stale again.
+  */
+  const [openGroup, setOpenGroup] = useState<string | null>(
+    () =>
+      NAV_ITEMS.find((item) =>
+        item.children?.some(
+          (child) =>
+            pathname === child.href || pathname.startsWith(child.href + "/"),
+        ),
+      )?.label ?? null,
+  );
+
+  /*
+    Each tier sees the queues it can act on, not a wall of 403s. Team stays
+    super-admin-only via the same map.
+
+    Children are filtered too. Nothing needed that until Community gained
+    some, and the three it has happen to share its tiers, so today the filter
+    changes no output. It is here because the next group will not be so
+    lucky, and a child nobody checks is a 403 with a nav link on it, which is
+    the state this map exists to prevent.
+  */
+  const visibleNavItems = NAV_ITEMS.map((item) => ({
+    ...item,
+    children: item.children?.filter((child) =>
+      canSeeAdminSurface(userProfile, child.href),
+    ),
+  })).filter(
+    (item) =>
+      canSeeAdminSurface(userProfile, item.href) &&
+      // A group with nothing left in it is an empty toggle.
+      (!item.children || item.children.length > 0),
   );
   const navItems = isSuper
     ? [...visibleNavItems, ...SUPER_ADMIN_NAV]
@@ -173,10 +206,14 @@ const AdminSidebar = ({ isMobileOpen, onCloseMobile }: AdminSidebarProps) => {
         {/* Nav */}
         <nav className="flex-1 overflow-y-auto py-4 px-3 space-y-1">
           {navItems.map((item) => {
-            const active = isActive(item.href);
             const Icon = item.icon;
             const hasChildren = !!item.children?.length;
             const isGroupOpen = openGroup === item.label;
+            // A group is active when any of its routes is. Matching the
+            // parent href alone would leave the group unlit on /admin/events.
+            const active =
+              isActive(item.href) ||
+              (item.children?.some((child) => isActive(child.href)) ?? false);
 
             if (!hasChildren) {
               return (
@@ -231,7 +268,7 @@ const AdminSidebar = ({ isMobileOpen, onCloseMobile }: AdminSidebarProps) => {
                 >
                   <div className="ml-3 pl-4 border-l border-white/5 space-y-0.5">
                     {item.children!.map((child) => {
-                      const childActive = pathname === child.href;
+                      const childActive = isActive(child.href);
                       return (
                         <Link
                           key={child.href}

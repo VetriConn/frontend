@@ -53,7 +53,7 @@ const fr: Messages = {
     toggleMenu: "Afficher ou masquer le menu",
     home: "Accueil",
     jobs: "Emplois",
-    news: "Actualités",
+    community: "Communauté",
     about: "À propos",
     faq: "FAQ",
     contact: "Nous joindre",
@@ -121,6 +121,9 @@ const fr: Messages = {
     newsTitle: "Actualités pour les retraités et les vétérans au Canada",
     newsDescription:
       "Les manchettes d'Anciens Combattants Canada, de la Défense nationale et du gouvernement du Canada, chacune renvoyant au communiqué du ministère.",
+    communityTitle: "Communauté pour les retraités et les vétérans au Canada",
+    communityDescription:
+      "Des activités, des actualités et un lieu d'échange pour les retraités et les vétérans canadiens. Les parties de Vetriconn qui ne consistent pas à postuler.",
   },
 
   Home: {
@@ -670,6 +673,33 @@ const fr: Messages = {
     ctaHeading: "Vous cherchez du travail?",
     ctaBody:
       "Des postes à temps partiel, à temps plein et bénévoles pour les retraités et les vétérans vous attendent sur le babillard.",
+  },
+
+  /**
+   * Le carrefour communautaire, à /community.
+   */
+  Community: {
+    heroEyebrow: "Communauté",
+    heroHeadlineLead: "Plus qu'un",
+    heroHeadlineUnderline: "babillard d'emplois",
+    heroBody:
+      "Des activités où se présenter, des nouvelles qui méritent d'être sues et, sous peu, un endroit pour échanger avec d'autres membres. Les parties de Vetriconn qui ne consistent pas à postuler.",
+
+    sectionsAriaLabel: "Sections de la communauté",
+
+    eventsTitle: "Activités",
+    eventsBody:
+      "Salons de l'emploi, ateliers, commémorations et journées de bénévolat partout au Canada, dans une salle près de chez vous ou depuis la table de cuisine.",
+    eventsCta: "Voir ce qui s'en vient",
+
+    newsTitle: "Actualités",
+    newsBody:
+      "Les manchettes d'Anciens Combattants Canada, de la Défense nationale et du gouvernement du Canada, chacune renvoyant au communiqué du ministère.",
+    newsCta: "Lire les manchettes",
+
+    soonTitle: "Un lieu d'échange, bientôt",
+    soonBody:
+      "Un endroit pour partager des conseils et échanger des récits avec d'autres membres. C'est encore en construction. Les activités et les actualités ci-dessus sont déjà en ligne.",
   },
 
   Terms: {

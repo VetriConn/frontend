@@ -75,6 +75,15 @@ const SHARED_BY_DESIGN = new Set<string>([
   "Signup.regionProvince", // "Province" is the same word in both.
   "Events.filterProvince", // The same word again, on the events filter.
   "Events.filterFormat", // "Format" is the same word in both.
+  // Six of the thirteen provinces and territories are spelled identically in
+  // the Translation Bureau's French forms. The other seven are not, and are
+  // deliberately absent from this list so that blanking one is still caught.
+  "Provinces.AB", // Alberta.
+  "Provinces.MB", // Manitoba.
+  "Provinces.NU", // Nunavut.
+  "Provinces.ON", // Ontario.
+  "Provinces.SK", // Saskatchewan.
+  "Provinces.YT", // Yukon.
 ]);
 
 describe("message catalogues", () => {

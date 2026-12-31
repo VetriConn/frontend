@@ -2,7 +2,8 @@ import { render as rtlRender, type RenderOptions } from "@testing-library/react"
 import { NextIntlClientProvider } from "next-intl";
 import type { ReactElement, ReactNode } from "react";
 import en from "@/messages/en";
-import { defaultLocale } from "@/i18n/routing";
+import fr from "@/messages/fr";
+import { defaultLocale, type Locale } from "@/i18n/routing";
 
 /**
  * `render` for components that read the message catalogue.
@@ -19,16 +20,24 @@ import { defaultLocale } from "@/i18n/routing";
  * matches `**` + `/__tests__/**` + `/*.[jt]s?(x)`, so every file under
  * __tests__ is collected as a suite and a helper placed there would fail as
  * a test file containing no tests.
+ *
+ * Pass `locale: "fr"` to render against the real French catalogue. Both are
+ * the catalogues the site ships, so a French test asserts on the words a
+ * French visitor reads, not on a fixture that agrees with the component by
+ * construction.
  */
 export function renderWithIntl(
   ui: ReactElement,
-  options?: Omit<RenderOptions, "wrapper">,
+  options?: Omit<RenderOptions, "wrapper"> & { locale?: Locale },
 ) {
+  const { locale = defaultLocale, ...renderOptions } = options ?? {};
+  const messages = locale === "fr" ? fr : en;
+
   function Wrapper({ children }: { children: ReactNode }) {
     return (
       <NextIntlClientProvider
-        locale={defaultLocale}
-        messages={en}
+        locale={locale}
+        messages={messages}
         // jsdom has no real clock to speak of and these tests assert on copy,
         // not on formatted dates. Pinning the zone keeps a relative date from
         // changing with the machine the suite runs on.
@@ -39,7 +48,7 @@ export function renderWithIntl(
     );
   }
 
-  return rtlRender(ui, { wrapper: Wrapper, ...options });
+  return rtlRender(ui, { wrapper: Wrapper, ...renderOptions });
 }
 
 export * from "@testing-library/react";

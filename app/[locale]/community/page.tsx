@@ -76,9 +76,11 @@ export default async function CommunityPage({
     on the day it is on in Toronto, whoever is looking.
 
     The place is the city alone, or "Online" for a virtual event. The province
-    is left to the events list on purpose: lib/regions.ts holds English names
-    only, so adding it here would print "Montréal, Quebec" under a French
-    label on a line whose whole job is to look cared for.
+    is left to the events list, which is now a choice about the line's length
+    and not about language: lib/regions.ts translates a province since
+    platform D32, so localizedRegionName(t, "Canada", code) would read
+    correctly here if a later pass wants it. The fact's detail is clamped to
+    two lines and already carries a date and a place.
   */
   const eventFact: Fact | undefined = nextEvent && {
     label: t("nextEventLabel"),

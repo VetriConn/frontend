@@ -38,7 +38,7 @@ import {
   timeZoneAbbreviation,
 } from "@/lib/event-datetime";
 import { localeTags, type Locale } from "@/i18n/routing";
-import { regionName, regionsFor } from "@/lib/regions";
+import { localizedRegionName, regionsFor } from "@/lib/regions";
 import EventFilterBar from "./EventFilterBar";
 import EventsHero from "./EventsHero";
 
@@ -125,12 +125,15 @@ function EventCard({
   locale,
   categoryLabel,
   formatLabel,
+  provinceLabel,
   separator,
 }: {
   event: EventRecord;
   locale: Locale;
   categoryLabel: string;
   formatLabel: string;
+  /** Already in the reader's language, like the two labels above it. */
+  provinceLabel: string;
   separator: string;
 }) {
   const tag = localeTags[locale];
@@ -149,9 +152,7 @@ function EventCard({
     where, and an online event has no where.
   */
   const place = event.city
-    ? [event.city, regionName("Canada", event.state_province)]
-        .filter(Boolean)
-        .join(", ")
+    ? [event.city, provinceLabel].filter(Boolean).join(", ")
     : null;
 
   return (
@@ -240,6 +241,7 @@ export default async function EventsPage({
 
   const t = await getTranslations("Events");
   const tCommon = await getTranslations("Common");
+  const tProvince = await getTranslations("Provinces");
 
   const query = await searchParams;
   const when = asWhen(query.when);
@@ -339,6 +341,11 @@ export default async function EventsPage({
                   locale={locale}
                   categoryLabel={t(EVENT_CATEGORY_KEYS[event.category])}
                   formatLabel={t(EVENT_FORMAT_KEYS[event.format])}
+                  provinceLabel={localizedRegionName(
+                    tProvince,
+                    "Canada",
+                    event.state_province,
+                  )}
                   separator={t("timeSeparator")}
                 />
               </div>

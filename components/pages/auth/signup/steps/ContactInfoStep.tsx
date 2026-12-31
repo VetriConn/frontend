@@ -5,8 +5,12 @@ import { FormField } from "@/components/ui/FormField";
 import { PhoneField } from "@/components/ui/PhoneField.lazy";
 import { CustomDropdown } from "@/components/ui/CustomDropdown";
 import { CountrySelect } from "@/components/ui/CountrySelect";
-import { useTranslations } from "next-intl";
-import { regionsFor, hasRegions, regionLabelKeyFor } from "@/lib/regions";
+import { useLocale, useTranslations } from "next-intl";
+import {
+  hasRegions,
+  localizedRegionOptions,
+  regionLabelKeyFor,
+} from "@/lib/regions";
 import { WizardNav } from "../WizardNav";
 import { StepHeader } from "../StepHeader";
 
@@ -25,6 +29,14 @@ export const ContactInfoStep = ({
   totalSteps,
 }: StepProps) => {
   const t = useTranslations("Signup");
+  /*
+    The region NAMES, as opposed to the word for the field itself below. Only
+    the Canadian ones are translated; a US state keeps its English name, which
+    localizedRegionOptions falls back to, so switching the country here cannot
+    leave the dropdown empty.
+  */
+  const tProvince = useTranslations("Provinces");
+  const locale = useLocale();
   /*
     The label depends on the selected country ("Province" in Canada, "State"
     in the US, "Province or State" elsewhere). lib/regions decides which of
@@ -75,10 +87,11 @@ export const ContactInfoStep = ({
             })}
             value={formData.state_province}
             onChange={(value) => onFieldChange("state_province", value)}
-            options={regionsFor(formData.country).map((region) => ({
-              value: region.code,
-              label: region.name,
-            }))}
+            options={localizedRegionOptions(
+              formData.country,
+              tProvince,
+              locale,
+            )}
             error={errors.state_province}
           />
         ) : (

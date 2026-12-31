@@ -48,6 +48,28 @@ const fr: Messages = {
     remoteAndOnSite: "À distance et sur place",
   },
 
+  /*
+    The Translation Bureau's forms, which are the ones Canadian government
+    copy uses. The accents are part of the names, not decoration: Quebec
+    without its acute is a different string to a French reader, and so is
+    Ile-du-Prince-Edouard.
+  */
+  Provinces: {
+    AB: "Alberta",
+    BC: "Colombie-Britannique",
+    MB: "Manitoba",
+    NB: "Nouveau-Brunswick",
+    NL: "Terre-Neuve-et-Labrador",
+    NS: "Nouvelle-Écosse",
+    NT: "Territoires du Nord-Ouest",
+    NU: "Nunavut",
+    ON: "Ontario",
+    PE: "Île-du-Prince-Édouard",
+    QC: "Québec",
+    SK: "Saskatchewan",
+    YT: "Yukon",
+  },
+
   Nav: {
     homeAriaLabel: "Accueil Vetriconn",
     toggleMenu: "Afficher ou masquer le menu",

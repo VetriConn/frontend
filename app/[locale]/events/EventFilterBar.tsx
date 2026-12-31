@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import clsx from "clsx";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { useRouter } from "@/i18n/navigation";
 import {
   HiOutlineAdjustmentsHorizontal,
@@ -15,7 +15,7 @@ import {
   EVENT_FORMAT_KEYS,
   EVENT_WHEN_KEYS,
 } from "@/lib/event-fields";
-import { regionsFor } from "@/lib/regions";
+import { localizedRegionOptions } from "@/lib/regions";
 
 export interface EventFilterValues {
   when: string;
@@ -51,6 +51,10 @@ export interface EventFilterValues {
  */
 const EventFilterBar = ({ values }: { values: EventFilterValues }) => {
   const t = useTranslations("Events");
+  // A second namespace, not a second mapping: lib/regions.ts turns a code
+  // into a word, and this component's only job is to hand it a translator.
+  const tProvince = useTranslations("Provinces");
+  const locale = useLocale();
   const router = useRouter();
   const [city, setCity] = useState(values.city);
   // Only ever consulted below `sm`. Above it the grid is shown whatever this
@@ -230,15 +234,14 @@ const EventFilterBar = ({ values }: { values: EventFilterValues }) => {
           placeholder={t("filterAny")}
           value={values.province}
           onChange={(value) => apply({ province: value })}
-          // Province names are places, not copy: the dataset is shared with
-          // the job board and the dashboard, and translating it here would
-          // fork it.
+          /* The codes are the shared dataset and are untouched; only the
+             words are translated, and they come from the catalogue rather
+             than from the dataset, so the job board and the dashboard keep
+             reading the same list. Sorted in the reader's alphabet, which is
+             not the English one. */
           options={[
             { value: "", label: t("filterAny") },
-            ...regionsFor("Canada").map((region) => ({
-              value: region.code,
-              label: region.name,
-            })),
+            ...localizedRegionOptions("Canada", tProvince, locale),
           ]}
         />
       </div>

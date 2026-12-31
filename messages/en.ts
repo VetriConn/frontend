@@ -37,6 +37,42 @@ const en = {
     remoteAndOnSite: "Remote and on-site",
   },
 
+  /**
+   * Canadian provinces and territories, by the code the API stores.
+   *
+   * A vocabulary rather than a surface, which is the one exception to the
+   * one-namespace-per-surface rule above: the same thirteen names are read by
+   * the events list, the events filter and the sign-up wizard, and a name that
+   * differed between them would be the same bug three times.
+   *
+   * The keys ARE the codes from lib/job-fields.ts, not descriptive names, so
+   * there is no table mapping one to the other and nothing to keep in step.
+   * lib/regions.ts calls t(code) straight through; a code with no entry here
+   * is a type error there rather than a MISSING_MESSAGE on the page.
+   *
+   * The codes themselves never move: they are the wire contract the API
+   * validates state_province against, and the backend holds the same list in
+   * src/constants/jobFields.ts. Only the words below are copy.
+   *
+   * Six of the thirteen are spelled the same in both languages, which is why
+   * __tests__/copy/messageCatalogues.test.ts lists them as shared by design.
+   */
+  Provinces: {
+    AB: "Alberta",
+    BC: "British Columbia",
+    MB: "Manitoba",
+    NB: "New Brunswick",
+    NL: "Newfoundland and Labrador",
+    NS: "Nova Scotia",
+    NT: "Northwest Territories",
+    NU: "Nunavut",
+    ON: "Ontario",
+    PE: "Prince Edward Island",
+    QC: "Quebec",
+    SK: "Saskatchewan",
+    YT: "Yukon",
+  },
+
   /** The public header and footer. */
   Nav: {
     homeAriaLabel: "Vetriconn home",

@@ -28,7 +28,7 @@ import {
   isUpcoming,
   timeZoneAbbreviation,
 } from "@/lib/event-datetime";
-import { regionName } from "@/lib/regions";
+import { localizedRegionName } from "@/lib/regions";
 import { safeHttpUrl } from "@/lib/safe-url";
 
 interface EventDetailPageProps {
@@ -161,6 +161,7 @@ export default async function EventDetailPage({
   const t = await getTranslations("EventDetail");
   const tEvents = await getTranslations("Events");
   const tNav = await getTranslations("Nav");
+  const tProvince = await getTranslations("Provinces");
   const event = await getEvent(id);
 
   /*
@@ -216,7 +217,7 @@ export default async function EventDetailPage({
     event.venue_name,
     event.address,
     event.city,
-    regionName("Canada", event.state_province),
+    localizedRegionName(tProvince, "Canada", event.state_province),
   ]
     .filter(Boolean)
     .join(", ");

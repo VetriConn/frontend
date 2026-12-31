@@ -12,6 +12,7 @@ import {
   adminEventLabel,
   eventConsistencyProblems,
   eventFormProblems,
+  isHttpLink,
   richTextWords,
   type EventFormValues,
 } from "@/lib/event-fields";
@@ -186,6 +187,35 @@ describe("eventFormProblems", () => {
         online_url: "not a link",
       }),
     ).toEqual({ online_url: "not_a_link" });
+  });
+});
+
+describe("isHttpLink", () => {
+  it("accepts what the API's own check accepts", () => {
+    for (const link of [
+      "https://example.org",
+      "http://example.org/register?ref=1",
+      "https://sub.example.co.uk/path#top",
+    ]) {
+      expect(isHttpLink(link)).toBe(true);
+    }
+  });
+
+  it("refuses what the API refuses, so the form can say which field", () => {
+    for (const link of [
+      // What is left after clearing a pasted link down to the placeholder.
+      "https://",
+      // A host with no dot is not a domain name.
+      "https://intranet/page",
+      // Nor is an address.
+      "https://192.168.0.1/join",
+      "example.org",
+      "ftp://example.org",
+      "javascript:alert(1)",
+      "not a link",
+    ]) {
+      expect(isHttpLink(link)).toBe(false);
+    }
   });
 });
 

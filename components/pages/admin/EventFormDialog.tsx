@@ -227,6 +227,21 @@ const EventFormDialog = ({
       current.has(field) ? current : new Set(current).add(field),
     );
 
+  /**
+   * A blur handler for a wrapper around a field, since FormField takes no
+   * onBlur of its own and React's onBlur bubbles.
+   *
+   * It counts only focus LEAVING the wrapper. The description's wrapper also
+   * holds the editor's six toolbar buttons, which come before the editor in
+   * the tab order, so a plain bubbling blur marked the description as visited
+   * the moment a keyboard user tabbed from Bold to Italic, and showed its
+   * error before they had reached the box they were being told to fill.
+   */
+  const leaving =
+    (field: EventFormField) => (event: React.FocusEvent<HTMLElement>) => {
+      if (!event.currentTarget.contains(event.relatedTarget)) touch(field);
+    };
+
   const set = <K extends keyof EventFormState>(
     key: K,
     value: EventFormState[K],
@@ -333,10 +348,21 @@ const EventFormDialog = ({
       if (form.timezone !== event.timezone) patch.timezone = form.timezone;
       if (form.organizer_name.trim() !== event.organizer_name)
         patch.organizer_name = form.organizer_name.trim();
-      // Compared as instants, so changing only the zone still resends both
-      // ends: the same clock face in another zone is a different moment.
-      if (startsAt !== event.starts_at) patch.starts_at = startsAt;
-      if (endsAt !== event.ends_at) patch.ends_at = endsAt;
+      /*
+        Compared as INSTANTS, by Date.parse, never as strings.
+
+        The form spells an instant with its offset ("...T18:00:00-04:00") and
+        the API spells the same instant in UTC ("...T22:00:00.000Z"), because
+        it stores a Date and serializes it. Compared as strings the two never
+        match, so every save, including one that changed nothing, resent both
+        ends and reported an update. Compared as instants, changing only the
+        zone still resends both: the same clock face in another zone is a
+        different moment.
+      */
+      if (Date.parse(startsAt) !== Date.parse(event.starts_at))
+        patch.starts_at = startsAt;
+      if (Date.parse(endsAt) !== Date.parse(event.ends_at))
+        patch.ends_at = endsAt;
 
       const venue = optionalPatch(form.venue_name, event.venue_name);
       if (venue !== undefined) patch.venue_name = venue;
@@ -480,7 +506,7 @@ const EventFormDialog = ({
       {/* What it is and who is behind it, then the detail. Blur is caught on
           a wrapper because FormField takes no onBlur of its own, and React's
           onBlur bubbles. */}
-      <div onBlur={() => touch("title")}>
+      <div onBlur={leaving("title")}>
         <FormField
           label="Title"
           name="title"
@@ -492,7 +518,7 @@ const EventFormDialog = ({
         />
       </div>
 
-      <div onBlur={() => touch("organizer_name")}>
+      <div onBlur={leaving("organizer_name")}>
         <FormField
           label="Organizer"
           name="organizer_name"
@@ -504,7 +530,7 @@ const EventFormDialog = ({
         />
       </div>
 
-      <div className={FIELD_WRAPPER} onBlur={() => touch("description")}>
+      <div className={FIELD_WRAPPER} onBlur={leaving("description")}>
         <label htmlFor="event-description" className={FIELD_LABEL}>
           Description <RequiredMark />
         </label>
@@ -515,13 +541,21 @@ const EventFormDialog = ({
           onChange={(html) => set("description", html)}
           placeholder="What is happening, who it is for, what to bring..."
           hasError={Boolean(descriptionError)}
+          // Whichever line is under the editor is its description, so a
+          // screen reader hears the problem with the field it belongs to and
+          // not only as a passing alert.
+          describedBy={
+            descriptionError
+              ? "event-description-error"
+              : "event-description-helper"
+          }
         />
         {descriptionError ? (
-          <p className={FIELD_ERROR} role="alert">
+          <p id="event-description-error" className={FIELD_ERROR} role="alert">
             {descriptionError}
           </p>
         ) : (
-          <p className={FIELD_HELPER}>
+          <p id="event-description-helper" className={FIELD_HELPER}>
             Formatting is kept. Anything else is stripped when it is saved.
           </p>
         )}
@@ -664,7 +698,7 @@ const EventFormDialog = ({
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           {/* Required for an event people travel to, optional for one they
               do not, and the label says which. */}
-          <div onBlur={() => touch("city")}>
+          <div onBlur={leaving("city")}>
             <FormField
               label="City"
               name="city"
@@ -700,7 +734,7 @@ const EventFormDialog = ({
           FormField swaps a helper for an error when there is one, so the
           sentence is on screen once whichever state the field is in.
         */}
-        <div onBlur={() => touch("online_url")}>
+        <div onBlur={leaving("online_url")}>
           <FormField
             label="Join link"
             name="online_url"
@@ -717,7 +751,7 @@ const EventFormDialog = ({
           />
         </div>
 
-        <div onBlur={() => touch("registration_url")}>
+        <div onBlur={leaving("registration_url")}>
           <FormField
             label="Registration link"
             name="registration_url"
@@ -729,7 +763,7 @@ const EventFormDialog = ({
           />
         </div>
 
-        <div onBlur={() => touch("image_url")}>
+        <div onBlur={leaving("image_url")}>
           <FormField
             label="Image link"
             name="image_url"

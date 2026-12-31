@@ -33,8 +33,13 @@ const EXISTING: EventRecord = {
   category: "career-fair",
   format: "in_person",
   status: "published",
-  starts_at: "2027-07-15T18:00:00-04:00",
-  ends_at: "2027-07-15T21:00:00-04:00",
+  // In UTC with a Z, which is how the API really returns an instant: it
+  // stores a Date and serializes it. An earlier fixture used the offset form
+  // the frontend sends, which no response ever carries, and it hid a bug: the
+  // form compared the two spellings as strings, so they never matched and
+  // every save resent both times.
+  starts_at: "2027-07-15T22:00:00.000Z",
+  ends_at: "2027-07-16T01:00:00.000Z",
   timezone: "America/Toronto",
   organizer_name: "Royal Canadian Legion",
   venue_name: "Shaw Centre",
@@ -96,6 +101,7 @@ describe("EventFormDialog", () => {
     expect(invalidFields()).toEqual([
       "field-title",
       "field-organizer_name",
+      "event-description",
       "event-starts",
       "event-ends",
       "field-city",
@@ -176,6 +182,40 @@ describe("EventFormDialog", () => {
       title: "Veterans career fair 2027",
       venue_name: null,
     });
+  });
+
+  it("shows the stored instant as the wall time in the event's own zone", () => {
+    open(EXISTING);
+    // 22:00 UTC is 6 p.m. in Toronto in July, whatever zone this test runs in.
+    expect(field("event-starts")).toHaveValue("2027-07-15T18:00");
+    expect(field("event-ends")).toHaveValue("2027-07-15T21:00");
+  });
+
+  it("does not show the description's problem while focus is still in its toolbar", () => {
+    open();
+    const bold = screen.getByRole("button", { name: "Bold" });
+    const italic = screen.getByRole("button", { name: "Italic" });
+    // Tabbing from one toolbar button to the next: focus has not left the field.
+    fireEvent.blur(bold, { relatedTarget: italic });
+    expect(screen.queryByText("Add a description.")).not.toBeInTheDocument();
+
+    // Leaving the field altogether is what counts as having been to it.
+    fireEvent.blur(italic, { relatedTarget: field("field-title") });
+    expect(screen.getByText("Add a description.")).toBeInTheDocument();
+  });
+
+  it("ties the description's problem to the editor for a screen reader", () => {
+    open();
+    const editor = screen.getByRole("textbox", { name: "Event description" });
+    expect(editor).not.toHaveAttribute("aria-invalid");
+    expect(editor).toHaveAttribute("aria-describedby", "event-description-helper");
+
+    fireEvent.click(screen.getByRole("button", { name: "Create event" }));
+    expect(editor).toHaveAttribute("aria-invalid", "true");
+    expect(editor).toHaveAttribute("aria-describedby", "event-description-error");
+    expect(document.getElementById("event-description-error")).toHaveTextContent(
+      "Add a description.",
+    );
   });
 
   it("closes without a request when nothing was changed", () => {

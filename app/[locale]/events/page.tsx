@@ -185,7 +185,11 @@ function EventCard({
           aria-describedby={whenId}
           // The card draws the focus ring (CARD_FOCUS_WITHIN), so the link
           // itself stays quiet rather than drawing a second one inside it.
-          className="no-underline text-current transition-colors group-hover:text-primary focus:outline-none after:absolute after:inset-0 after:rounded-xl"
+          // outline-hidden, not outline-none: it leaves a transparent outline,
+          // which forced-colors mode repaints. That mode removes box shadows,
+          // and the card's ring is one, so with no outline at all keyboard
+          // focus would simply vanish there.
+          className="no-underline text-current transition-colors group-hover:text-primary focus:outline-hidden after:absolute after:inset-0 after:rounded-xl"
         >
           {event.title}
         </Link>

@@ -120,8 +120,14 @@ const EventFilterBar = ({ values }: { values: EventFilterValues }) => {
 
         {/* Side by side, so on a phone the two controls cost one row and not
             two. The Filters button is type="button": it sits inside the
-            search form for layout and must not submit it. */}
-        <div className="flex gap-3">
+            search form for layout and must not submit it.
+
+            flex-wrap, because neither button can shrink below its label and
+            both are sized in rem: in French, with the count showing and the
+            site's own extra-large text setting on, the pair is wider than a
+            phone. Wrapping gives each a row of its own exactly when they do
+            not fit together, and never otherwise. */}
+        <div className="flex flex-wrap gap-3">
           <button
             type="button"
             onClick={() => setOpen((current) => !current)}

@@ -16,7 +16,6 @@ import {
   AdminLoadError,
   AdminPageHeader,
   AdminPagination,
-  AdminRowSkeleton,
   AdminTable,
   AdminTableBody,
   AdminTableHead,
@@ -275,8 +274,28 @@ const EventsManager = () => {
           </AdminTableHead>
           <AdminTableBody>
             {isLoading
-              ? Array.from({ length: 4 }).map((_, index) => (
-                  <AdminRowSkeleton key={index} columns={6} />
+              ? Array.from({ length: 4 }).map((_, row) => (
+                  // Written out here rather than through AdminRowSkeleton,
+                  // which draws N identical cells and cannot hide one. With
+                  // Category folded away below xl, six plain cells sat under
+                  // five headers while the list loaded and every column
+                  // shifted when the rows arrived. Same cell and bar as the
+                  // shared skeleton, with the fourth cell hidden where the
+                  // Category column is.
+                  <tr key={row}>
+                    {Array.from({ length: 6 }).map((_, cell) => (
+                      <td
+                        key={cell}
+                        className={
+                          cell === 3
+                            ? "hidden xl:table-cell px-5 md:px-6 py-4"
+                            : "px-5 md:px-6 py-4"
+                        }
+                      >
+                        <div className="h-3.5 w-2/3 bg-gray-100 rounded animate-shimmer" />
+                      </td>
+                    ))}
+                  </tr>
                 ))
               : events.map((event) => {
                   // Every time in this table is rendered in the EVENT's zone,

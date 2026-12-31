@@ -103,8 +103,11 @@ const DescriptionBody = ({ text }: { text: string }) => {
  * and not the job page's gray-400, because 12px text in gray-400 on white does
  * not reach AA contrast: copy the shape, not the colour.
  *
- * A <div> around a <dt> and its <dd>s is the grouping HTML allows inside a
- * <dl>, so the icon can sit beside the pair without leaving the list.
+ * The <div> holds a <dt> and its <dd>s and nothing else, which is the one
+ * grouping HTML allows inside a <dl>. So the icon sits INSIDE the <dt>,
+ * placed in the padding to its left, rather than beside the pair in a wrapper
+ * of its own: a second div, or an svg as a sibling of the dt, is not a list
+ * item, and an accessibility checker rejects every term in the list for it.
  */
 const SummaryRow = ({
   icon: Icon,
@@ -118,16 +121,16 @@ const SummaryRow = ({
   /** A second line under the value, for a qualification of it. */
   note?: React.ReactNode;
 }) => (
-  <div className="flex items-start gap-3">
-    <Icon
-      className="w-4 h-4 md:w-5 md:h-5 text-gray-400 mt-0.5 shrink-0"
-      aria-hidden="true"
-    />
-    <div className="min-w-0">
-      <dt className="text-xs text-gray-500 mb-0.5">{label}</dt>
-      <dd className="text-sm font-medium text-gray-900">{children}</dd>
-      {note && <dd className="text-xs text-gray-500 mt-1">{note}</dd>}
-    </div>
+  <div className="relative pl-7 md:pl-8">
+    <dt className="text-xs text-gray-500 mb-0.5">
+      <Icon
+        className="absolute left-0 top-0.5 w-4 h-4 md:w-5 md:h-5 text-gray-400"
+        aria-hidden="true"
+      />
+      {label}
+    </dt>
+    <dd className="text-sm font-medium text-gray-900">{children}</dd>
+    {note && <dd className="text-xs text-gray-500 mt-1">{note}</dd>}
   </div>
 );
 

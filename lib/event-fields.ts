@@ -19,7 +19,6 @@ import type {
   EventWhen,
 } from "@/types/event";
 import type { Messages } from "@/messages/en";
-import { safeHttpUrl } from "@/lib/safe-url";
 
 /**
  * A key in the `Events` namespace.
@@ -218,6 +217,28 @@ export function richTextWords(html: string): string {
     .trim();
 }
 
+/** A dotted domain name, as the API's own URL check spells one. */
+const DOMAIN_NAME = /^([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,}$/i;
+
+/**
+ * Whether the API would take this as a link.
+ *
+ * It mirrors the backend's z.httpUrl(): an address that parses, on http or
+ * https, at a dotted domain name. A looser test, "starts with https://", let
+ * through "https://" on its own, which is what an admin is left with after
+ * clearing a pasted link down to the placeholder, and bare hosts such as
+ * "https://intranet/page"; the API refused both with a "Validation failed"
+ * that marked no field.
+ */
+export function isHttpLink(value: string): boolean {
+  try {
+    const { protocol, hostname } = new URL(value);
+    return /^https?:$/.test(protocol) && DOMAIN_NAME.test(hostname);
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Everything that would make the API refuse this form, by field.
  *
@@ -256,7 +277,7 @@ export function eventFormProblems(
 
   for (const field of ["online_url", "registration_url", "image_url"] as const) {
     const value = values[field].trim();
-    if (value && !safeHttpUrl(value)) problems[field] = "not_a_link";
+    if (value && !isHttpLink(value)) problems[field] = "not_a_link";
   }
 
   return problems;

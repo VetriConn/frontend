@@ -1,11 +1,17 @@
 import { getTranslations } from "next-intl/server";
 import { Header } from "@/components/ui/Header";
+import ListHero from "@/components/ui/ListHero";
 import { PANEL_SURFACE } from "@/components/ui/panelStyles";
 
 /**
  * Route-level loading state. The page is server-rendered, so this shows only
  * while a navigation fetches the next page or another topic. Mirrors the list
  * so the swap does not jump.
+ *
+ * That includes the hero, which this used to leave out: the skeleton drew
+ * the list a whole band higher than it would end up and the real page then
+ * pushed it down. The band needs no data, only the catalogue, so it is the
+ * real one rather than a grey stand-in.
  */
 export default async function NewsLoading() {
   const t = await getTranslations("News");
@@ -15,6 +21,12 @@ export default async function NewsLoading() {
       <div className="sticky top-0 z-50 bg-white">
         <Header />
       </div>
+      <ListHero
+        eyebrow={t("heroEyebrow")}
+        lead={t("heroHeadlineLead")}
+        underline={t("heroHeadlineUnderline")}
+        body={t("heroBody")}
+      />
       <main
         id="main-content"
         className="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-10 sm:py-14"

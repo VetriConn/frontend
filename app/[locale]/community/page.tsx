@@ -9,8 +9,7 @@ import { Link } from "@/i18n/navigation";
 import { resolveLocale } from "@/i18n/params";
 import { Header } from "@/components/ui/Header";
 import Footer from "@/components/ui/Footer";
-import Eyebrow from "@/components/ui/Eyebrow";
-import BrushUnderline from "@/components/ui/BrushUnderline";
+import ListHero from "@/components/ui/ListHero";
 import { PANEL_SURFACE } from "@/components/ui/panelStyles";
 import {
   CARD_FOCUS,
@@ -137,22 +136,12 @@ export default async function CommunityPage({
         <Header />
       </div>
 
-      {/* The inner container carries the same side padding as <main> below,
-          so the heading and the content under it share one left edge. The
-          section used to pad itself instead, around an unpadded container,
-          which set the hero 24px to the left of everything beneath it. */}
-      <section className="py-10 bg-white mobile:py-6">
-        <div className="max-w-5xl mx-auto px-4 sm:px-6">
-          <Eyebrow className="mb-1.5">{t("heroEyebrow")}</Eyebrow>
-          <h1 className="heading-1 mb-4 mobile:mb-3">
-            {t("heroHeadlineLead")}{" "}
-            <BrushUnderline>{t("heroHeadlineUnderline")}</BrushUnderline>
-          </h1>
-          <p className="body-text text-base mobile:text-sm max-w-2xl">
-            {t("heroBody")}
-          </p>
-        </div>
-      </section>
+      <ListHero
+        eyebrow={t("heroEyebrow")}
+        lead={t("heroHeadlineLead")}
+        underline={t("heroHeadlineUnderline")}
+        body={t("heroBody")}
+      />
 
       <main
         id="main-content"

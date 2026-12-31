@@ -160,6 +160,7 @@ export default async function EventDetailPage({
 
   const t = await getTranslations("EventDetail");
   const tEvents = await getTranslations("Events");
+  const tNav = await getTranslations("Nav");
   const event = await getEvent(id);
 
   /*
@@ -250,7 +251,7 @@ export default async function EventDetailPage({
         className="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-8 sm:py-10"
       >
         {/*
-          Where this page sits, as links back up. It starts at the list and
+          Where this page sits, as links back up. It starts at Community and
           not at the site root: the header already carries the way home, and
           a breadcrumb earns its row by saying what the header does not.
         */}
@@ -258,6 +259,20 @@ export default async function EventDetailPage({
           aria-label={t("breadcrumbLabel")}
           className="flex items-center gap-1.5 text-sm text-gray-500 mb-6"
         >
+          {/* Community first: the events list sits under it in the
+              navigation (D14), and on this page the header lights Community
+              rather than naming Events anywhere, so this row is what ties
+              the two together. */}
+          <Link
+            href="/community"
+            className="text-gray-500 hover:text-gray-700 transition-colors no-underline shrink-0"
+          >
+            {tNav("community")}
+          </Link>
+          <HiOutlineChevronRight
+            className="w-3 h-3 md:w-4 md:h-4 text-gray-400 shrink-0"
+            aria-hidden="true"
+          />
           <Link
             href="/events"
             className="text-gray-500 hover:text-gray-700 transition-colors no-underline shrink-0"

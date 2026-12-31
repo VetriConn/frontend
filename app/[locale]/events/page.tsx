@@ -3,18 +3,24 @@ import {
   HiOutlineCalendarDays,
   HiOutlineChevronLeft,
   HiOutlineChevronRight,
-  HiOutlineGlobeAlt,
   HiOutlineMapPin,
   HiOutlineUserGroup,
 } from "react-icons/hi2";
+import clsx from "clsx";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { Link } from "@/i18n/navigation";
 import { resolveLocale } from "@/i18n/params";
 import { Header } from "@/components/ui/Header";
 import Footer from "@/components/ui/Footer";
-import Eyebrow from "@/components/ui/Eyebrow";
-import BrushUnderline from "@/components/ui/BrushUnderline";
 import { PANEL_SURFACE } from "@/components/ui/panelStyles";
+import {
+  CARD_FOCUS_WITHIN,
+  CARD_META_ICON,
+  CARD_META_ROW,
+  CARD_SURFACE,
+  CARD_TITLE,
+} from "@/components/ui/cardStyles";
+import { JOB_TAG_CLASS } from "@/lib/job-display";
 import { getEvents, type EventsPage } from "@/lib/api/events";
 import {
   EVENT_CATEGORIES,
@@ -34,6 +40,7 @@ import {
 import { localeTags, type Locale } from "@/i18n/routing";
 import { regionName, regionsFor } from "@/lib/regions";
 import EventFilterBar from "./EventFilterBar";
+import EventsHero from "./EventsHero";
 
 const PAGE_SIZE = 12;
 
@@ -87,8 +94,25 @@ function pageHref(
 // ── Event card ───────────────────────────────────────────────────────────────
 
 /**
- * A plain link rendered on the server, so the whole card is crawlable and
- * keyboard-operable with no client JavaScript, matching the job cards.
+ * One event, on the shared card tokens.
+ *
+ * The card is components/ui/cardStyles.ts rather than a panel with a shadow
+ * bolted on: those tokens are what a card that answers a pointer and a
+ * keyboard is made of here, and the news list beside this one in Community
+ * uses the same ones, so the two lists read as one family.
+ *
+ * The date leads, above the title. On a job card the role is the lead fact
+ * and everything else qualifies it; on an event card the question a reader
+ * brings is "when", and a date set in the same small grey line as the
+ * organizer made them hunt for it.
+ *
+ * The link is the title, stretched over the card with an `after:` overlay, so
+ * the whole card answers a click while the link's own text stays the event's
+ * name. It carries no aria-label. An aria-label replaces a link's content for
+ * its accessible name, and the one this card used to have named only the
+ * title, so somebody moving through the list by link never heard a date at
+ * all. aria-describedby points at the date line instead: the name is the
+ * title and the description is when it is.
  *
  * Every time on it is formatted in the EVENT's zone and the READER's language.
  * Those are two different arguments to two different formatters and they are
@@ -99,18 +123,14 @@ function pageHref(
 function EventCard({
   event,
   locale,
-  cardAriaLabel,
   categoryLabel,
   formatLabel,
-  onlineLabel,
   separator,
 }: {
   event: EventRecord;
   locale: Locale;
-  cardAriaLabel: string;
   categoryLabel: string;
   formatLabel: string;
-  onlineLabel: string;
   separator: string;
 }) {
   const tag = localeTags[locale];
@@ -118,76 +138,80 @@ function EventCard({
   const from = formatEventTime(event.starts_at, event.timezone, tag);
   const until = formatEventTime(event.ends_at, event.timezone, tag);
   const zone = timeZoneAbbreviation(event.starts_at, event.timezone, tag);
+  const whenId = `event-${event._id}-when`;
 
+  /*
+    A place only when there is one. This row used to fall back to the word
+    "Online" whenever the city was missing, which printed "Online" twice on
+    every virtual event, once here and once in the format chip below, and
+    would have printed it beside a map pin for any in-person event saved
+    without a city. The chip already says how an event is held; this row says
+    where, and an online event has no where.
+  */
   const place = event.city
     ? [event.city, regionName("Canada", event.state_province)]
         .filter(Boolean)
         .join(", ")
-    : onlineLabel;
+    : null;
 
   return (
-    <Link
-      href={`/events/${event._id}`}
-      className="block no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-offset-2 rounded-xl"
-      aria-label={cardAriaLabel}
+    <article
+      className={clsx(
+        CARD_SURFACE,
+        CARD_FOCUS_WITHIN,
+        "group relative p-4 md:p-6 h-full flex flex-col",
+      )}
     >
-      <article
-        className={`${PANEL_SURFACE} group p-5 sm:p-6 transition-shadow hover:shadow-md h-full flex flex-col`}
-      >
-        <div className="flex flex-wrap gap-2 mb-3">
-          <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-primary/10 text-primary">
-            {categoryLabel}
-          </span>
-          <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-gray-100 text-gray-600">
-            {formatLabel}
-          </span>
-        </div>
-
-        <h3 className="font-semibold text-lg text-gray-900 mb-2 group-hover:text-primary transition-colors">
-          {event.title}
-        </h3>
-
-        <div className="flex flex-col gap-2 text-sm text-gray-500 mt-auto pt-3">
-          <span className="inline-flex items-start gap-2">
-            <HiOutlineCalendarDays
-              className="w-4 h-4 md:w-5 md:h-5 text-gray-400 shrink-0 mt-0.5"
-              aria-hidden="true"
-            />
-            <span>
-              {date}
-              {from && until && (
-                <>
-                  {", "}
-                  {from} {separator} {until}
-                  {zone ? ` ${zone}` : ""}
-                </>
-              )}
+      <p id={whenId} className="flex items-start gap-2 text-sm mb-2">
+        <HiOutlineCalendarDays
+          className={clsx(CARD_META_ICON, "mt-0.5")}
+          aria-hidden="true"
+        />
+        <span>
+          <span className="font-semibold text-gray-900">{date}</span>
+          {from && until && (
+            <span className="text-gray-600">
+              {", "}
+              {from} {separator} {until}
+              {zone ? ` ${zone}` : ""}
             </span>
-          </span>
-          <span className="inline-flex items-center gap-2">
-            {event.format === "virtual" ? (
-              <HiOutlineGlobeAlt
-                className="w-4 h-4 md:w-5 md:h-5 text-gray-400 shrink-0"
-                aria-hidden="true"
-              />
-            ) : (
-              <HiOutlineMapPin
-                className="w-4 h-4 md:w-5 md:h-5 text-gray-400 shrink-0"
-                aria-hidden="true"
-              />
-            )}
-            {place}
-          </span>
-          <span className="inline-flex items-center gap-2">
-            <HiOutlineUserGroup
-              className="w-4 h-4 md:w-5 md:h-5 text-gray-400 shrink-0"
-              aria-hidden="true"
-            />
-            {event.organizer_name}
-          </span>
-        </div>
-      </article>
-    </Link>
+          )}
+        </span>
+      </p>
+
+      <h3 className={clsx(CARD_TITLE, "text-lg md:text-xl mb-3")}>
+        <Link
+          href={`/events/${event._id}`}
+          aria-describedby={whenId}
+          // The card draws the focus ring (CARD_FOCUS_WITHIN), so the link
+          // itself stays quiet rather than drawing a second one inside it.
+          className="no-underline text-current transition-colors group-hover:text-primary focus:outline-none after:absolute after:inset-0 after:rounded-xl"
+        >
+          {event.title}
+        </Link>
+      </h3>
+
+      <div className="flex flex-col gap-1.5 text-gray-600 mb-4">
+        {place && (
+          <p className={CARD_META_ROW}>
+            <HiOutlineMapPin className={CARD_META_ICON} aria-hidden="true" />
+            <span className="truncate">{place}</span>
+          </p>
+        )}
+        <p className={CARD_META_ROW}>
+          <HiOutlineUserGroup className={CARD_META_ICON} aria-hidden="true" />
+          <span className="truncate">{event.organizer_name}</span>
+        </p>
+      </div>
+
+      {/* The product's one tag treatment, at the foot of the card where the
+          job cards put theirs. Both chips, never a grey one: lib/job-display
+          explains why a tag is one tint of the brand red and nothing else. */}
+      <div className="flex flex-wrap gap-2 mt-auto">
+        <span className={JOB_TAG_CLASS}>{categoryLabel}</span>
+        <span className={JOB_TAG_CLASS}>{formatLabel}</span>
+      </div>
+    </article>
   );
 }
 
@@ -258,20 +282,7 @@ export default async function EventsPage({
         <Header />
       </div>
 
-      {/* Hero. Deliberately lighter than the job board's: events are a
-          secondary surface and do not need a photo collage. */}
-      <section className="px-[5%] md:px-6 py-10 bg-white mobile:py-6">
-        <div className="max-w-5xl mx-auto">
-          <Eyebrow className="mb-1.5">{t("heroEyebrow")}</Eyebrow>
-          <h1 className="heading-1 mb-4 mobile:mb-3">
-            {t("heroHeadlineLead")}{" "}
-            <BrushUnderline>{t("heroHeadlineUnderline")}</BrushUnderline>
-          </h1>
-          <p className="body-text text-base mobile:text-sm max-w-2xl">
-            {t("heroBody")}
-          </p>
-        </div>
-      </section>
+      <EventsHero />
 
       <main
         id="main-content"
@@ -308,15 +319,22 @@ export default async function EventsPage({
             role="list"
             aria-label={t("listAriaLabel")}
           >
-            {events.map((event) => (
-              <div key={event._id} role="listitem">
+            {events.map((event, index) => (
+              // The theme's one entry animation, worn as the bare class and
+              // not through <Reveal>, which is a client component: this list
+              // is server-rendered and stays that way. The stagger is capped
+              // in CSS, and reduced motion gets the finished state.
+              <div
+                key={event._id}
+                role="listitem"
+                className="reveal-on-enter h-full"
+                style={{ "--reveal-index": index } as React.CSSProperties}
+              >
                 <EventCard
                   event={event}
                   locale={locale}
-                  cardAriaLabel={t("cardAriaLabel", { title: event.title })}
                   categoryLabel={t(EVENT_CATEGORY_KEYS[event.category])}
                   formatLabel={t(EVENT_FORMAT_KEYS[event.format])}
-                  onlineLabel={t("formatVirtual")}
                   separator={t("timeSeparator")}
                 />
               </div>
@@ -395,11 +413,13 @@ export default async function EventsPage({
           <p className="text-gray-600 max-w-lg mx-auto mb-6">{t("ctaBody")}</p>
           <Link
             href="/jobs"
-            className="inline-flex items-center gap-2 bg-primary hover:bg-primary-hover text-white font-semibold py-3.5 px-10 rounded-full transition-all shadow-sm group no-underline"
+            // transition-colors, not transition-all: only the fill changes,
+            // and "all" would ease whatever else is ever added to this line.
+            className="inline-flex items-center gap-2 bg-primary hover:bg-primary-hover text-white font-semibold py-3.5 px-10 rounded-full transition-colors shadow-sm group no-underline"
           >
             {tCommon("browseJobs")}
             <HiOutlineArrowRight
-              className="w-4 h-4 md:w-5 md:h-5 transition-transform group-hover:-rotate-45"
+              className="w-4 h-4 md:w-5 md:h-5 transition-transform group-hover:-rotate-45 motion-reduce:transition-none motion-reduce:group-hover:rotate-0"
               aria-hidden="true"
             />
           </Link>

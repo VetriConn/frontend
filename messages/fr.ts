@@ -529,13 +529,15 @@ const fr: Messages = {
     loadFailedShort: "Les activités n'ont pas pu être chargées",
     loadingEvents: "Chargement des activités",
     listAriaLabel: "Activités",
-    cardAriaLabel: "Voir les détails de {title}",
 
     filterWhen: "Afficher",
     filterCategory: "Catégorie",
     filterFormat: "Format",
     filterProvince: "Province",
     filterAny: "Toutes",
+    filtersToggle: "Filtres",
+    filtersApplied:
+      "{count, plural, one {# filtre appliqué} other {# filtres appliqués}}",
     clearFilters: "Effacer tous les filtres",
     cityPlaceholder: "Chercher par ville",
     cityAriaLabel: "Chercher des activités par ville",

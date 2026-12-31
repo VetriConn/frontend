@@ -560,13 +560,15 @@ const en = {
     loadFailedShort: "Events could not be loaded",
     loadingEvents: "Loading events",
     listAriaLabel: "Events",
-    cardAriaLabel: "View details of {title}",
 
     filterWhen: "Show",
     filterCategory: "Category",
     filterFormat: "Format",
     filterProvince: "Province",
     filterAny: "Any",
+    filtersToggle: "Filters",
+    filtersApplied:
+      "{count, plural, one {# filter applied} other {# filters applied}}",
     clearFilters: "Clear all filters",
     cityPlaceholder: "Search by city",
     cityAriaLabel: "Search events by city",

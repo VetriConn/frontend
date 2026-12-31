@@ -615,7 +615,15 @@ const JobDescriptor: React.FC<JobDescriptorProps> = ({
               <h2 className="text-xl md:text-3xl font-bold text-gray-900 mb-4">
                 Is This Job Right for You?
               </h2>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6">
+              {/* Two columns from lg:, not md:. Between md: and lg: the
+                  details column is 368px to 623px wide, because the sidebar
+                  takes 320px of the row. Two cards across it were 172px
+                  each at a 768px viewport, and "Accommodating" at the 24px
+                  card title does not fit in 172px: it ran 65px out of its
+                  card and over the one beside it, and still 32px at 834px.
+                  A smaller title does not rescue it, the word is still 16px
+                  too wide at 18px. One column does, with nothing resized. */}
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 md:gap-6">
                 {fitCards.map((card, i) => (
                   <div
                     key={i}

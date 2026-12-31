@@ -39,4 +39,15 @@ describe("JobDescriptor breakpoints", () => {
     expect(SOURCE).toContain("flex flex-col md:flex-row");
     expect(SOURCE).toContain("w-full md:w-80 shrink-0");
   });
+
+  /**
+   * From md: to lg: the sidebar leaves the details column 368px to 623px.
+   * Two fit cards across that were 172px each at a 768px viewport, and the
+   * title "Accessible & Accommodating" ran 65px out of its card and over
+   * its neighbour. The cards go two across only once there is room.
+   */
+  it("keeps the fit cards in one column until lg:", () => {
+    expect(SOURCE).toContain("grid grid-cols-1 lg:grid-cols-2");
+    expect(SOURCE).not.toContain("md:grid-cols-2");
+  });
 });

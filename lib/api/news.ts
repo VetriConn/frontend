@@ -43,7 +43,17 @@ const NEWS = `${API_BASE_URL}/api/v1/news`;
  * reaches the schema as a value and fails its enum, so "no category filter"
  * has to be an absent parameter rather than an empty one.
  */
-export async function getNews(options: NewsListQuery = {}): Promise<NewsPage> {
+export async function getNews(
+  options: NewsListQuery = {},
+  /**
+   * For a caller that must not wait indefinitely. Honoured only while Next's
+   * data cache holds no stale entry for this request: when Next refreshes a
+   * stale one during a static render it removes the signal. A caller that
+   * needs the deadline to hold regardless has to call from inside
+   * unstable_cache, as lib/community-hub.ts does and explains.
+   */
+  signal?: AbortSignal,
+): Promise<NewsPage> {
   const { page = 1, limit = 12 } = options;
   const params = new URLSearchParams({
     page: String(page),
@@ -61,6 +71,7 @@ export async function getNews(options: NewsListQuery = {}): Promise<NewsPage> {
       // every three hours, so nothing is lost by it. In the browser fetch
       // ignores the `next` key.
       next: { revalidate: 300 },
+      signal,
     },
   );
   return { news: response.data ?? [], pagination: response.pagination };

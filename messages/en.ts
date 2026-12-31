@@ -784,6 +784,14 @@ const en = {
     newsBody: "Federal headlines on veterans, defence and seniors.",
     newsCta: "Read the headlines",
 
+    /*
+      The small label above the one live line each card carries. Plain names
+      for what the line is, so a reader does not have to work out whether the
+      title under it is an event or an article.
+    */
+    nextEventLabel: "Next event",
+    latestHeadlineLabel: "Latest headline",
+
     soonTitle: "A place to talk, soon",
     soonBody:
       "Somewhere to share advice and swap stories with other members. It is still being built.",

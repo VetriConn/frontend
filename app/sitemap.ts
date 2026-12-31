@@ -46,7 +46,8 @@ const STATIC_PAGES: StaticEntry[] = [
     to, and the lists are where the content is, so leaving either out would
     hide live indexable pages from a crawler that has not followed every link.
   */
-  { path: "/community", changeFrequency: "monthly", priority: 0.7 },
+  // Daily, like the news list: each of its cards shows the top of a list.
+  { path: "/community", changeFrequency: "daily", priority: 0.7 },
   // Events are written by hand and most of them are weeks out, so the list
   // changes far less often than the board does.
   { path: "/events", changeFrequency: "weekly", priority: 0.8 },

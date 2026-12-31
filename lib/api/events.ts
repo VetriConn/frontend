@@ -45,7 +45,17 @@ const PUBLIC_EVENTS = `${API_BASE_URL}/api/v1/events`;
  * the schema as a value and fails its min(1), so "no city filter" has to be
  * an absent parameter rather than an empty one.
  */
-export async function getEvents(options: EventListQuery = {}): Promise<EventsPage> {
+export async function getEvents(
+  options: EventListQuery = {},
+  /**
+   * For a caller that must not wait indefinitely. Honoured only while Next's
+   * data cache holds no stale entry for this request: when Next refreshes a
+   * stale one during a static render it removes the signal. A caller that
+   * needs the deadline to hold regardless has to call from inside
+   * unstable_cache, as lib/community-hub.ts does and explains.
+   */
+  signal?: AbortSignal,
+): Promise<EventsPage> {
   const { page = 1, limit = 12 } = options;
   const params = new URLSearchParams({
     page: String(page),
@@ -68,6 +78,7 @@ export async function getEvents(options: EventListQuery = {}): Promise<EventsPag
       // results page for the same minute the edge does. In the browser fetch
       // ignores the `next` key.
       next: { revalidate: 60 },
+      signal,
     },
   );
   return { events: response.data ?? [], pagination: response.pagination };

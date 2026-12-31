@@ -697,6 +697,9 @@ const fr: Messages = {
       "Les manchettes fédérales sur les vétérans, la défense et les aînés.",
     newsCta: "Lire les manchettes",
 
+    nextEventLabel: "Prochaine activité",
+    latestHeadlineLabel: "Dernière manchette",
+
     soonTitle: "Un lieu d'échange, bientôt",
     soonBody:
       "Un endroit pour partager des conseils et échanger des récits avec d'autres membres. C'est encore en construction.",

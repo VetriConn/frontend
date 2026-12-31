@@ -26,49 +26,14 @@ import {
 } from "@/components/ui/cardStyles";
 import { getNews, type NewsPage as NewsPageResult } from "@/lib/api/news";
 import { NEWS_CATEGORIES, type NewsCategory, type NewsItem } from "@/types/news";
-import { NEWS_CATEGORY_KEYS } from "@/lib/news-fields";
+import {
+  HEADLINE_LANGUAGE,
+  NEWS_CATEGORY_KEYS,
+  formatPublished,
+} from "@/lib/news-fields";
 import { localeTags } from "@/i18n/routing";
 
 const PAGE_SIZE = 12;
-
-/**
- * The language the headlines are written in.
- *
- * One constant, read in three places: the `lang` on every title, excerpt and
- * publisher name, the `hrefLang` on every link, and the test for whether the
- * page owes its reader a note about it. The feeds are the English Canada.ca
- * endpoints and a NewsArticle carries no language field, so today this is a
- * fact about the whole list. The day the backend ships one, this becomes
- * `item.language` and all three follow it without being found again.
- */
-const HEADLINE_LANGUAGE = "en";
-
-/**
- * The zone the publication date is read in.
- *
- * A release timestamped 02:00 UTC is the evening before in every Canadian
- * zone, so an unpinned formatter would print whichever day the rendering
- * machine happened to be in: Eastern on one deploy, UTC on the next. Pinned
- * to Eastern because that is the day the department itself dated the release,
- * which is the date a reader comparing this list against canada.ca will see.
- *
- * Unlike an event, a news item has no zone of its own to read: nothing about
- * a press release happens at an hour. Only the date is shown, for the same
- * reason.
- */
-const PUBLISHED_TIME_ZONE = "America/Toronto";
-
-/** The publication date, in the reader's language. */
-function formatPublished(iso: string, locale: string): string {
-  const instant = new Date(iso);
-  if (Number.isNaN(instant.getTime())) return "";
-  return new Intl.DateTimeFormat(locale, {
-    timeZone: PUBLISHED_TIME_ZONE,
-    year: "numeric",
-    month: "long",
-    day: "numeric",
-  }).format(instant);
-}
 
 /**
  * The longest last word that is held on one line with the link icon.

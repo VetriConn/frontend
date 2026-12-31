@@ -12,8 +12,16 @@ import Footer from "@/components/ui/Footer";
 import Eyebrow from "@/components/ui/Eyebrow";
 import BrushUnderline from "@/components/ui/BrushUnderline";
 import { PANEL_SURFACE } from "@/components/ui/panelStyles";
-import { CARD_FOCUS, CARD_SURFACE } from "@/components/ui/cardStyles";
+import {
+  CARD_FOCUS,
+  CARD_SURFACE,
+  CARD_TITLE,
+} from "@/components/ui/cardStyles";
 import clsx from "clsx";
+import { loadHubFacts } from "@/lib/community-hub";
+import { formatEventDate } from "@/lib/event-datetime";
+import { HEADLINE_LANGUAGE, formatPublished } from "@/lib/news-fields";
+import { localeTags } from "@/i18n/routing";
 
 /**
  * The community hub.
@@ -32,6 +40,13 @@ import clsx from "clsx";
  * animation is the site's one rise, worn as a class (`reveal-on-enter`)
  * rather than through <Reveal>, which is a client component: three boxes
  * fading in are no reason to add the first.
+ *
+ * Each card carries one live fact from its list: the next event, the latest
+ * headline (lib/community-hub.ts). That is the content this page has that
+ * neither list has by itself, and it is why the page is regenerated on the
+ * lists' own revalidation clocks rather than built once. A card is complete
+ * without its fact, so a list that is empty, slow or down costs the page that
+ * one line and nothing else.
  */
 export default async function CommunityPage({
   params,
@@ -42,6 +57,60 @@ export default async function CommunityPage({
   setRequestLocale(locale);
 
   const t = await getTranslations("Community");
+  const tEvents = await getTranslations("Events");
+  const tag = localeTags[locale];
+
+  const { nextEvent, latestHeadline } = await loadHubFacts();
+
+  /** The one line of live content a card may carry. */
+  interface Fact {
+    label: string;
+    title: string;
+    /** Set when the title is not in the page's language. */
+    titleLang?: string;
+    detail: React.ReactNode;
+  }
+
+  /*
+    The event's date is read in the EVENT's zone and the reader's language,
+    as every other surface reads it (lib/event-datetime.ts): a Toronto fair is
+    on the day it is on in Toronto, whoever is looking.
+
+    The place is the city alone, or "Online" for a virtual event. The province
+    is left to the events list on purpose: lib/regions.ts holds English names
+    only, so adding it here would print "Montréal, Quebec" under a French
+    label on a line whose whole job is to look cared for.
+  */
+  const eventFact: Fact | undefined = nextEvent && {
+    label: t("nextEventLabel"),
+    title: nextEvent.title,
+    detail: [
+      formatEventDate(nextEvent.starts_at, nextEvent.timezone, tag),
+      nextEvent.format === "virtual"
+        ? tEvents("formatVirtual")
+        : nextEvent.city,
+    ]
+      .filter(Boolean)
+      .join(" · "),
+  };
+
+  /*
+    The headline and its publisher arrive from the feed in English, here as on
+    the news list, so they are marked the same way: without it a French screen
+    reader says them as French.
+  */
+  const newsFact: Fact | undefined = latestHeadline && {
+    label: t("latestHeadlineLabel"),
+    title: latestHeadline.title,
+    titleLang: HEADLINE_LANGUAGE,
+    detail: (
+      <>
+        <span lang={HEADLINE_LANGUAGE}>{latestHeadline.publisher}</span>
+        {" · "}
+        {formatPublished(latestHeadline.published_at, tag)}
+      </>
+    ),
+  };
 
   const sections = [
     {
@@ -50,6 +119,7 @@ export default async function CommunityPage({
       title: t("eventsTitle"),
       body: t("eventsBody"),
       cta: t("eventsCta"),
+      fact: eventFact,
     },
     {
       href: "/news" as const,
@@ -57,6 +127,7 @@ export default async function CommunityPage({
       title: t("newsTitle"),
       body: t("newsBody"),
       cta: t("newsCta"),
+      fact: newsFact,
     },
   ];
 
@@ -118,14 +189,48 @@ export default async function CommunityPage({
                   <h2 className="heading-3 mb-2 group-hover:text-primary transition-colors">
                     {section.title}
                   </h2>
-                  <p className="body-text mb-6">{section.body}</p>
-                  <span className="mt-auto inline-flex items-center gap-2 text-primary font-semibold">
-                    {section.cta}
-                    <HiOutlineArrowRight
-                      className="w-4 h-4 transition-transform group-hover:translate-x-1 motion-reduce:transition-none motion-reduce:group-hover:translate-x-0"
-                      aria-hidden="true"
-                    />
-                  </span>
+                  <p className="body-text mb-5">{section.body}</p>
+                  {/*
+                    The fact and the call to action are pinned to the bottom
+                    together. With only the link pinned, the fact sat in flow
+                    under the description, so a description one line longer
+                    in one card set its divider and label 26px below its
+                    neighbour's.
+
+                    Inside it the title and the detail each reserve two lines
+                    as well as being clamped to two, the way the recommended
+                    job cards reserve theirs: a one-line event title beside a
+                    two-line headline, or a long department name that wraps,
+                    would otherwise move everything under it.
+                  */}
+                  <div className="mt-auto">
+                    {section.fact && (
+                      <div className="mb-5 border-t border-gray-100 pt-4">
+                        <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-gray-500">
+                          {section.fact.label}
+                        </p>
+                        <p
+                          lang={section.fact.titleLang}
+                          className={clsx(
+                            CARD_TITLE,
+                            "text-base line-clamp-2 min-h-[2.75em]",
+                          )}
+                        >
+                          {section.fact.title}
+                        </p>
+                        <p className="mt-1 text-sm text-gray-600 line-clamp-2 min-h-10">
+                          {section.fact.detail}
+                        </p>
+                      </div>
+                    )}
+                    <span className="inline-flex items-center gap-2 text-primary font-semibold">
+                      {section.cta}
+                      <HiOutlineArrowRight
+                        className="w-4 h-4 transition-transform group-hover:translate-x-1 motion-reduce:transition-none motion-reduce:group-hover:translate-x-0"
+                        aria-hidden="true"
+                      />
+                    </span>
+                  </div>
                 </Link>
               </div>
             );

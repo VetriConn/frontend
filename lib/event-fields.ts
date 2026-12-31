@@ -19,6 +19,7 @@ import type {
   EventWhen,
 } from "@/types/event";
 import type { Messages } from "@/messages/en";
+import { safeHttpUrl } from "@/lib/safe-url";
 
 /**
  * A key in the `Events` namespace.
@@ -154,5 +155,109 @@ export function eventConsistencyProblems(
   ) {
     problems.push("online_url");
   }
+  return problems;
+}
+
+// ─── The admin form's own checks ─────────────────────────────────────────────
+
+/** The fields of the event form that can be in trouble, in screen order. */
+export const EVENT_FORM_FIELDS = [
+  "title",
+  "organizer_name",
+  "description",
+  "starts_at",
+  "ends_at",
+  "city",
+  "online_url",
+  "registration_url",
+  "image_url",
+] as const;
+export type EventFormField = (typeof EVENT_FORM_FIELDS)[number];
+
+/**
+ * What is wrong with a field, as a code.
+ *
+ * Codes and not sentences, for the reason eventConsistencyProblems gives: the
+ * console is English today and will not be forever, and a sentence written
+ * here would have to be found and translated a second time.
+ */
+export type EventFormProblem =
+  | "required"
+  | "end_before_start"
+  | "needs_city"
+  | "needs_link"
+  | "not_a_link";
+
+export interface EventFormValues {
+  title: string;
+  /** Rich text, as the editor holds it. */
+  description: string;
+  organizer_name: string;
+  format: EventFormat;
+  /** Resolved instants, or null while a time is missing or half-typed. */
+  starts_at: string | null;
+  ends_at: string | null;
+  city: string;
+  online_url: string;
+  registration_url: string;
+  image_url: string;
+}
+
+/**
+ * The words in a piece of rich text, with the markup taken out.
+ *
+ * An editor that has been typed in and cleared still holds a tag or two
+ * ("<br>", "<p></p>"), so "is the string empty" is the wrong question for a
+ * required rich-text field. This is the right one.
+ */
+export function richTextWords(html: string): string {
+  return html
+    .replace(/<[^>]*>/g, " ")
+    .replace(/&nbsp;/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/**
+ * Everything that would make the API refuse this form, by field.
+ *
+ * The three cross-field rules come from eventConsistencyProblems above, so
+ * there is one statement of them. Added to those are the plainly required
+ * fields and the shape of the three links, which the API validates as http or
+ * https addresses and answers with a bare "Validation failed" when one is
+ * not. The server is still the authority on all of it.
+ *
+ * One problem per field. Where two could apply the one named is the one the
+ * admin has to fix first: an end time that is missing is "required", and only
+ * once it is there can it be "end_before_start".
+ */
+export function eventFormProblems(
+  values: EventFormValues,
+): Partial<Record<EventFormField, EventFormProblem>> {
+  const problems: Partial<Record<EventFormField, EventFormProblem>> = {};
+
+  if (!values.title.trim()) problems.title = "required";
+  if (!values.organizer_name.trim()) problems.organizer_name = "required";
+  if (!richTextWords(values.description)) problems.description = "required";
+  if (!values.starts_at) problems.starts_at = "required";
+  if (!values.ends_at) problems.ends_at = "required";
+
+  const consistency = eventConsistencyProblems({
+    format: values.format,
+    starts_at: values.starts_at ?? "",
+    ends_at: values.ends_at ?? "",
+    city: values.city,
+    online_url: values.online_url,
+    registration_url: values.registration_url,
+  });
+  if (consistency.includes("ends_at")) problems.ends_at = "end_before_start";
+  if (consistency.includes("city")) problems.city = "needs_city";
+  if (consistency.includes("online_url")) problems.online_url = "needs_link";
+
+  for (const field of ["online_url", "registration_url", "image_url"] as const) {
+    const value = values[field].trim();
+    if (value && !safeHttpUrl(value)) problems[field] = "not_a_link";
+  }
+
   return problems;
 }

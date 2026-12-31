@@ -1,4 +1,5 @@
 import type { MetadataRoute } from "next";
+import { unstable_cache } from "next/cache";
 import { localeAlternates, localeUrl } from "@/lib/seo";
 import { API_CONFIG } from "@/lib/api-config";
 import { locales } from "@/i18n/routing";
@@ -13,8 +14,18 @@ export const revalidate = 3600;
   for ten pages, so an API that is merely slow rather than absent is enough to
   spend that budget and fail the build. A listing missing from the sitemap for
   an hour costs nothing; a failed deployment costs the release.
+
+  The ceiling only holds because of WHERE the fetch is made: see
+  fetchSweepPage below. A signal handed to a fetch that Next's data cache is
+  looking after is thrown away exactly when it is needed.
 */
 const FETCH_TIMEOUT_MS = 8000;
+
+/*
+  How long a swept page is kept. The same hour as `revalidate` above, which
+  has to be written there as a literal because Next reads it statically.
+*/
+const SWEEP_REVALIDATE_SECONDS = 3600;
 
 interface SitemapJob {
   _id: string;
@@ -27,6 +38,91 @@ interface SitemapEvent {
   _id: string;
   updatedAt?: string;
 }
+
+/** One page of a sweep: the rows the sitemap needs, and how many pages exist. */
+interface SweepPage<Kept> {
+  items: Kept[];
+  totalPages: number;
+}
+
+/**
+ * One page of a public list, bounded in time.
+ *
+ * It THROWS when the API does not answer 200 or does not answer in time,
+ * rather than returning an empty page. This function is cached, and a
+ * returned value is kept for an hour: "the API was down for a moment" must
+ * not become "there are no jobs" until the next regeneration.
+ *
+ * It keeps only the fields the sitemap reads, so what is cached is a few
+ * ids and dates and not a hundred whole listings.
+ */
+async function fetchSweepPage<Row, Kept>(
+  url: string,
+  keep: (row: Row) => Kept,
+): Promise<SweepPage<Kept>> {
+  const res = await fetch(url, {
+    signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+  });
+  if (!res.ok) throw new Error(`Sitemap sweep got ${res.status} from ${url}`);
+  const body = (await res.json()) as {
+    data?: Row[];
+    pagination?: { totalPages?: number };
+  };
+  return {
+    items: (body.data ?? []).map(keep),
+    totalPages: body.pagination?.totalPages ?? 1,
+  };
+}
+
+/*
+  The sweeps are cached HERE, with unstable_cache, and not by giving each
+  fetch a `next: { revalidate }` of its own. That is what makes the timeout
+  above real, and it is not a performance choice.
+
+  A fetch with its own next.revalidate is kept by Next's data cache. That
+  works until an entry goes stale: when Next refreshes a stale entry during a
+  static render it drops the caller's AbortSignal (patch-fetch.js, "don't
+  pass through signal when revalidating"), so the call is bounded by nothing.
+  A build restores the cache of the build before it, so that is nearly every
+  production build after the first. This file had exactly that: an 8 second
+  signal beside next.revalidate, which held on a cold cache and nowhere else.
+  Measured with two builds, the second against a two-hour-old cache and an
+  API that accepted the connection and never answered: /sitemap.xml timed out
+  at sixty seconds three times and the build failed.
+
+  Inside unstable_cache Next treats a fetch as uncached, so there is no entry
+  to go stale and the signal reaches the request. The cache one level up then
+  does two useful things on a stale entry during a build: it refreshes in the
+  foreground, so the sitemap is not an hour behind, and if the refresh throws
+  it returns the value it already had. So a hung API costs eight seconds and
+  the sitemap keeps its last good list, where it used to cost the deployment.
+
+  One entry per page rather than one per sweep, so a failure on page three
+  does not throw away pages one and two, and a partial sweep is never cached
+  as though it were the whole one.
+
+  So do not "simplify" a sweep back to a bare fetch with next.revalidate.
+  __tests__/app/sitemap.test.ts fails if one comes back.
+*/
+const jobsPage = unstable_cache(
+  (apiBase: string, page: number) =>
+    fetchSweepPage<SitemapJob, SitemapJob>(
+      `${apiBase}/api/v1/jobs?page=${page}&limit=100`,
+      ({ _id, id, createdAt }) => ({ _id, id, createdAt }),
+    ),
+  ["sitemap-jobs"],
+  { revalidate: SWEEP_REVALIDATE_SECONDS },
+);
+
+const eventsPage = unstable_cache(
+  (apiBase: string, page: number) =>
+    fetchSweepPage<SitemapEvent, SitemapEvent>(
+      `${apiBase}/api/v1/events?when=all&page=${page}&limit=100`,
+      ({ _id, updatedAt }) => ({ _id, updatedAt }),
+    ),
+  ["sitemap-events"],
+  { revalidate: SWEEP_REVALIDATE_SECONDS },
+);
 
 /** A page that exists in every locale, with its crawl hints. */
 interface StaticEntry {
@@ -106,6 +202,10 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
     So the host is checked once, here, rather than being discovered through an
     exception per loop. Every sweep below is inside this guard.
+
+    The guard is for a host that is missing. It is not what bounds a host that
+    is there and does not answer: the signal in fetchSweepPage is, and neither
+    replaces the other.
   */
   const apiBase = API_CONFIG.BASE_URL;
 
@@ -124,28 +224,16 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     try {
       // Bounded sweep: up to 10 pages of 100 covers a launch-scale board.
       for (let page = 1; page <= 10; page++) {
-        const res = await fetch(
-          `${apiBase}/api/v1/jobs?page=${page}&limit=100`,
-          {
-            next: { revalidate: 3600 },
-            signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-          },
-        );
-        if (!res.ok) break;
-        const body = (await res.json()) as {
-          data?: SitemapJob[];
-          pagination?: { totalPages?: number };
-        };
-        const jobs = body.data ?? [];
-        for (const job of jobs) {
+        const { items, totalPages } = await jobsPage(apiBase, page);
+        for (const job of items) {
           const path = `/jobs/${job.id || job._id}`;
           const lastModified = job.createdAt ? new Date(job.createdAt) : now;
           /*
-          A listing is listed under both locales even though the employer's
-          text is not translated. The page chrome around it is, and the URL
-          exists in both, so leaving the French one out of the sitemap would
-          hide a page that is live and indexable.
-        */
+            A listing is listed under both locales even though the employer's
+            text is not translated. The page chrome around it is, and the URL
+            exists in both, so leaving the French one out of the sitemap would
+            hide a page that is live and indexable.
+          */
           for (const locale of locales) {
             jobPages.push({
               url: localeUrl(locale, path),
@@ -156,11 +244,11 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
             });
           }
         }
-        if (!body.pagination?.totalPages || page >= body.pagination.totalPages)
-          break;
+        if (page >= totalPages) break;
       }
     } catch {
-      // Static-only sitemap beats a 500 from the crawler's point of view.
+      // A page that failed or timed out ends the sweep with what it has.
+      // Static-only beats a 500 from the crawler's point of view.
     }
   }
 
@@ -180,20 +268,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   if (apiBase) {
     try {
       for (let page = 1; page <= 3; page++) {
-        const res = await fetch(
-          `${apiBase}/api/v1/events?when=all&page=${page}&limit=100`,
-          {
-            next: { revalidate: 3600 },
-            signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-          },
-        );
-        if (!res.ok) break;
-        const body = (await res.json()) as {
-          data?: SitemapEvent[];
-          pagination?: { totalPages?: number };
-        };
-        const events = body.data ?? [];
-        for (const event of events) {
+        const { items, totalPages } = await eventsPage(apiBase, page);
+        for (const event of items) {
           const path = `/events/${event._id}`;
           const lastModified = event.updatedAt
             ? new Date(event.updatedAt)
@@ -208,8 +284,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
             });
           }
         }
-        if (!body.pagination?.totalPages || page >= body.pagination.totalPages)
-          break;
+        if (page >= totalPages) break;
       }
     } catch {
       // Same reasoning as the board above.

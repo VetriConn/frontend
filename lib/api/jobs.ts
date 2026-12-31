@@ -250,6 +250,8 @@ export async function getJobs(options?: {
   jobType?: string;
   experience?: string;
   arrangement?: string;
+  /** "true" for unpaid volunteer roles only, "false" to leave them out. */
+  volunteer?: "true" | "false";
 }): Promise<JobsPage> {
   const {
     page = 1,
@@ -259,6 +261,7 @@ export async function getJobs(options?: {
     jobType,
     experience,
     arrangement,
+    volunteer,
   } = options || {};
 
   // Build query parameters
@@ -273,6 +276,12 @@ export async function getJobs(options?: {
 
   if (search) {
     queryParams.append("search", search);
+  }
+
+  // Paid and unpaid roles share the board and are told apart by
+  // compensation.basis. The backend takes the flag as a string, not a boolean.
+  if (volunteer) {
+    queryParams.append("volunteer", volunteer);
   }
 
   // Both narrow in the database now — they used to be applied in the browser,

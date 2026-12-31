@@ -495,6 +495,12 @@ const fr: Messages = {
     searchPlaceholder: "Chercher par poste, entreprise ou mot-clé",
     searchAriaLabel: "Chercher des emplois",
     searchSubmit: "Chercher",
+    /** Pay filter on the board, and the badge unpaid listings carry. */
+    payFilterAriaLabel: "Filtrer par rémunération",
+    payFilterAll: "Tous les postes",
+    payFilterPaid: "Postes rémunérés",
+    payFilterVolunteer: "Bénévolat",
+    volunteerBadge: "Bénévolat, non rémunéré",
     searchingMore:
       "Nous consultons d'autres sources pour cette recherche. Les nouvelles offres apparaîtront quand vous actualiserez la page, ou relancez la recherche dans un moment.",
 

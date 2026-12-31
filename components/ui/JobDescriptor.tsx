@@ -347,10 +347,10 @@ const JobDescriptor: React.FC<JobDescriptorProps> = ({
 
   return (
     <div className="min-h-screen bg-gray-50">
-      <div className="max-w-7xl mx-auto px-6 py-8 tablet:px-4 tablet:py-6">
+      <div className="max-w-7xl mx-auto px-4 py-6 md:px-6 md:py-8">
         {/* Breadcrumb — sticks to the top so it stays while the details scroll.
             Its background matches the page, so content slides seamlessly under. */}
-        <nav className="sticky top-0 z-20 flex items-center gap-1.5 text-sm text-gray-500 bg-gray-50 py-3 -mx-6 px-6 tablet:-mx-4 tablet:px-4 mb-4">
+        <nav className="sticky top-0 z-20 flex items-center gap-1.5 text-sm text-gray-500 bg-gray-50 py-3 -mx-4 px-4 md:-mx-6 md:px-6 mb-4">
           <Link
             href="/jobs"
             className="hover:text-gray-700 transition-colors no-underline text-gray-500"
@@ -366,8 +366,17 @@ const JobDescriptor: React.FC<JobDescriptorProps> = ({
         </nav>
 
         {/* Two-column layout. No items-start: the columns stretch to equal
-            height so the sidebar's sticky card has room to hold as you scroll  - 
-            only the details column actually moves. */}
+            height so the sidebar's sticky card has room to hold as you scroll,
+            and only the details column actually moves.
+
+            Every responsive class in this file is md:, and that is deliberate.
+            md: is min-width 48rem and the tablet: variant is max-width 48em,
+            so at exactly 768px, an iPad in portrait, both match. This row
+            used to switch on md: while the sidebar went full width on
+            tablet:, and at that one width the row was horizontal with a
+            full-width sidebar that could not shrink: the details column
+            measured 0px and the summary card sat on top of the title. Keep
+            the row and the sidebar on one family, so no width gets both. */}
         <div className="flex flex-col md:flex-row gap-4 md:gap-8">
           {/* Main Content */}
           <div className="flex-1 min-w-0">
@@ -383,7 +392,7 @@ const JobDescriptor: React.FC<JobDescriptorProps> = ({
             </div>
 
             {/* Title */}
-            <h1 className="text-3xl font-bold text-gray-900 mb-3 leading-tight tablet:text-2xl">
+            <h1 className="text-2xl md:text-3xl font-bold text-gray-900 mb-3 leading-tight">
               {role}
             </h1>
 
@@ -652,7 +661,7 @@ const JobDescriptor: React.FC<JobDescriptorProps> = ({
 
           {/* Sidebar — sticky just below the sticky breadcrumb, so the Job
               Summary stays in view while only the details column scrolls. */}
-          <div className="w-80 shrink-0 tablet:w-full">
+          <div className="w-full md:w-80 shrink-0">
             <div className="sticky top-16">
               <div className={`${PANEL_SURFACE} p-6`}>
         <h3 className="text-lg md:text-2xl font-bold text-gray-900 mb-5">

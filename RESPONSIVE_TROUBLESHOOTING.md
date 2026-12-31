@@ -310,6 +310,7 @@ There is no `touch-target` utility class; write `min-h-[44px] min-w-[44px]` inli
 - Not testing at exact breakpoint widths
 - Conflicting responsive classes
 - Missing responsive prefixes
+- A layout switch on `md:` with a `tablet:` override on a child or sibling. Both match at exactly 768px, so a row can end up holding a full-width child. See Breakpoints in `RESPONSIVE_PATTERNS.md`
 
 **Solution:**
 ```tsx

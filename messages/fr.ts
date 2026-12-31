@@ -626,7 +626,7 @@ const fr: Messages = {
    *
    * Les manchettes elles-mêmes ne sont pas ici et ne peuvent pas l'être :
    * elles arrivent des fils de Canada.ca telles quelles. Tout ce qui les
-   * entoure l'est, y compris `sourceNote`, qui dit au lecteur, dans sa
+   * entoure l'est, y compris `languageNote`, qui dit au lecteur, dans sa
    * langue, que les manchettes ne le sont pas.
    */
   News: {
@@ -636,8 +636,8 @@ const fr: Messages = {
     heroBody:
       "Les communiqués d'Anciens Combattants Canada, de la Défense nationale et du volet aînés du gouvernement du Canada. Chaque manchette renvoie à la page du ministère, où se trouve le communiqué complet.",
 
-    sourceNote:
-      "Ces manchettes sont publiées en anglais par des ministères fédéraux, et chacune renvoie au communiqué d'origine.",
+    languageNote:
+      "Ces manchettes proviennent des fils de nouvelles en anglais de Canada.ca.",
 
     heading: "Dernières manchettes",
     newsCount:
@@ -654,7 +654,8 @@ const fr: Messages = {
     categoryDefence: "Défense nationale",
     categorySeniors: "Aînés",
 
-    publishedOn: "Publié le {date}",
+    publishedByLabel: "Publié par",
+    publishedOnLabel: "Publié le",
     opensInNewTab: "s'ouvre dans un nouvel onglet",
 
     emptyNone: "Aucune manchette pour l'instant",
@@ -682,24 +683,23 @@ const fr: Messages = {
     heroEyebrow: "Communauté",
     heroHeadlineLead: "Plus qu'un",
     heroHeadlineUnderline: "babillard d'emplois",
-    heroBody:
-      "Des activités où se présenter, des nouvelles qui méritent d'être sues et, sous peu, un endroit pour échanger avec d'autres membres. Les parties de Vetriconn qui ne consistent pas à postuler.",
+    heroBody: "Les parties de Vetriconn qui ne consistent pas à postuler.",
 
     sectionsAriaLabel: "Sections de la communauté",
 
     eventsTitle: "Activités",
     eventsBody:
-      "Salons de l'emploi, ateliers, commémorations et journées de bénévolat partout au Canada, dans une salle près de chez vous ou depuis la table de cuisine.",
+      "Salons de l'emploi, ateliers, commémorations et journées de bénévolat, sur place et en ligne.",
     eventsCta: "Voir ce qui s'en vient",
 
     newsTitle: "Actualités",
     newsBody:
-      "Les manchettes d'Anciens Combattants Canada, de la Défense nationale et du gouvernement du Canada, chacune renvoyant au communiqué du ministère.",
+      "Les manchettes fédérales sur les vétérans, la défense et les aînés.",
     newsCta: "Lire les manchettes",
 
     soonTitle: "Un lieu d'échange, bientôt",
     soonBody:
-      "Un endroit pour partager des conseils et échanger des récits avec d'autres membres. C'est encore en construction. Les activités et les actualités ci-dessus sont déjà en ligne.",
+      "Un endroit pour partager des conseils et échanger des récits avec d'autres membres. C'est encore en construction.",
   },
 
   Terms: {

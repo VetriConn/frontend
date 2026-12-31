@@ -11,7 +11,13 @@ import {
 } from "react-icons/hi2";
 import { hasApplicationDraft } from "@/lib/applicationDrafts";
 import { jobPreviewParts } from "@/lib/job-display";
-import { CARD_SURFACE, CARD_FOCUS, CARD_TITLE } from "./cardStyles";
+import {
+  CARD_SURFACE,
+  CARD_FOCUS,
+  CARD_TITLE,
+  CARD_META_LIST,
+  CARD_META_ITEM,
+} from "./cardStyles";
 
 interface JobResultCardProps {
   id: string;
@@ -128,9 +134,9 @@ export const JobResultCard = ({
         </h3>
 
         {/* Job Meta Info - Stack on mobile, wrap on larger screens */}
-        <dl className="flex flex-col sm:flex-row sm:flex-wrap gap-2 sm:gap-x-4 sm:gap-y-2 mb-3 text-sm text-gray-600">
+        <dl className={clsx(CARD_META_LIST, "mb-3")}>
           {/* Company */}
-          <div className="inline-flex items-center gap-1.5 min-h-6">
+          <div className={CARD_META_ITEM}>
             <dt className="sr-only">Company</dt>
             <HiOutlineBuildingOffice2
               className="w-4 h-4 md:w-5 md:h-5 text-gray-400 flex-shrink-0"
@@ -140,7 +146,7 @@ export const JobResultCard = ({
           </div>
 
           {/* Location */}
-          <div className="inline-flex items-center gap-1.5 min-h-6">
+          <div className={CARD_META_ITEM}>
             <dt className="sr-only">Location</dt>
             <HiOutlineMapPin
               className="w-4 h-4 md:w-5 md:h-5 text-gray-400 flex-shrink-0"
@@ -152,7 +158,7 @@ export const JobResultCard = ({
           {/* Job Type. Rendered only when the listing states one; it used to
               print an invented "Full-time" on every card. */}
           {jobType && (
-            <div className="inline-flex items-center gap-1.5 min-h-6">
+            <div className={CARD_META_ITEM}>
               <dt className="sr-only">Job Type</dt>
               <HiOutlineBriefcase
                 className="w-4 h-4 md:w-5 md:h-5 text-gray-400 flex-shrink-0"
@@ -164,7 +170,7 @@ export const JobResultCard = ({
 
           {/* Salary */}
           {salary && (
-            <div className="inline-flex items-center gap-1.5 min-h-6">
+            <div className={CARD_META_ITEM}>
               {/* "Pay" rather than "Salary" — aggregated listings often quote
                   an hourly rate here, not an annual figure. */}
               <dt className="sr-only">Pay</dt>

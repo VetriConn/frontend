@@ -89,7 +89,11 @@ describe("NewsManager", () => {
     expect(link).toHaveAttribute("href", item().url);
     // Third-party content: the tab it opens must not get a handle on this one.
     expect(link).toHaveAttribute("rel", expect.stringContaining("noopener"));
-    expect(screen.getByText("Veterans Affairs Canada")).toBeInTheDocument();
+    // Twice in the markup, once on screen: its own column where there is
+    // room, and the line under the headline where there is not. jsdom applies
+    // no breakpoints, so it sees both, and exactly both: lose either one and
+    // some width of screen has stopped crediting the department.
+    expect(screen.getAllByText("Veterans Affairs Canada")).toHaveLength(2);
     expect(
       screen.getByText("News: Veterans Affairs Canada"),
     ).toBeInTheDocument();
@@ -187,6 +191,29 @@ describe("NewsManager", () => {
     expect(
       await screen.findByRole("button", { name: /fetch headlines now/i }),
     ).toBeInTheDocument();
+  });
+
+  it("folds the loading rows with the header, so neither has a column the other lacks", () => {
+    // Never resolves: the table stays in its loading state for the assertion.
+    adminListNews.mockReturnValue(new Promise(() => {}));
+    render();
+
+    const header = [...document.querySelectorAll("thead th")].map(
+      (cell) => cell.className,
+    );
+    const firstLoadingRow = [
+      ...document.querySelectorAll("tbody tr")[0].children,
+    ].map((cell) => cell.className);
+
+    expect(firstLoadingRow).toHaveLength(header.length);
+    // Publisher and Published are the two that fold, and they fold at the
+    // same widths in both places. jsdom applies no breakpoints, so this reads
+    // the classes that decide it rather than what a screen would show.
+    for (const column of [1, 2]) {
+      const fold = header[column].split(" ").filter((name) => /hidden|table-cell/.test(name));
+      expect(fold.length).toBeGreaterThan(0);
+      for (const name of fold) expect(firstLoadingRow[column]).toContain(name);
+    }
   });
 
   it("asks the API for the right slice when the tab changes", async () => {

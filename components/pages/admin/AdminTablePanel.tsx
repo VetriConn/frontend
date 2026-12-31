@@ -319,12 +319,21 @@ export const AdminEmptyState = ({
 
 interface AdminRowSkeletonProps {
   columns: number;
+  /**
+   * Extra classes per cell, by position. For a table that hides columns at
+   * some widths: pass the same classes its header cells carry, or the loading
+   * rows keep every cell and sit under a header with fewer.
+   */
+  cellClassNames?: readonly (string | undefined)[];
 }
 
-export const AdminRowSkeleton = ({ columns }: AdminRowSkeletonProps) => (
+export const AdminRowSkeleton = ({
+  columns,
+  cellClassNames,
+}: AdminRowSkeletonProps) => (
   <tr>
     {Array.from({ length: columns }).map((_, i) => (
-      <td key={i} className="px-5 md:px-6 py-4">
+      <td key={i} className={clsx("px-5 md:px-6 py-4", cellClassNames?.[i])}>
         <div className="h-3.5 w-2/3 bg-gray-100 rounded animate-shimmer" />
       </td>
     ))}

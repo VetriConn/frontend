@@ -12,6 +12,8 @@ import Footer from "@/components/ui/Footer";
 import Eyebrow from "@/components/ui/Eyebrow";
 import BrushUnderline from "@/components/ui/BrushUnderline";
 import { PANEL_SURFACE } from "@/components/ui/panelStyles";
+import { CARD_FOCUS, CARD_SURFACE } from "@/components/ui/cardStyles";
+import clsx from "clsx";
 
 /**
  * The community hub.
@@ -25,8 +27,11 @@ import { PANEL_SURFACE } from "@/components/ui/panelStyles";
  * navigation, not routing, so nothing already shared or indexed breaks and
  * neither page gains a level of nesting it has no use for.
  *
- * A server component with no client JavaScript on it, like the news list. It
- * is a page of links.
+ * A server component whose own content adds no client component, like the
+ * news list (the shared Header and Footer are the only ones on it). The entry
+ * animation is the site's one rise, worn as a class (`reveal-on-enter`)
+ * rather than through <Reveal>, which is a client component: three boxes
+ * fading in are no reason to add the first.
  */
 export default async function CommunityPage({
   params,
@@ -61,8 +66,12 @@ export default async function CommunityPage({
         <Header />
       </div>
 
-      <section className="px-[5%] md:px-6 py-10 bg-white mobile:py-6">
-        <div className="max-w-5xl mx-auto">
+      {/* The inner container carries the same side padding as <main> below,
+          so the heading and the content under it share one left edge. The
+          section used to pad itself instead, around an unpadded container,
+          which set the hero 24px to the left of everything beneath it. */}
+      <section className="py-10 bg-white mobile:py-6">
+        <div className="max-w-5xl mx-auto px-4 sm:px-6">
           <Eyebrow className="mb-1.5">{t("heroEyebrow")}</Eyebrow>
           <h1 className="heading-1 mb-4 mobile:mb-3">
             {t("heroHeadlineLead")}{" "}
@@ -83,32 +92,40 @@ export default async function CommunityPage({
           role="list"
           aria-label={t("sectionsAriaLabel")}
         >
-          {sections.map((section) => {
+          {sections.map((section, index) => {
             const Icon = section.icon;
             return (
-              <div key={section.href} role="listitem">
+              <div
+                key={section.href}
+                role="listitem"
+                className="reveal-on-enter"
+                style={{ "--reveal-index": index } as React.CSSProperties}
+              >
+                {/* The link is the card: the same surface, hover and focus
+                    ring a job card has (components/ui/cardStyles), since the
+                    whole of it is one target. */}
                 <Link
                   href={section.href}
-                  className="block h-full no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-offset-2 rounded-xl"
+                  className={clsx(
+                    CARD_SURFACE,
+                    CARD_FOCUS,
+                    "group flex h-full flex-col p-6 sm:p-8 no-underline",
+                  )}
                 >
-                  <article
-                    className={`${PANEL_SURFACE} group h-full p-6 sm:p-8 flex flex-col transition-shadow hover:shadow-md`}
-                  >
-                    <span className="w-12 h-12 rounded-xl bg-primary/10 text-primary flex items-center justify-center mb-4">
-                      <Icon className="w-6 h-6" aria-hidden="true" />
-                    </span>
-                    <h2 className="heading-3 mb-2 group-hover:text-primary transition-colors">
-                      {section.title}
-                    </h2>
-                    <p className="text-gray-600 mb-6">{section.body}</p>
-                    <span className="mt-auto inline-flex items-center gap-2 text-primary font-semibold">
-                      {section.cta}
-                      <HiOutlineArrowRight
-                        className="w-4 h-4 transition-transform group-hover:translate-x-1"
-                        aria-hidden="true"
-                      />
-                    </span>
-                  </article>
+                  <span className="w-12 h-12 rounded-xl bg-primary/10 text-primary flex items-center justify-center mb-4">
+                    <Icon className="w-6 h-6" aria-hidden="true" />
+                  </span>
+                  <h2 className="heading-3 mb-2 group-hover:text-primary transition-colors">
+                    {section.title}
+                  </h2>
+                  <p className="body-text mb-6">{section.body}</p>
+                  <span className="mt-auto inline-flex items-center gap-2 text-primary font-semibold">
+                    {section.cta}
+                    <HiOutlineArrowRight
+                      className="w-4 h-4 transition-transform group-hover:translate-x-1 motion-reduce:transition-none motion-reduce:group-hover:translate-x-0"
+                      aria-hidden="true"
+                    />
+                  </span>
                 </Link>
               </div>
             );
@@ -123,7 +140,10 @@ export default async function CommunityPage({
           card that looks clickable and is not, and beats leaving the reader to
           infer that events and news are all "community" will ever mean.
         */}
-        <div className={`${PANEL_SURFACE} mt-6 p-6 sm:p-8 flex gap-4`}>
+        <div
+          className={`${PANEL_SURFACE} reveal-on-enter mt-6 p-6 sm:p-8 flex gap-4`}
+          style={{ "--reveal-index": sections.length } as React.CSSProperties}
+        >
           <span className="w-12 h-12 shrink-0 rounded-xl bg-gray-100 text-gray-400 flex items-center justify-center">
             <HiOutlineChatBubbleLeftRight
               className="w-6 h-6"
@@ -132,7 +152,7 @@ export default async function CommunityPage({
           </span>
           <div>
             <h2 className="heading-3 mb-2 text-gray-700">{t("soonTitle")}</h2>
-            <p className="text-gray-600">{t("soonBody")}</p>
+            <p className="body-text">{t("soonBody")}</p>
           </div>
         </div>
       </main>

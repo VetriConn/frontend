@@ -209,6 +209,7 @@ const AdminSidebar = ({ isMobileOpen, onCloseMobile }: AdminSidebarProps) => {
             const Icon = item.icon;
             const hasChildren = !!item.children?.length;
             const isGroupOpen = openGroup === item.label;
+            const groupId = `admin-nav-group-${item.label.toLowerCase().replace(/\s+/g, "-")}`;
             // A group is active when any of its routes is. Matching the
             // parent href alone would leave the group unlit on /admin/events.
             const active =
@@ -248,6 +249,7 @@ const AdminSidebar = ({ isMobileOpen, onCloseMobile }: AdminSidebarProps) => {
                       : "text-gray-400 hover:text-white hover:bg-white/5",
                   )}
                   aria-expanded={isGroupOpen}
+                  aria-controls={groupId}
                 >
                   <Icon className="w-5 h-5 shrink-0" />
                   <span className="flex-1 text-left">{item.label}</span>
@@ -258,7 +260,18 @@ const AdminSidebar = ({ isMobileOpen, onCloseMobile }: AdminSidebarProps) => {
                     )}
                   />
                 </button>
+                {/*
+                  `inert` while collapsed. The group closes by height and
+                  opacity so that it can animate, which hides it from the eye
+                  and from nothing else: its links stayed in the tab order,
+                  so a keyboard user on /admin tabbed through three targets
+                  they could not see. inert takes them out of the tab order
+                  and the accessibility tree and leaves the animation alone,
+                  which `hidden` would not.
+                */}
                 <div
+                  id={groupId}
+                  inert={!isGroupOpen}
                   className={clsx(
                     "overflow-hidden transition-[max-height,opacity] duration-200 ease-out",
                     isGroupOpen

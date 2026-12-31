@@ -664,7 +664,7 @@ const en = {
    *
    * The headlines themselves are NOT in here and cannot be: they arrive from
    * the Canada.ca feeds as written. Everything around them is, including
-   * `sourceNote`, which tells the reader in their own language that the
+   * `languageNote`, which tells the reader in their own language that the
    * headlines are not. See app/[locale]/news/page.tsx for the lang marking
    * that goes with it.
    */
@@ -676,17 +676,24 @@ const en = {
       "Releases from Veterans Affairs Canada, National Defence and the Government of Canada's seniors desk. Each headline links to the department's own page, where the full release is.",
 
     /*
-      Two jobs in one sentence, and both of them matter.
+      Rendered only where the page is not in the headlines' own language,
+      which today means /fr/news. The English value is never shown on the
+      English page and is here because it is the sentence the French one
+      translates.
 
-      It credits the source, which is the condition Canada.ca attaches to
-      reproducing anything at all. And on the French page it is the honest
-      answer to why the headlines below are in English: the feeds are the
-      English endpoints and nothing translates them. Shown in both languages
-      rather than only in French, because the attribution half is owed to
-      every reader.
+      It used to do two jobs, crediting the source as well, and was shown on
+      both pages. The credit is carried by the hero and by the publisher on
+      every card, so on the English page this was a third telling of it. What
+      only this line can say is the language.
+
+      It names the feeds, not the departments, as the reason. The departments
+      publish every release in French as well; the headlines here are English
+      because the English Canada.ca feeds are the ones this site reads. An
+      earlier wording said the departments publish them in English, which a
+      French reader would rightly take as untrue. It promises nothing about
+      French feeds either: whether to fetch them is still undecided.
     */
-    sourceNote:
-      "These headlines are published in English by federal departments, and each one links to the original release.",
+    languageNote: "These headlines come from the English Canada.ca news feeds.",
 
     heading: "Latest headlines",
     newsCount:
@@ -703,7 +710,13 @@ const en = {
     categoryDefence: "National Defence",
     categorySeniors: "Seniors",
 
-    publishedOn: "Published {date}",
+    /*
+      Names for the two facts under each headline, for screen readers only.
+      A sighted reader gets an icon beside each; these are what the icons
+      stand for.
+    */
+    publishedByLabel: "Published by",
+    publishedOnLabel: "Published on",
     /*
       Appended to every headline link, for screen readers only.
 
@@ -746,24 +759,34 @@ const en = {
     heroEyebrow: "Community",
     heroHeadlineLead: "More than",
     heroHeadlineUnderline: "a job board",
+    /*
+      One sentence, and not a list of what is below. It used to open by
+      naming events, news and a place to talk, which the three boxes under it
+      then said again one at a time.
+    */
     heroBody:
-      "Events to turn up to, news worth knowing, and before long a place to talk to other members. The parts of Vetriconn that are not about applying for anything.",
+      "The parts of Vetriconn that are not about applying for anything.",
 
     sectionsAriaLabel: "Community sections",
 
     eventsTitle: "Events",
+    /*
+      Short on purpose. It names the kinds of event, because that is what
+      tells a reader on the hub what "Events" means here, and leaves the rest
+      (across Canada, the hall down the road, the kitchen table) to the
+      events page's own hero.
+    */
     eventsBody:
-      "Career fairs, workshops, commemorations and volunteering days across Canada, in a hall down the road or from your kitchen table.",
+      "Career fairs, workshops, commemorations and volunteering days, in person and online.",
     eventsCta: "See what is on",
 
     newsTitle: "News",
-    newsBody:
-      "Headlines from Veterans Affairs Canada, National Defence and the Government of Canada, each one linking to the department's own release.",
+    newsBody: "Federal headlines on veterans, defence and seniors.",
     newsCta: "Read the headlines",
 
     soonTitle: "A place to talk, soon",
     soonBody:
-      "Somewhere to share advice and swap stories with other members. It is still being built. The events and the news above are live now.",
+      "Somewhere to share advice and swap stories with other members. It is still being built.",
   },
 
   /**

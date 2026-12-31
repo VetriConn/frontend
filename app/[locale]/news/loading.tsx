@@ -26,13 +26,20 @@ export default async function NewsLoading() {
           {Array.from({ length: 6 }).map((_, index) => (
             <div
               key={index}
-              className={`${PANEL_SURFACE} p-5 sm:p-6 flex flex-col gap-3`}
+              className={`${PANEL_SURFACE} p-4 md:p-6 flex flex-col gap-3`}
               aria-hidden="true"
             >
-              <div className="h-5 w-32 bg-gray-200 rounded-full animate-shimmer" />
               <div className="h-5 md:h-6 w-[80%] bg-gray-200 rounded animate-shimmer" />
-              <div className="h-3 md:h-4 w-full bg-gray-200 rounded animate-shimmer" />
-              <div className="h-3 md:h-4 w-[55%] bg-gray-200 rounded animate-shimmer" />
+              <div className="flex flex-col sm:flex-row gap-2 sm:gap-4">
+                <div className="min-h-6 flex items-center">
+                  <div className="h-4 w-40 bg-gray-200 rounded animate-shimmer" />
+                </div>
+                <div className="min-h-6 flex items-center">
+                  <div className="h-4 w-28 bg-gray-200 rounded animate-shimmer" />
+                </div>
+              </div>
+              <div className="h-3 md:h-4 w-full max-w-2xl bg-gray-200 rounded animate-shimmer" />
+              <div className="h-3 md:h-4 w-[55%] max-w-md bg-gray-200 rounded animate-shimmer" />
             </div>
           ))}
         </div>

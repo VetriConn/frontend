@@ -11,6 +11,7 @@ import { Link, usePathname } from "@/i18n/navigation";
 import { useUserProfile } from "@/hooks/useUserProfile";
 import { readAuthHint, setAuthHint } from "@/lib/auth-hint";
 import { LanguageSwitcher } from "@/components/ui/LanguageSwitcher";
+import { isNavItemActive } from "@/lib/nav-active";
 
 /**
  * Link and usePathname come from @/i18n/navigation, not next/link and
@@ -203,7 +204,7 @@ export const Header = () => {
           <Link
             key={item.href}
             href={item.href}
-            className={navLinkClass(pathname === item.href)}
+            className={navLinkClass(isNavItemActive(pathname, item.href))}
           >
             {item.label}
           </Link>
@@ -251,7 +252,7 @@ export const Header = () => {
               key={item.href}
               href={item.href}
               className={clsx(
-                navLinkClass(pathname === item.href),
+                navLinkClass(isNavItemActive(pathname, item.href)),
                 mobileItemClass,
               )}
               onClick={() => setIsMenuOpen(false)}

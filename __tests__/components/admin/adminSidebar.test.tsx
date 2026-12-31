@@ -105,6 +105,28 @@ describe("AdminSidebar community group", () => {
     expect(screen.getByRole("link", { name: "News" })).toBeInTheDocument();
   });
 
+  it("takes a collapsed group's links out of the tab order, and gives them back when it opens", async () => {
+    // The group closes by height and opacity so it can animate, which hides
+    // it from the eye and from nothing else. On /admin a keyboard user was
+    // tabbing through Posts, Events and News without seeing any of them.
+    const user = userEvent.setup();
+    renderSidebar();
+
+    const toggle = screen.getByRole("button", { name: /community/i });
+    const region = document.getElementById(
+      toggle.getAttribute("aria-controls") ?? "",
+    );
+    expect(region).not.toBeNull();
+    expect(region).toContainElement(
+      screen.getByText("Posts", { selector: "a" }),
+    );
+    expect(region?.hasAttribute("inert")).toBe(true);
+
+    await user.click(toggle);
+
+    expect(region?.hasAttribute("inert")).toBe(false);
+  });
+
   it("leaves out a child the tier cannot act on", async () => {
     const user = userEvent.setup();
     allowed = ["/admin", "/admin/community", "/admin/events"];

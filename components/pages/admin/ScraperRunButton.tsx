@@ -6,6 +6,16 @@ import type { ScraperSourceSummary } from "@/lib/api";
 import { useToaster } from "@/components/ui/Toaster";
 
 /**
+ * Whether a source's result is a failure.
+ *
+ * One rule, read by the toast and by the per-source list, so the two cannot
+ * come to disagree about a run. "paused" is a source an admin switched off,
+ * which is reported and is not a failure.
+ */
+const isFailure = (summary: ScraperSourceSummary): boolean =>
+  Boolean(summary.error) && summary.error !== "paused";
+
+/**
  * "Run it now" for a scraper that otherwise waits for its cron.
  *
  * This was ScrapeJobsButton, which the news scraper needed every line of. Both
@@ -54,7 +64,7 @@ const ScraperRunButton = ({
         { inserted: 0, updated: 0, skipped: 0 },
       );
 
-      const failed = summaries.filter((s) => s.error && s.error !== "paused");
+      const failed = summaries.filter(isFailure);
       const counts = `${totals.inserted} new, ${totals.updated} updated, ${totals.skipped} skipped.`;
 
       if (failed.length > 0) {
@@ -93,7 +103,7 @@ const ScraperRunButton = ({
         type="button"
         onClick={handleClick}
         disabled={isRunning}
-        className="inline-flex items-center gap-2 py-2 px-3.5 bg-white border border-gray-200 hover:bg-gray-50 disabled:opacity-60 disabled:cursor-not-allowed text-gray-700 font-medium text-sm rounded-lg transition-colors"
+        className="inline-flex items-center gap-2 py-2 px-3.5 bg-white border border-gray-200 hover:bg-gray-50 disabled:opacity-60 disabled:cursor-not-allowed text-gray-700 font-medium text-sm rounded-lg transition-colors whitespace-nowrap"
       >
         <HiOutlineArrowPath
           className={isRunning ? "w-4 h-4 animate-spin" : "w-4 h-4"}
@@ -101,16 +111,29 @@ const ScraperRunButton = ({
         {isRunning ? runningLabel : idleLabel}
       </button>
 
+      {/*
+        One line per source. This was a single paragraph joined with middots,
+        which read well enough for a short run and became a 170-character
+        run-on for the news scraper's three feeds, with the one that failed
+        buried in the middle of it. A list puts each source on its own line
+        and lets the failure be seen as one.
+      */}
       {lastRun && lastRun.length > 0 && (
-        <p className="text-xs text-gray-500 text-right">
-          {lastRun
-            .map((s) =>
-              s.error
-                ? `${s.source}: ${s.error}`
-                : `${s.source}: ${s.found} found, ${s.inserted} new, ${s.updated} updated`,
-            )
-            .join(" · ")}
-        </p>
+        <ul className="list-none p-0 m-0 space-y-0.5 text-xs text-gray-500 text-right">
+          {lastRun.map((s) => {
+            return (
+              <li
+                key={s.source}
+                className={isFailure(s) ? "text-rose-700" : undefined}
+              >
+                <span className="font-semibold">{s.source}</span>{" "}
+                {s.error
+                  ? s.error
+                  : `${s.found} found, ${s.inserted} new, ${s.updated} updated`}
+              </li>
+            );
+          })}
+        </ul>
       )}
     </div>
   );

@@ -41,6 +41,18 @@ const TABS: readonly { value: NewsVisibility; label: string }[] = [
   { value: "hidden", label: "Hidden" },
 ];
 
+/*
+ * The two columns that fold away as the table narrows, each named once so the
+ * header, the data cells and the loading rows cannot disagree about when.
+ *
+ * Publisher returns at xl, not lg. The console's 256px sidebar docks at lg,
+ * so a 1024px viewport leaves the table 704px, which is narrower than the
+ * 720px it has at 768 with the sidebar off-canvas. Folding at lg would have
+ * brought the fifth column back at exactly the width it does not fit.
+ */
+const PUBLISHER_COLUMN = "hidden xl:table-cell";
+const PUBLISHED_COLUMN = "hidden sm:table-cell";
+
 /** What a confirm dialog is currently asking about. */
 type Pending = { hidden: boolean; item: AdminNewsItem } | null;
 
@@ -168,17 +180,38 @@ const NewsManager = () => {
 
       <AdminTablePanel>
         <AdminTable>
+          {/*
+            Five columns do not fit a narrow table. At 768px the headline was
+            left 231px and wrapped to five lines, in rows 145px tall, so a
+            screen held five items. Letting the table scroll sideways instead
+            would have pushed Status and the actions menu off the edge, which
+            is worse: those are what the screen is for.
+
+            So the two secondary columns fold into the line under the
+            headline as the width runs out, Publisher below xl and Published
+            below sm, and come back as columns when there is room. Nothing is
+            dropped at any width, a zoomed desktop included: the feed name
+            stays on that line throughout.
+          */}
           <AdminTableHead>
             <AdminTableTh>Headline</AdminTableTh>
-            <AdminTableTh>Publisher</AdminTableTh>
-            <AdminTableTh>Published</AdminTableTh>
+            <AdminTableTh className={PUBLISHER_COLUMN}>Publisher</AdminTableTh>
+            <AdminTableTh className={PUBLISHED_COLUMN}>Published</AdminTableTh>
             <AdminTableTh>Status</AdminTableTh>
             <AdminTableTh align="right">Actions</AdminTableTh>
           </AdminTableHead>
           <AdminTableBody>
             {isLoading
               ? Array.from({ length: 4 }).map((_, index) => (
-                  <AdminRowSkeleton key={index} columns={5} />
+                  <AdminRowSkeleton
+                    key={index}
+                    columns={5}
+                    cellClassNames={[
+                      undefined,
+                      PUBLISHER_COLUMN,
+                      PUBLISHED_COLUMN,
+                    ]}
+                  />
                 ))
               : news.map((item) => (
                   <AdminTableRow key={item._id}>
@@ -191,12 +224,25 @@ const NewsManager = () => {
                       >
                         {item.title}
                       </a>
-                      <span className="block text-xs font-normal text-gray-400">
-                        {item.source_name}
+                      {/* gray-500, not 400: at 12px the lighter grey is
+                          2.5:1 on white, and this line now carries the
+                          publisher on a narrow screen. */}
+                      <span className="block text-xs font-normal text-gray-500">
+                        <span className="xl:hidden">
+                          <span>{item.publisher}</span>
+                          {" · "}
+                        </span>
+                        <span className="sm:hidden">
+                          <span>{formatDate(item.published_at)}</span>
+                          {" · "}
+                        </span>
+                        <span>{item.source_name}</span>
                       </span>
                     </AdminTableTd>
-                    <AdminTableTd>{item.publisher}</AdminTableTd>
-                    <AdminTableTd>
+                    <AdminTableTd className={PUBLISHER_COLUMN}>
+                      {item.publisher}
+                    </AdminTableTd>
+                    <AdminTableTd className={PUBLISHED_COLUMN}>
                       <span className="whitespace-nowrap">
                         {formatDate(item.published_at)}
                       </span>

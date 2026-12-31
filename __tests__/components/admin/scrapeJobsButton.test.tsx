@@ -53,11 +53,33 @@ describe("ScrapeJobsButton", () => {
     expect(toast.description).toContain("503 from source");
   });
 
+  it("lists each source on its own line, and marks the one that failed", async () => {
+    // The news scraper has three feeds. Joined into one sentence, the feed
+    // that failed sat in the middle of a 170-character run-on.
+    triggerJobScrape.mockResolvedValue([
+      { source: "feed-a", found: 5, inserted: 1, updated: 4, skipped: 0 },
+      { source: "feed-b", found: 0, inserted: 0, updated: 0, skipped: 0, error: "no entries" },
+    ]);
+    await run();
+
+    const lines = screen.getAllByRole("listitem");
+    expect(lines).toHaveLength(2);
+    expect(lines[0]).toHaveTextContent("feed-a 5 found, 1 new, 4 updated");
+    expect(lines[1]).toHaveTextContent("feed-b no entries");
+    expect(lines[1].className).toContain("text-rose-700");
+    expect(lines[0].className).not.toContain("text-rose-700");
+  });
+
   it("does not call a paused source a failure", async () => {
     triggerJobScrape.mockResolvedValue([
       { source: "job-bank", found: 0, inserted: 0, updated: 0, skipped: 0, error: "paused" },
     ]);
     const toast = await run();
     expect(toast.type).toBe("success");
+
+    // And the line for it agrees with the toast: reported, not marked failed.
+    const line = screen.getByRole("listitem");
+    expect(line).toHaveTextContent("job-bank paused");
+    expect(line.className).not.toContain("text-rose-700");
   });
 });

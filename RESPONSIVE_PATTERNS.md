@@ -26,6 +26,22 @@ Tailwind v4 is configured CSS-first: there is no `tailwind.config.ts`. `md:` and
 | Medium | ≥ 768px | Tablet and up | `md:` |
 | Large | ≥ 1024px | Desktop | `lg:` |
 
+`tablet:` and `md:` both match at exactly 768px. `md:` is `min-width: 48rem` and `tablet:` is `max-width: 48em`, so they are not complements, and an iPad in portrait gets both. On one element that is harmless: the custom variant is emitted later, so `tablet:` wins. Across elements it breaks. A parent that became a row on `md:` with a child that went full width on `tablet:` left the job page with a 0px details column at 768px, and nowhere else. Keep a layout switch and every size that depends on it on one family, and prefer `md:`.
+
+```tsx
+// ❌ Row on md:, full-width child on tablet:. Both apply at 768px.
+<div className="flex flex-col md:flex-row">
+  <main className="flex-1 min-w-0" />
+  <aside className="w-80 shrink-0 tablet:w-full" />
+</div>
+
+// ✅ One family. No width gets both.
+<div className="flex flex-col md:flex-row">
+  <main className="flex-1 min-w-0" />
+  <aside className="w-full md:w-80 shrink-0" />
+</div>
+```
+
 ### Mobile-First Approach
 
 All styles follow a mobile-first methodology:

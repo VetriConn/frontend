@@ -1,9 +1,13 @@
 "use client";
 
+import { useState } from "react";
+import clsx from "clsx";
 import { useTranslations } from "next-intl";
 import { useRouter } from "@/i18n/navigation";
-import { useState } from "react";
-import { HiOutlineMagnifyingGlass } from "react-icons/hi2";
+import {
+  HiOutlineAdjustmentsHorizontal,
+  HiOutlineMagnifyingGlass,
+} from "react-icons/hi2";
 import { CustomDropdown } from "@/components/ui/CustomDropdown";
 import { EVENT_CATEGORIES, EVENT_FORMATS, EVENT_WHEN } from "@/types/event";
 import {
@@ -36,11 +40,22 @@ export interface EventFilterValues {
  * reason the city field is a real form with its own submit: a visitor without
  * JavaScript still gets the full upcoming list, can search a city, and can
  * page through it, which is everything a crawler and a text browser need.
+ *
+ * On a phone the four dropdowns sit behind one "Filters" control. Stacked in
+ * the open they are four labelled fields tall, and they pushed the first
+ * event 600px below the list's heading, against 228px on the job board: a
+ * reader saw a wall of controls and no events. Most visitors want what is
+ * coming up, which is the default, so the controls for narrowing it wait
+ * until they are asked for. From the `sm` breakpoint up there is room for
+ * them in a row or two and they are always shown.
  */
 const EventFilterBar = ({ values }: { values: EventFilterValues }) => {
   const t = useTranslations("Events");
   const router = useRouter();
   const [city, setCity] = useState(values.city);
+  // Only ever consulted below `sm`. Above it the grid is shown whatever this
+  // says, so there is no width at which the filters can be stranded closed.
+  const [open, setOpen] = useState(false);
 
   /**
    * Rewrites the query and navigates.
@@ -62,12 +77,20 @@ const EventFilterBar = ({ values }: { values: EventFilterValues }) => {
     router.push(query ? `/events?${query}` : "/events");
   };
 
-  const anyFilter =
-    (values.when && values.when !== "upcoming") ||
-    values.category ||
-    values.format ||
-    values.province ||
-    values.city;
+  /*
+    How many of the dropdowns are narrowing the list. Shown on the Filters
+    button, because while the panel is closed nothing else on a phone says
+    that the list in front of the reader is not the whole list. The city is
+    not counted: it has its own field, always visible, holding its own value.
+  */
+  const narrowing = [
+    values.when && values.when !== "upcoming",
+    values.category,
+    values.format,
+    values.province,
+  ].filter(Boolean).length;
+
+  const anyFilter = narrowing > 0 || Boolean(values.city);
 
   return (
     <div className="mb-8 space-y-4">
@@ -94,25 +117,74 @@ const EventFilterBar = ({ values }: { values: EventFilterValues }) => {
             className="w-full min-h-[52px] pl-11 pr-4 text-base bg-white border border-gray-200 rounded-full outline-none focus:border-primary focus:ring-2 focus:ring-primary/10"
           />
         </div>
-        <button
-          type="submit"
-          className="inline-flex items-center justify-center gap-2 bg-primary hover:bg-primary-hover text-white font-semibold py-3 px-8 min-h-[52px] rounded-full transition-colors shadow-sm whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-offset-2"
-        >
-          {t("searchSubmit")}
-        </button>
+
+        {/* Side by side, so on a phone the two controls cost one row and not
+            two. The Filters button is type="button": it sits inside the
+            search form for layout and must not submit it.
+
+            flex-wrap, because neither button can shrink below its label and
+            both are sized in rem: in French, with the count showing and the
+            site's own extra-large text setting on, the pair is wider than a
+            phone. Wrapping gives each a row of its own exactly when they do
+            not fit together, and never otherwise. */}
+        <div className="flex flex-wrap gap-3">
+          <button
+            type="button"
+            onClick={() => setOpen((current) => !current)}
+            aria-expanded={open}
+            aria-controls="event-filters"
+            className="sm:hidden flex-1 inline-flex items-center justify-center gap-2 min-h-[52px] px-6 rounded-full border border-gray-200 bg-white text-sm font-semibold text-gray-700 hover:border-primary hover:text-primary transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-offset-2"
+          >
+            <HiOutlineAdjustmentsHorizontal
+              className="w-5 h-5"
+              aria-hidden="true"
+            />
+            {t("filtersToggle")}
+            {narrowing > 0 && (
+              <span className="bg-primary text-white text-xs font-medium px-2 py-0.5 rounded-full">
+                {/* The digit for the eye, the sentence for a screen reader:
+                    a bare "2" after the word Filters says nothing aloud. */}
+                <span aria-hidden="true">{narrowing}</span>
+                <span className="sr-only">
+                  {t("filtersApplied", { count: narrowing })}
+                </span>
+              </span>
+            )}
+          </button>
+          <button
+            type="submit"
+            className="mobile:flex-1 inline-flex items-center justify-center gap-2 bg-primary hover:bg-primary-hover text-white font-semibold py-3 px-8 min-h-[52px] rounded-full transition-colors shadow-sm whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-offset-2"
+          >
+            {t("searchSubmit")}
+          </button>
+        </div>
       </form>
 
       {/*
-        Four columns at desktop, two at tablet, one on a phone. French label
-        and option text runs materially longer than English here ("Salon de
+        Four columns at desktop, two at tablet, one on a phone, where the
+        whole block is behind the Filters button above. French label and
+        option text runs materially longer than English here ("Salon de
         l'emploi" against "Career fair"), so the columns are given room to
         stack rather than being squeezed into a single row.
+
+        `hidden` rather than a collapsed height: a display:none subtree is
+        out of the tab order and out of the accessibility tree, so a keyboard
+        user cannot land on four dropdowns they cannot see.
+
+        [&>div]:mb-0 cancels the 16px bottom margin every form field carries
+        for stacking in a form. In a grid the gap already spaces them, and
+        the margin was adding a second, larger gap under each one.
       */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+      <div
+        id="event-filters"
+        className={clsx(
+          "grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 [&>div]:mb-0",
+          open ? "grid" : "hidden sm:grid",
+        )}
+      >
         <CustomDropdown
           name="when"
           label={t("filterWhen")}
-          labelClassName="block text-xs font-semibold text-gray-700 mb-1.5"
           placeholder={t("filterWhen")}
           value={values.when || "upcoming"}
           onChange={(value) => apply({ when: value })}
@@ -125,7 +197,6 @@ const EventFilterBar = ({ values }: { values: EventFilterValues }) => {
         <CustomDropdown
           name="category"
           label={t("filterCategory")}
-          labelClassName="block text-xs font-semibold text-gray-700 mb-1.5"
           placeholder={t("filterAny")}
           value={values.category}
           onChange={(value) => apply({ category: value })}
@@ -141,7 +212,6 @@ const EventFilterBar = ({ values }: { values: EventFilterValues }) => {
         <CustomDropdown
           name="format"
           label={t("filterFormat")}
-          labelClassName="block text-xs font-semibold text-gray-700 mb-1.5"
           placeholder={t("filterAny")}
           value={values.format}
           onChange={(value) => apply({ format: value })}
@@ -157,13 +227,12 @@ const EventFilterBar = ({ values }: { values: EventFilterValues }) => {
         <CustomDropdown
           name="province"
           label={t("filterProvince")}
-          labelClassName="block text-xs font-semibold text-gray-700 mb-1.5"
           placeholder={t("filterAny")}
           value={values.province}
           onChange={(value) => apply({ province: value })}
-          // Province names are places, not copy: "Nova Scotia" is "Nouvelle
-          // Ecosse" in French but the dataset is shared with the job board and
-          // the dashboard, and translating it here would fork it.
+          // Province names are places, not copy: the dataset is shared with
+          // the job board and the dashboard, and translating it here would
+          // fork it.
           options={[
             { value: "", label: t("filterAny") },
             ...regionsFor("Canada").map((region) => ({
@@ -177,9 +246,7 @@ const EventFilterBar = ({ values }: { values: EventFilterValues }) => {
       {anyFilter && (
         <button
           type="button"
-          onClick={() =>
-            router.push("/events")
-          }
+          onClick={() => router.push("/events")}
           className="text-sm font-semibold text-primary hover:text-primary-hover transition-colors"
         >
           {t("clearFilters")}

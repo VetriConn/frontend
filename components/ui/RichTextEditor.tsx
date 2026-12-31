@@ -35,6 +35,12 @@ interface RichTextEditorProps {
    * wording as a default. The next caller gets to name its own field.
    */
   ariaLabel: string;
+  /**
+   * The id of the element that describes this field: its helper line, or its
+   * error. Without it the textbox is announced by name alone, and an error
+   * shown under it belongs to nothing as far as a screen reader can tell.
+   */
+  describedBy?: string;
 }
 
 /**
@@ -64,6 +70,7 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({
   id,
   hasError = false,
   ariaLabel,
+  describedBy,
 }) => {
   const ref = useRef<HTMLDivElement>(null);
   const [empty, setEmpty] = useState(!value);
@@ -135,6 +142,8 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({
           id={id}
           ref={ref}
           role="textbox"
+          aria-invalid={hasError || undefined}
+          aria-describedby={describedBy}
           aria-multiline="true"
           aria-label={ariaLabel}
           contentEditable

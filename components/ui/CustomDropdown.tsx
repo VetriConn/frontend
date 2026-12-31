@@ -45,6 +45,12 @@ interface CustomDropdownProps {
   options: DropdownOption[];
   error?: string;
   required?: boolean;
+  /**
+   * Marks the label "(optional)", exactly as FormField's prop of the same
+   * name does. A form that marks its optional text inputs and leaves an
+   * optional dropdown bare reads as though the dropdown were required.
+   */
+  optional?: boolean;
   helperText?: string;
   disabled?: boolean;
   hideHeader?: boolean;
@@ -60,6 +66,7 @@ export const CustomDropdown = ({
   options,
   error,
   required = false,
+  optional = false,
   helperText,
   disabled = false,
   hideHeader = false,
@@ -336,6 +343,9 @@ export const CustomDropdown = ({
       {label && (
         <label htmlFor={name} className={labelClassName ?? FIELD_LABEL}>
           {label}
+          {optional && (
+            <span className="text-gray-400 font-normal ml-1">(optional)</span>
+          )}
           {required && <RequiredMark />}
         </label>
       )}

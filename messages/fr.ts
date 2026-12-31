@@ -536,13 +536,15 @@ const fr: Messages = {
     loadFailedShort: "Les activités n'ont pas pu être chargées",
     loadingEvents: "Chargement des activités",
     listAriaLabel: "Activités",
-    cardAriaLabel: "Voir les détails de {title}",
 
     filterWhen: "Afficher",
     filterCategory: "Catégorie",
     filterFormat: "Format",
     filterProvince: "Province",
     filterAny: "Toutes",
+    filtersToggle: "Filtres",
+    filtersApplied:
+      "{count, plural, one {# filtre appliqué} other {# filtres appliqués}}",
     clearFilters: "Effacer tous les filtres",
     cityPlaceholder: "Chercher par ville",
     cityAriaLabel: "Chercher des activités par ville",
@@ -597,6 +599,9 @@ const fr: Messages = {
       "Cette activité n'est plus affichée. Elle a peut-être été retirée, ou le lien est erroné.",
     backToEvents: "Retour aux activités",
     seeAllEvents: "Voir toutes les activités",
+    breadcrumbLabel: "Fil d'Ariane",
+    breadcrumbEvents: "Activités",
+    detailsLabel: "Détails de l'activité",
     metaNotFoundTitle: "Activité introuvable",
     metaNotFoundDescription:
       "L'activité que vous cherchez n'existe pas ou a été retirée.",
@@ -604,7 +609,6 @@ const fr: Messages = {
     whenHeading: "Quand",
     whereHeading: "Où",
     organizerHeading: "Organisée par",
-    timeZoneHeading: "Fuseau horaire",
     timeZoneNote:
       "Toutes les heures sont indiquées en {zone}, le fuseau horaire de l'activité.",
     aboutHeading: "À propos de cette activité",

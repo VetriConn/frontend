@@ -567,13 +567,15 @@ const en = {
     loadFailedShort: "Events could not be loaded",
     loadingEvents: "Loading events",
     listAriaLabel: "Events",
-    cardAriaLabel: "View details of {title}",
 
     filterWhen: "Show",
     filterCategory: "Category",
     filterFormat: "Format",
     filterProvince: "Province",
     filterAny: "Any",
+    filtersToggle: "Filters",
+    filtersApplied:
+      "{count, plural, one {# filter applied} other {# filters applied}}",
     clearFilters: "Clear all filters",
     cityPlaceholder: "Search by city",
     cityAriaLabel: "Search events by city",
@@ -630,6 +632,9 @@ const en = {
       "This event is no longer listed. It may have been removed, or the link may be wrong.",
     backToEvents: "Back to events",
     seeAllEvents: "See all events",
+    breadcrumbLabel: "Breadcrumb",
+    breadcrumbEvents: "Events",
+    detailsLabel: "Event details",
     metaNotFoundTitle: "Event not found",
     metaNotFoundDescription:
       "The event you are looking for does not exist or has been removed.",
@@ -637,7 +642,6 @@ const en = {
     whenHeading: "When",
     whereHeading: "Where",
     organizerHeading: "Organized by",
-    timeZoneHeading: "Time zone",
     /*
       Said plainly on the page, because the times above are the event's own
       and not the reader's. Somebody reading this three time zones away has

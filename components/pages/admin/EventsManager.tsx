@@ -16,7 +16,6 @@ import {
   AdminLoadError,
   AdminPageHeader,
   AdminPagination,
-  AdminRowSkeleton,
   AdminTable,
   AdminTableBody,
   AdminTableHead,
@@ -263,14 +262,40 @@ const EventsManager = () => {
             <AdminTableTh>Event</AdminTableTh>
             <AdminTableTh>When</AdminTableTh>
             <AdminTableTh>Where</AdminTableTh>
-            <AdminTableTh>Category</AdminTableTh>
+            {/* Its own column only from xl. Below that the category rides
+                under the title: six columns need 816px, and between the
+                sidebar and the page padding a 1024px window has 702 and a
+                768px one has 718, so the Actions column, the only way to
+                edit, publish, cancel or delete, sat off-screen behind a
+                sideways scroll. Five columns fit both. */}
+            <AdminTableTh className="hidden xl:table-cell">Category</AdminTableTh>
             <AdminTableTh>Status</AdminTableTh>
             <AdminTableTh align="right">Actions</AdminTableTh>
           </AdminTableHead>
           <AdminTableBody>
             {isLoading
-              ? Array.from({ length: 4 }).map((_, index) => (
-                  <AdminRowSkeleton key={index} columns={6} />
+              ? Array.from({ length: 4 }).map((_, row) => (
+                  // Written out here rather than through AdminRowSkeleton,
+                  // which draws N identical cells and cannot hide one. With
+                  // Category folded away below xl, six plain cells sat under
+                  // five headers while the list loaded and every column
+                  // shifted when the rows arrived. Same cell and bar as the
+                  // shared skeleton, with the fourth cell hidden where the
+                  // Category column is.
+                  <tr key={row}>
+                    {Array.from({ length: 6 }).map((_, cell) => (
+                      <td
+                        key={cell}
+                        className={
+                          cell === 3
+                            ? "hidden xl:table-cell px-5 md:px-6 py-4"
+                            : "px-5 md:px-6 py-4"
+                        }
+                      >
+                        <div className="h-3.5 w-2/3 bg-gray-100 rounded animate-shimmer" />
+                      </td>
+                    ))}
+                  </tr>
                 ))
               : events.map((event) => {
                   // Every time in this table is rendered in the EVENT's zone,
@@ -299,10 +324,13 @@ const EventsManager = () => {
                       <AdminTableTd className="font-semibold text-gray-900">
                         {event.title}
                         {!isUpcoming(event.ends_at) && (
-                          <span className="ml-2 text-xs font-normal text-gray-400">
+                          <span className="ml-2 text-xs font-normal text-gray-500">
                             past
                           </span>
                         )}
+                        <span className="block text-xs font-normal text-gray-500 xl:hidden">
+                          {adminEventLabel(event.category)}
+                        </span>
                       </AdminTableTd>
                       <AdminTableTd>
                         <span className="whitespace-nowrap">{date}</span>
@@ -312,7 +340,7 @@ const EventsManager = () => {
                         </span>
                       </AdminTableTd>
                       <AdminTableTd>{place}</AdminTableTd>
-                      <AdminTableTd>
+                      <AdminTableTd className="hidden xl:table-cell">
                         {adminEventLabel(event.category)}
                       </AdminTableTd>
                       <AdminTableTd>

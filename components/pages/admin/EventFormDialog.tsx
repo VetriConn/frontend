@@ -28,9 +28,12 @@ import {
 } from "@/types/event";
 import {
   DEFAULT_EVENT_TIME_ZONE,
+  EVENT_FORM_FIELDS,
   EVENT_TIME_ZONES,
   adminEventLabel,
-  eventConsistencyProblems,
+  eventFormProblems,
+  type EventFormField,
+  type EventFormProblem,
 } from "@/lib/event-fields";
 import {
   isoToZonedWallTime,
@@ -131,6 +134,45 @@ function optionalPatch(
   return trimmed === "" ? null : trimmed;
 }
 
+/** The sentence for each problem a field can have. */
+const PROBLEM_COPY: Record<
+  EventFormField,
+  Partial<Record<EventFormProblem, string>>
+> = {
+  title: { required: "Give the event a title." },
+  organizer_name: { required: "Say who is organizing it." },
+  description: { required: "Add a description." },
+  starts_at: { required: "Choose when it starts." },
+  ends_at: {
+    required: "Choose when it ends.",
+    end_before_start: "The end has to be after the start.",
+  },
+  city: { needs_city: "An event held in person needs a city." },
+  online_url: {
+    needs_link: "A virtual event needs a join link or a registration link.",
+    not_a_link: "Use a full link that starts with https:// or http://.",
+  },
+  registration_url: {
+    not_a_link: "Use a full link that starts with https:// or http://.",
+  },
+  image_url: {
+    not_a_link: "Use a full link that starts with https:// or http://.",
+  },
+};
+
+/** The element to send focus to for each field, when a save is refused. */
+const FIELD_ELEMENT_ID: Record<EventFormField, string> = {
+  title: "field-title",
+  organizer_name: "field-organizer_name",
+  description: "event-description",
+  starts_at: "event-starts",
+  ends_at: "event-ends",
+  city: "field-city",
+  online_url: "field-online_url",
+  registration_url: "field-registration_url",
+  image_url: "field-image_url",
+};
+
 const EventFormDialog = ({
   open,
   event,
@@ -160,6 +202,46 @@ const EventFormDialog = ({
   const [error, setError] = useState<string | null>(null);
   const [conflict, setConflict] = useState(false);
 
+  /*
+    When a field's problem is shown.
+
+    Not from the moment the dialog opens. A new event starts with an empty
+    form, and an empty form breaks half the rules at once: it used to open
+    with the City field already red, telling the admin off for something they
+    had not been given the chance to do. A problem is shown once the admin has
+    been to the field and left it, or once they have tried to save.
+
+    Which is why Save is not disabled while the form is invalid. A disabled
+    button cannot be pressed, so there would be no attempt to hang "now show
+    everything" on, and a long form with one bad field off-screen would sit
+    there with a grey button and no word of why. Pressing Save on an invalid
+    form shows every problem and moves to the first one instead.
+  */
+  const [touched, setTouched] = useState<ReadonlySet<EventFormField>>(
+    () => new Set(),
+  );
+  const [attempted, setAttempted] = useState(false);
+
+  const touch = (field: EventFormField) =>
+    setTouched((current) =>
+      current.has(field) ? current : new Set(current).add(field),
+    );
+
+  /**
+   * A blur handler for a wrapper around a field, since FormField takes no
+   * onBlur of its own and React's onBlur bubbles.
+   *
+   * It counts only focus LEAVING the wrapper. The description's wrapper also
+   * holds the editor's six toolbar buttons, which come before the editor in
+   * the tab order, so a plain bubbling blur marked the description as visited
+   * the moment a keyboard user tabbed from Bold to Italic, and showed its
+   * error before they had reached the box they were being told to fill.
+   */
+  const leaving =
+    (field: EventFormField) => (event: React.FocusEvent<HTMLElement>) => {
+      if (!event.currentTarget.contains(event.relatedTarget)) touch(field);
+    };
+
   const set = <K extends keyof EventFormState>(
     key: K,
     value: EventFormState[K],
@@ -169,38 +251,52 @@ const EventFormDialog = ({
   const endsAt = zonedWallTimeToIso(form.endsAtWall, form.timezone);
 
   /*
-    The three cross-field rules, checked here as well as on the server.
-
-    The server runs eventConsistencyErrors on the merged event and is still the
-    authority; mirroring them is so an admin is not told by a 400 that a
+    Everything the API would refuse, by field, checked here as well as there.
+    The server runs its own rules on the merged event and is still the
+    authority; mirroring them is so an admin is not told by a bare 400 that a
     virtual event needs a link, after filling in the rest of the form.
   */
-  const problems = eventConsistencyProblems({
+  const problems = eventFormProblems({
+    title: form.title,
+    description: form.description,
+    organizer_name: form.organizer_name,
     format: form.format,
-    starts_at: startsAt ?? "",
-    ends_at: endsAt ?? "",
+    starts_at: startsAt,
+    ends_at: endsAt,
     city: form.city,
     online_url: form.online_url,
     registration_url: form.registration_url,
+    image_url: form.image_url,
   });
-  const problem = (field: string) =>
-    problems.includes(field as "city") ? field : undefined;
+  const valid = Object.keys(problems).length === 0;
 
-  const required =
-    form.title.trim().length > 0 &&
-    form.description.trim().length > 0 &&
-    form.organizer_name.trim().length > 0 &&
-    startsAt !== null &&
-    endsAt !== null;
-
-  const valid = required && problems.length === 0;
+  /** The sentence to show under a field right now, if any. */
+  const shown = (field: EventFormField): string | undefined => {
+    const problem = problems[field];
+    if (!problem) return undefined;
+    if (!attempted && !touched.has(field)) return undefined;
+    return PROBLEM_COPY[field][problem];
+  };
 
   const zoneName = startsAt
     ? timeZoneAbbreviation(startsAt, form.timezone)
     : "";
+  const virtual = form.format === "virtual";
 
   const handleSubmit = async () => {
-    if (!valid || !startsAt || !endsAt) return;
+    if (!valid || !startsAt || !endsAt) {
+      setAttempted(true);
+      // To the first field in trouble, in the order they sit on screen, so a
+      // problem below the fold is brought into view rather than left for the
+      // admin to go looking for.
+      const first = EVENT_FORM_FIELDS.find((field) => problems[field]);
+      const target = first
+        ? document.getElementById(FIELD_ELEMENT_ID[first])
+        : null;
+      target?.scrollIntoView({ block: "center" });
+      target?.focus();
+      return;
+    }
     setSubmitting(true);
     setError(null);
     setConflict(false);
@@ -252,10 +348,21 @@ const EventFormDialog = ({
       if (form.timezone !== event.timezone) patch.timezone = form.timezone;
       if (form.organizer_name.trim() !== event.organizer_name)
         patch.organizer_name = form.organizer_name.trim();
-      // Compared as instants, so changing only the zone still resends both
-      // ends: the same clock face in another zone is a different moment.
-      if (startsAt !== event.starts_at) patch.starts_at = startsAt;
-      if (endsAt !== event.ends_at) patch.ends_at = endsAt;
+      /*
+        Compared as INSTANTS, by Date.parse, never as strings.
+
+        The form spells an instant with its offset ("...T18:00:00-04:00") and
+        the API spells the same instant in UTC ("...T22:00:00.000Z"), because
+        it stores a Date and serializes it. Compared as strings the two never
+        match, so every save, including one that changed nothing, resent both
+        ends and reported an update. Compared as instants, changing only the
+        zone still resends both: the same clock face in another zone is a
+        different moment.
+      */
+      if (Date.parse(startsAt) !== Date.parse(event.starts_at))
+        patch.starts_at = startsAt;
+      if (Date.parse(endsAt) !== Date.parse(event.ends_at))
+        patch.ends_at = endsAt;
 
       const venue = optionalPatch(form.venue_name, event.venue_name);
       if (venue !== undefined) patch.venue_name = venue;
@@ -318,6 +425,10 @@ const EventFormDialog = ({
     })),
   ];
 
+  const descriptionError = shown("description");
+  const startsError = shown("starts_at");
+  const endsError = shown("ends_at");
+
   return (
     <EditDialog
       isOpen={open}
@@ -326,7 +437,6 @@ const EventFormDialog = ({
       onClose={onClose}
       onSubmit={handleSubmit}
       isSubmitting={submitting}
-      submitLabel={event ? "Save changes" : "Create event"}
       footer={
         <>
           <button
@@ -350,7 +460,7 @@ const EventFormDialog = ({
           )}
           <button
             type="submit"
-            disabled={submitting || !valid}
+            disabled={submitting}
             className="bg-primary text-white rounded-lg py-2.5 px-5 text-sm font-medium transition-colors hover:bg-primary-hover disabled:opacity-50 disabled:cursor-not-allowed min-h-[44px]"
           >
             {submitting
@@ -393,16 +503,34 @@ const EventFormDialog = ({
         </div>
       )}
 
-      <FormField
-        label="Title"
-        name="title"
-        required
-        value={form.title}
-        onChange={(value) => set("title", value)}
-        placeholder="Veterans career fair, Ottawa"
-      />
+      {/* What it is and who is behind it, then the detail. Blur is caught on
+          a wrapper because FormField takes no onBlur of its own, and React's
+          onBlur bubbles. */}
+      <div onBlur={leaving("title")}>
+        <FormField
+          label="Title"
+          name="title"
+          required
+          value={form.title}
+          onChange={(value) => set("title", value)}
+          placeholder="Veterans career fair, Ottawa"
+          error={shown("title")}
+        />
+      </div>
 
-      <div className={FIELD_WRAPPER}>
+      <div onBlur={leaving("organizer_name")}>
+        <FormField
+          label="Organizer"
+          name="organizer_name"
+          required
+          value={form.organizer_name}
+          onChange={(value) => set("organizer_name", value)}
+          placeholder="Royal Canadian Legion"
+          error={shown("organizer_name")}
+        />
+      </div>
+
+      <div className={FIELD_WRAPPER} onBlur={leaving("description")}>
         <label htmlFor="event-description" className={FIELD_LABEL}>
           Description <RequiredMark />
         </label>
@@ -412,10 +540,25 @@ const EventFormDialog = ({
           value={form.description}
           onChange={(html) => set("description", html)}
           placeholder="What is happening, who it is for, what to bring..."
+          hasError={Boolean(descriptionError)}
+          // Whichever line is under the editor is its description, so a
+          // screen reader hears the problem with the field it belongs to and
+          // not only as a passing alert.
+          describedBy={
+            descriptionError
+              ? "event-description-error"
+              : "event-description-helper"
+          }
         />
-        <p className={FIELD_HELPER}>
-          Formatting is kept. Anything else is stripped when it is saved.
-        </p>
+        {descriptionError ? (
+          <p id="event-description-error" className={FIELD_ERROR} role="alert">
+            {descriptionError}
+          </p>
+        ) : (
+          <p id="event-description-helper" className={FIELD_HELPER}>
+            Formatting is kept. Anything else is stripped when it is saved.
+          </p>
+        )}
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -431,6 +574,11 @@ const EventFormDialog = ({
             label: adminEventLabel(category),
           }))}
         />
+        {/* No helper text here. It used to carry the city and link rules,
+            which put each sentence on screen twice: once under this dropdown
+            and once under the field the rule is about. The rule now lives on
+            its own field, as a mark on the label and a message when it is
+            broken. */}
         <CustomDropdown
           name="format"
           label="Format"
@@ -442,11 +590,6 @@ const EventFormDialog = ({
             value: format,
             label: adminEventLabel(format),
           }))}
-          helperText={
-            form.format === "virtual"
-              ? "A virtual event needs a join or registration link."
-              : "An event held in person needs a city."
-          }
         />
       </div>
 
@@ -474,8 +617,16 @@ const EventFormDialog = ({
               type="datetime-local"
               value={form.startsAtWall}
               onChange={(e) => set("startsAtWall", e.target.value)}
-              className={clsx(FIELD_BASE, fieldBorder(false))}
+              onBlur={() => touch("starts_at")}
+              className={clsx(FIELD_BASE, fieldBorder(Boolean(startsError)))}
+              aria-invalid={Boolean(startsError)}
+              aria-describedby={startsError ? "event-starts-error" : undefined}
             />
+            {startsError && (
+              <p id="event-starts-error" className={FIELD_ERROR} role="alert">
+                {startsError}
+              </p>
+            )}
           </div>
 
           <div className={FIELD_WRAPPER}>
@@ -487,18 +638,14 @@ const EventFormDialog = ({
               type="datetime-local"
               value={form.endsAtWall}
               onChange={(e) => set("endsAtWall", e.target.value)}
-              className={clsx(
-                FIELD_BASE,
-                fieldBorder(Boolean(problem("ends_at"))),
-              )}
-              aria-invalid={Boolean(problem("ends_at"))}
-              aria-describedby={
-                problem("ends_at") ? "event-ends-error" : undefined
-              }
+              onBlur={() => touch("ends_at")}
+              className={clsx(FIELD_BASE, fieldBorder(Boolean(endsError)))}
+              aria-invalid={Boolean(endsError)}
+              aria-describedby={endsError ? "event-ends-error" : undefined}
             />
-            {problem("ends_at") && (
-              <p id="event-ends-error" className={FIELD_ERROR}>
-                The end has to be after the start.
+            {endsError && (
+              <p id="event-ends-error" className={FIELD_ERROR} role="alert">
+                {endsError}
               </p>
             )}
           </div>
@@ -526,15 +673,6 @@ const EventFormDialog = ({
         )}
       </fieldset>
 
-      <FormField
-        label="Organizer"
-        name="organizer_name"
-        required
-        value={form.organizer_name}
-        onChange={(value) => set("organizer_name", value)}
-        placeholder="Royal Canadian Legion"
-      />
-
       <fieldset className="mt-2 mb-4 rounded-xl border border-gray-200 p-4">
         <legend className="px-2 text-xs font-semibold uppercase tracking-wider text-gray-500">
           Where
@@ -558,32 +696,25 @@ const EventFormDialog = ({
         />
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div className={FIELD_WRAPPER}>
-            <label htmlFor="event-city" className={FIELD_LABEL}>
-              City {form.format !== "virtual" && <RequiredMark />}
-            </label>
-            <input
-              id="event-city"
-              type="text"
+          {/* Required for an event people travel to, optional for one they
+              do not, and the label says which. */}
+          <div onBlur={leaving("city")}>
+            <FormField
+              label="City"
+              name="city"
+              required={!virtual}
+              optional={virtual}
               value={form.city}
-              onChange={(e) => set("city", e.target.value)}
+              onChange={(value) => set("city", value)}
               placeholder="Ottawa"
-              className={clsx(FIELD_BASE, fieldBorder(Boolean(problem("city"))))}
-              aria-invalid={Boolean(problem("city"))}
-              aria-describedby={
-                problem("city") ? "event-city-error" : undefined
-              }
+              error={shown("city")}
             />
-            {problem("city") && (
-              <p id="event-city-error" className={FIELD_ERROR}>
-                An event held in person needs a city.
-              </p>
-            )}
           </div>
 
           <CustomDropdown
             name="state_province"
             label="Province"
+            optional
             placeholder="Not set"
             value={form.state_province}
             onChange={(value) => set("state_province", value)}
@@ -597,49 +728,53 @@ const EventFormDialog = ({
           Links
         </legend>
 
-        <div className={FIELD_WRAPPER}>
-          <label htmlFor="event-online" className={FIELD_LABEL}>
-            Join link
-          </label>
-          <input
-            id="event-online"
-            type="url"
+        {/*
+          A virtual event needs this link or the registration one, so in that
+          mode it is not marked optional and carries the rule as its helper.
+          FormField swaps a helper for an error when there is one, so the
+          sentence is on screen once whichever state the field is in.
+        */}
+        <div onBlur={leaving("online_url")}>
+          <FormField
+            label="Join link"
+            name="online_url"
+            optional={!virtual}
             value={form.online_url}
-            onChange={(e) => set("online_url", e.target.value)}
+            onChange={(value) => set("online_url", value)}
             placeholder="https://..."
-            className={clsx(
-              FIELD_BASE,
-              fieldBorder(Boolean(problem("online_url"))),
-            )}
-            aria-invalid={Boolean(problem("online_url"))}
-            aria-describedby={
-              problem("online_url") ? "event-online-error" : undefined
+            helperText={
+              virtual
+                ? "A virtual event needs a join link or a registration link."
+                : undefined
             }
+            error={shown("online_url")}
           />
-          {problem("online_url") && (
-            <p id="event-online-error" className={FIELD_ERROR}>
-              A virtual event needs a join link or a registration link.
-            </p>
-          )}
         </div>
 
-        <FormField
-          label="Registration link"
-          name="registration_url"
-          optional
-          value={form.registration_url}
-          onChange={(value) => set("registration_url", value)}
-          placeholder="https://..."
-        />
-        <FormField
-          label="Image link"
-          name="image_url"
-          optional
-          helperText="A link to an image. Nothing uploads one yet."
-          value={form.image_url}
-          onChange={(value) => set("image_url", value)}
-          placeholder="https://..."
-        />
+        <div onBlur={leaving("registration_url")}>
+          <FormField
+            label="Registration link"
+            name="registration_url"
+            optional
+            value={form.registration_url}
+            onChange={(value) => set("registration_url", value)}
+            placeholder="https://..."
+            error={shown("registration_url")}
+          />
+        </div>
+
+        <div onBlur={leaving("image_url")}>
+          <FormField
+            label="Image link"
+            name="image_url"
+            optional
+            helperText="A link to an image. Nothing uploads one yet."
+            value={form.image_url}
+            onChange={(value) => set("image_url", value)}
+            placeholder="https://..."
+            error={shown("image_url")}
+          />
+        </div>
       </fieldset>
     </EditDialog>
   );

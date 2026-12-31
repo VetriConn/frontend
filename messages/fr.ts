@@ -592,6 +592,9 @@ const fr: Messages = {
       "Cette activité n'est plus affichée. Elle a peut-être été retirée, ou le lien est erroné.",
     backToEvents: "Retour aux activités",
     seeAllEvents: "Voir toutes les activités",
+    breadcrumbLabel: "Fil d'Ariane",
+    breadcrumbEvents: "Activités",
+    detailsLabel: "Détails de l'activité",
     metaNotFoundTitle: "Activité introuvable",
     metaNotFoundDescription:
       "L'activité que vous cherchez n'existe pas ou a été retirée.",
@@ -599,7 +602,6 @@ const fr: Messages = {
     whenHeading: "Quand",
     whereHeading: "Où",
     organizerHeading: "Organisée par",
-    timeZoneHeading: "Fuseau horaire",
     timeZoneNote:
       "Toutes les heures sont indiquées en {zone}, le fuseau horaire de l'activité.",
     aboutHeading: "À propos de cette activité",

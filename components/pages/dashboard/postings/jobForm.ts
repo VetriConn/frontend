@@ -275,6 +275,7 @@ const MARKED_FIELDS = [
   "job_title",
   "job_category",
   "city",
+  "payment_type",
   "salary_min",
   "description",
   "responsibilities",
@@ -297,6 +298,7 @@ export const FIELD_STEP: Record<BuilderMode, Record<MarkedField, number>> = {
     description: 2,
     responsibilities: 2,
     city: 4,
+    payment_type: 4,
     salary_min: 4,
   },
   // Quick post edits everything on its one Essentials step.
@@ -304,6 +306,7 @@ export const FIELD_STEP: Record<BuilderMode, Record<MarkedField, number>> = {
     job_title: 1,
     job_category: 1,
     city: 1,
+    payment_type: 1,
     salary_min: 1,
     description: 1,
     responsibilities: 1,
@@ -322,6 +325,11 @@ function fieldProblem(
       return formData.job_category ? undefined : "Category is required";
     case "city":
       return formData.city.trim() ? undefined : "Location (city) is required";
+    case "payment_type":
+      // A figure with no type is read as an annual salary wherever it is
+      // printed. Every posting owes one: a paid role states a salary, and an
+      // unpaid one says so here.
+      return formData.payment_type ? undefined : "Choose a payment type";
     case "salary_min":
       // Both checks pass a volunteer role by. It owes no salary, which is
       // what isSalaryMissing knows, and it holds none to put in order: the

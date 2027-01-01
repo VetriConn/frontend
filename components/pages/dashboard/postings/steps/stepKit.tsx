@@ -261,6 +261,8 @@ export function PayFields({
           onChange={(v) => onChange("payment_type", v)}
           options={PAYMENT_TYPES}
           placeholder="Select payment type"
+          required
+          error={errors.payment_type}
           helperText={
             volunteer
               ? `This role is unpaid, so the salary boxes are switched off. The posting will read ${VOLUNTEER_UNPAID_LABEL}.`

@@ -99,6 +99,7 @@ export function StepReview({ formData }: { formData: JobFormData }) {
     !formData.job_title ||
     !formData.job_category ||
     !formData.city ||
+    !formData.payment_type ||
     isSalaryMissing(formData) ||
     !plainDescription ||
     !formData.responsibilities.trim();

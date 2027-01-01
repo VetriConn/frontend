@@ -172,6 +172,7 @@ describe("what a step owes", () => {
     ]);
     expect(Object.keys(stepProblems("full", 4, empty))).toEqual([
       "city",
+      "payment_type",
       "salary_min",
     ]);
     // Requirements, Screening and Review edit none of the marked fields.
@@ -185,6 +186,7 @@ describe("what a step owes", () => {
       "job_title",
       "job_category",
       "city",
+      "payment_type",
       "salary_min",
       "description",
       "responsibilities",
@@ -199,6 +201,7 @@ describe("what a step owes", () => {
       city: "Ottawa",
       salary_min: "22",
       salary_max: "26",
+      payment_type: "hourly",
       description: "<p>Drive the route.</p>",
       responsibilities: "Drive the route",
     });
@@ -217,13 +220,14 @@ describe("what a step owes", () => {
       job_title: "Job title is required",
       job_category: "Category is required",
       city: "Location (city) is required",
+      payment_type: "Choose a payment type",
       salary_min:
         "Add a salary or range, or set the payment type to Volunteer / Unpaid",
       description: "A job brief is required",
       responsibilities: "Add at least one responsibility",
     });
     expect(
-      stepProblems("full", 4, form({ city: "Ottawa", salary_min: "30", salary_max: "20" })),
+      stepProblems("full", 4, form({ city: "Ottawa", payment_type: "hourly", salary_min: "30", salary_max: "20" })),
     ).toEqual({ salary_min: "Minimum salary cannot exceed maximum" });
   });
 });

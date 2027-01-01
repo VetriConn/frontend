@@ -6,6 +6,7 @@ import { useState, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import useSWR from "swr";
 import { deletePosting, getMyPostings, updatePosting } from "@/lib/api";
+import { ApiError } from "@/lib/api/client";
 import { useToaster } from "@/components/ui/Toaster";
 import { AuthGuard } from "@/components/auth/AuthGuard";
 import { useModalFocus } from "@/hooks/useModalFocus";
@@ -80,10 +81,14 @@ export default function ManageJobsPage() {
         description: "Job status updated successfully",
       });
     } catch (err) {
+      // A draft can be short of something a published job needs. The server
+      // names it, under a message that only says "Validation failed".
+      const [refused] = err instanceof ApiError ? err.fieldErrors : [];
+      const message = err instanceof Error ? err.message : "Couldn't update job";
       showToast({
         type: "error",
         title: "Update failed",
-        description: err instanceof Error ? err.message : "Couldn't update job",
+        description: refused?.message ?? message,
       });
     } finally {
       setBusyJobId(null);

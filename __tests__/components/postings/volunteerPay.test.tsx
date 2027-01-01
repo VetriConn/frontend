@@ -122,7 +122,7 @@ const noop = () => {};
 
 const minBox = () => screen.getByLabelText(/^(salary \(min\)|minimum)/i);
 const maxBox = () => screen.getByLabelText(/^(salary \(max\)|maximum)/i);
-const paymentType = () => screen.getByRole("combobox", { name: "Payment Type" });
+const paymentType = () => screen.getByRole("combobox", { name: /^Payment Type/ });
 
 async function choosePaymentType(
   user: ReturnType<typeof userEvent.setup>,
@@ -426,6 +426,24 @@ describe("posting a volunteer role", () => {
 
     await choosePaymentType(user, "Volunteer / Unpaid");
     expect(screen.queryByText(/add a salary or range/i)).not.toBeInTheDocument();
+  });
+
+  it("asks for the payment type of a salary, and moves on once it has one", async () => {
+    const user = userEvent.setup();
+    await loadDraft({
+      ...SALARIED_JOB,
+      compensation: { min: 22, max: 26, currency: "CAD" },
+    });
+
+    await user.click(screen.getByRole("button", { name: /continue/i }));
+    expect(await screen.findByText("Choose a payment type")).toBeInTheDocument();
+    expect(paymentType()).toHaveAttribute("aria-invalid", "true");
+    expect(screen.queryByText("Review Your Posting")).not.toBeInTheDocument();
+
+    await choosePaymentType(user, "Hourly Rate");
+    expect(screen.queryByText("Choose a payment type")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /continue/i }));
+    expect(await screen.findByText("Review Your Posting")).toBeInTheDocument();
   });
 
   it("does not resubmit a salary that a volunteer posting was stored with", async () => {

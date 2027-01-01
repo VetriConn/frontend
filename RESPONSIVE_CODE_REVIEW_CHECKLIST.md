@@ -16,6 +16,8 @@ Use this checklist when reviewing pull requests that involve responsive design c
 - [ ] Desktop styles use `md:` or `lg:` prefixes
 - [ ] No desktop-first patterns (e.g., `lg:hidden` without mobile alternative)
 - [ ] Breakpoints used consistently: `md:` (768px), `lg:` (1024px)
+- [ ] `mobile:` means 1060px and below (`66.25em`, declared in `app/globals.css`)
+- [ ] The public header uses `nav-drawer:` and nothing else does; no other file gives a header style a width query of its own
 
 **Example:**
 ```tsx
@@ -129,6 +131,7 @@ Use this checklist when reviewing pull requests that involve responsive design c
 - [ ] Icon-text combinations use `inline-flex items-center gap-2`
 - [ ] Icons vertically centered with text
 - [ ] No misaligned icons
+- [ ] An icon beside text carries `shrink-0`, so a long or wrapped label cannot squeeze it (card meta rows use `CARD_META_ICON`)
 
 ### Icon Library
 - [ ] Uses react-icons: Heroicons v2 outline (`react-icons/hi2`), or Font Awesome 6 (`react-icons/fa6`) for brand marks
@@ -234,6 +237,16 @@ Use this checklist when reviewing pull requests that involve responsive design c
 - [ ] Max width constraints: `max-w-7xl`, `max-w-3xl`, etc. (there are no container utility classes)
 - [ ] Centered: `mx-auto`
 - [ ] Responsive padding: `px-4 md:px-6 lg:px-8`
+- [ ] No minimum width in rem on a page wrapper (`min-w-80` is 400px at Extra-large text and scrolls a phone sideways)
+- [ ] A column that is the whole page on a phone starts from a phone padding and steps up (`px-5 py-10 sm:p-10 md:p-16`), never a desktop padding as the base
+
+### Text that can outgrow its box
+- [ ] No `whitespace-nowrap` on a phrase, a long label or a long-label pill; it is for a nav link, a badge or a two-word button
+- [ ] A row of independent items can wrap: `flex flex-wrap` with `gap-x-*` and `gap-y-*` (badges, a dialog footer with a toggle and buttons)
+- [ ] A placeholder is a word or two: it cannot wrap and is cut off at the edge of its input, so the sentence goes in the label or the help text
+- [ ] A title that is somebody else's text is clamped and may break inside a word: `line-clamp-3 wrap-anywhere` on a card, `line-clamp-2 max-w-md wrap-break-word` in a table cell (never `wrap-anywhere` in a table cell)
+- [ ] The whole title is still given: the link's own text, an `aria-label` on a link that wraps the card, or `title` on a table cell
+- [ ] Read in French, and at Large and Extra-large text, at 320px
 
 ### Width Patterns
 - [ ] Full width on mobile: `w-full`
@@ -307,6 +320,9 @@ Use this checklist when reviewing pull requests that involve responsive design c
 ### ARIA & Semantics
 - [ ] ARIA labels for icon-only buttons: `aria-label="Close"`
 - [ ] Semantic HTML elements used: `<button>`, `<nav>`, `<main>`, etc.
+- [ ] A screen under `app/[locale]` renders one `<main id="main-content">`, in every state it can be in (loading, not found, redirecting, empty)
+- [ ] The navigation (`Header`, `AuthHeader`, `DashboardNavbar`) is outside that landmark, and the landmark carries `scroll-mt-24` under a sticky bar
+- [ ] A screen with several returns has a rendering test for the landmark in each state; `__tests__/app/mainLandmark.test.ts` alone is satisfied by one landmark anywhere in the import tree
 - [ ] Screen reader announcements for state changes
 - [ ] Alt text for images
 
@@ -405,14 +421,17 @@ Use this checklist when reviewing pull requests that involve responsive design c
 - [ ] Tested at 375px (iPhone SE)
 - [ ] Tested at 390px (iPhone 12/13)
 - [ ] Tested at 768px (tablet breakpoint)
-- [ ] Tested at 900px and 901px (either side of the `mobile:` breakpoint)
+- [ ] Tested at 1060px and 1061px (either side of the `mobile:` breakpoint)
 - [ ] Tested at 1024px (desktop breakpoint)
 - [ ] Tested at 1440px (common desktop)
+- [ ] Tested at 320px with the site's text size at Large and Extra-large (Account Settings, Accessibility Preferences)
+- [ ] Tested in French at the same widths, for a page under `app/[locale]`
 - [ ] No horizontal scrollbars at any breakpoint
 - [ ] Touch targets verified on actual device
 
 ### Breakpoint Boundaries
-- [ ] Tested at exact breakpoint widths (768px, 900px, 1024px)
+- [ ] Tested at exact breakpoint widths (768px, 1024px, 1060px)
+- [ ] A change to the public header, or to a label in it, was measured again against the six `nav-drawer` thresholds (1060, 1140 and 1248px in English; 1192, 1308 and 1436px in French, by text size), and `__tests__/components/ui/headerDrawer.test.tsx` passes
 - [ ] No layout breaks at boundaries
 - [ ] Content remains accessible at all widths
 
@@ -427,6 +446,8 @@ Use this checklist when reviewing pull requests that involve responsive design c
 - [ ] Screen reader tested (VoiceOver or NVDA)
 - [ ] High contrast mode tested
 - [ ] Text scaling tested (100%, 125%, 150%)
+- [ ] The site's own text size tested (Normal, Large 112%, Extra-large 125%). It scales the root font, which a media query never sees, so it is not the same test as browser zoom
+- [ ] "Skip to main content" followed from the keyboard on the changed screen
 
 ---
 
@@ -463,6 +484,13 @@ Use this checklist when reviewing pull requests that involve responsive design c
 - Icon-only buttons without ARIA labels
 - No mobile strategy for complex tables
 - Modals without max-height constraints
+- `min-w-*` in rem on a page wrapper
+- `whitespace-nowrap` on a phrase or a long label
+- A flex row of badges or buttons with no `flex-wrap`
+- An icon beside text without `shrink-0`
+- A page under `app/[locale]` with no `<main id="main-content">`, or one that wraps the header
+- `wrap-anywhere` (or `[overflow-wrap:anywhere]`) on a table cell
+- A width query written for the public header outside the `nav-drawer` variant
 
 ### ⚠️ Warning Signs
 - Inconsistent spacing patterns
@@ -480,7 +508,8 @@ Use this checklist when reviewing pull requests that involve responsive design c
 - ✅ All touch targets meet 44px minimum
 - ✅ No horizontal scrollbars on mobile
 - ✅ Text is readable on mobile (minimum 14px)
-- ✅ Tested at key breakpoints (375px, 768px, 1024px)
+- ✅ Tested at key breakpoints (375px, 768px, 1024px), and at 320px with Extra-large text
+- ✅ `__tests__/app/mainLandmark.test.ts` passes for a new or changed public screen
 - ✅ Keyboard navigation works
 - ✅ Focus indicators visible
 

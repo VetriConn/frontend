@@ -14,7 +14,7 @@ import {
   HiOutlineTrash,
 } from "react-icons/hi2";
 import { useSavedJobs } from "@/hooks/useSavedJobs";
-import { formatJobSalary } from "@/lib/job-display";
+import { formatJobPay } from "@/lib/job-display";
 import { AuthGuard } from "@/components/auth/AuthGuard";
 import { fieldLabel, JOB_TYPE_LABELS } from "@/lib/job-fields";
 import { PANEL_SURFACE } from "@/components/ui/panelStyles";
@@ -172,8 +172,10 @@ export default function SavedJobsPage() {
   // before it hands it over, so the fallback here never produced one.
   const savedJobs: SavedJob[] = data.map((job) => {
     // Shared rules from lib/job-display: salary_text first, so a scraped
-    // listing shows its real "$18.50 hourly" instead of "Competitive".
-    const salary = formatJobSalary(job) ?? "Competitive";
+    // listing shows its real "$18.50 hourly", and an unpaid volunteer role
+    // reads "Volunteer, unpaid". "Competitive" is left for a listing that
+    // states nothing about pay at all.
+    const salary = formatJobPay(job) ?? "Competitive";
 
     return {
       id: job.id || job._id,

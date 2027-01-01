@@ -8,7 +8,7 @@ import {
 } from "react-icons/hi2";
 import clsx from "clsx";
 import { getTranslations, setRequestLocale } from "next-intl/server";
-import { Link } from "@/i18n/navigation";
+import { Link, redirect } from "@/i18n/navigation";
 import { resolveLocale } from "@/i18n/params";
 import { Header } from "@/components/ui/Header";
 import Footer from "@/components/ui/Footer";
@@ -33,10 +33,10 @@ import {
 } from "@/types/event";
 import { EVENT_CATEGORY_KEYS, EVENT_FORMAT_KEYS } from "@/lib/event-fields";
 import {
-  formatEventDate,
-  formatEventTime,
-  timeZoneAbbreviation,
+  eventRangeParts,
+  type EventRangeTranslator,
 } from "@/lib/event-datetime";
+import { lastPageWhenPastEnd, parsePageParam } from "@/lib/list-pagination";
 import { localeTags, type Locale } from "@/i18n/routing";
 import { localizedRegionName, regionsFor } from "@/lib/regions";
 import EventFilterBar from "./EventFilterBar";
@@ -119,6 +119,16 @@ function pageHref(
  * not interchangeable: a Toronto career fair reads 6:00 p.m. to somebody in
  * Vancouver, because that is the hour they would turn up at, but the month
  * reads "juillet" to a French visitor.
+ *
+ * The line itself comes from eventRangeParts, the rule the event's own page
+ * uses, so an event that ends on a later day shows both dates here too. The
+ * card used to print the start date and two clock times, which made a
+ * three-day event read as starting and ending at the same moment.
+ *
+ * The title is held to three lines and may break inside a word. A title can
+ * be 200 characters, and one long slash-joined word ran straight out of the
+ * card on a phone. Only the painting is cut: the whole title is still the
+ * link's text, so it is still the link's accessible name.
  */
 function EventCard({
   event,
@@ -126,7 +136,7 @@ function EventCard({
   categoryLabel,
   formatLabel,
   provinceLabel,
-  separator,
+  t,
 }: {
   event: EventRecord;
   locale: Locale;
@@ -134,13 +144,16 @@ function EventCard({
   formatLabel: string;
   /** Already in the reader's language, like the two labels above it. */
   provinceLabel: string;
-  separator: string;
+  /** The Events translator: eventRangeParts picks the words of the range. */
+  t: EventRangeTranslator;
 }) {
-  const tag = localeTags[locale];
-  const date = formatEventDate(event.starts_at, event.timezone, tag);
-  const from = formatEventTime(event.starts_at, event.timezone, tag);
-  const until = formatEventTime(event.ends_at, event.timezone, tag);
-  const zone = timeZoneAbbreviation(event.starts_at, event.timezone, tag);
+  const when = eventRangeParts(
+    event.starts_at,
+    event.ends_at,
+    event.timezone,
+    t,
+    localeTags[locale],
+  );
   const whenId = `event-${event._id}-when`;
 
   /*
@@ -163,27 +176,28 @@ function EventCard({
         "group relative p-4 md:p-6 h-full flex flex-col",
       )}
     >
-      <p id={whenId} className="flex items-start gap-2 text-sm mb-2">
-        <HiOutlineCalendarDays
-          className={clsx(CARD_META_ICON, "mt-0.5")}
-          aria-hidden="true"
-        />
-        <span>
-          <span className="font-semibold text-gray-900">{date}</span>
-          {from && until && (
-            <span className="text-gray-600">
-              {", "}
-              {from} {separator} {until}
-              {zone ? ` ${zone}` : ""}
-            </span>
-          )}
-        </span>
-      </p>
+      {when && (
+        <p id={whenId} className="flex items-start gap-2 text-sm mb-2">
+          <HiOutlineCalendarDays
+            className={clsx(CARD_META_ICON, "mt-0.5")}
+            aria-hidden="true"
+          />
+          <span>
+            <span className="font-semibold text-gray-900">{when.lead}</span>
+            <span className="text-gray-600">{when.rest}</span>
+          </span>
+        </p>
+      )}
 
-      <h3 className={clsx(CARD_TITLE, "text-lg md:text-xl mb-3")}>
+      <h3
+        className={clsx(
+          CARD_TITLE,
+          "text-lg md:text-xl mb-3 line-clamp-3 wrap-anywhere",
+        )}
+      >
         <Link
           href={`/events/${event._id}`}
-          aria-describedby={whenId}
+          aria-describedby={when ? whenId : undefined}
           // The card draws the focus ring (CARD_FOCUS_WITHIN), so the link
           // itself stays quiet rather than drawing a second one inside it.
           // outline-hidden, not outline-none: it leaves a transparent outline,
@@ -249,7 +263,7 @@ export default async function EventsPage({
   const format = asFormat(query.format);
   const province = asProvince(query.province);
   const city = query.city?.trim() || undefined;
-  const page = Math.max(1, Number(query.page) || 1);
+  const page = parsePageParam(query.page);
 
   let result: EventsPage = { events: [] };
   let fetchFailed = false;
@@ -281,6 +295,15 @@ export default async function EventsPage({
     city,
   };
   const filtered = Boolean(category || format || province || city);
+
+  // A page number past the end, from an old bookmark or a search result that
+  // outlived the events it listed, goes to the last page that has any. It
+  // used to render the "no events" copy under a count that said otherwise,
+  // with no pager to get back by.
+  const lastPage = lastPageWhenPastEnd(page, totalItems, totalPages);
+  if (lastPage !== null) {
+    redirect({ href: pageHref(lastPage, activeFilters), locale });
+  }
 
   return (
     <div className="min-h-screen flex flex-col bg-gray-50">
@@ -346,7 +369,7 @@ export default async function EventsPage({
                     "Canada",
                     event.state_province,
                   )}
-                  separator={t("timeSeparator")}
+                  t={t}
                 />
               </div>
             ))}

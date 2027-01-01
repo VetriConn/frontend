@@ -60,10 +60,16 @@ export function RootShell({
             the size they rejected. It carried its own copy of the old route
             gate; the gate is gone from both places at once, since a copy
             that drifts from hooks/useAccessibility is a flash of the wrong
-            layout on exactly the routes that differ. */}
+            layout on exactly the routes that differ.
+
+            It also names the size in data-text-size, as the provider does
+            once it has mounted. A stylesheet cannot read a font size, and
+            the public header needs to know the setting before first paint
+            to decide between its row and its drawer (the nav-drawer variant
+            in app/globals.css). */}
         <script
           dangerouslySetInnerHTML={{
-            __html: `(function(){try{var s=JSON.parse(localStorage.getItem('vetriconn-accessibility')||'{}');if(s.highContrast)document.documentElement.classList.add('high-contrast');if(s.textSize&&s.textSize!=='normal'){var m={'large':'112%','extra-large':'125%'};if(m[s.textSize])document.documentElement.style.fontSize=m[s.textSize]}}catch(e){}})();`,
+            __html: `(function(){try{var s=JSON.parse(localStorage.getItem('vetriconn-accessibility')||'{}');if(s.highContrast)document.documentElement.classList.add('high-contrast');if(s.textSize&&s.textSize!=='normal'){var m={'large':'112%','extra-large':'125%'};if(m[s.textSize]){document.documentElement.style.fontSize=m[s.textSize];document.documentElement.setAttribute('data-text-size',s.textSize)}}}catch(e){}})();`,
           }}
         />
       </head>

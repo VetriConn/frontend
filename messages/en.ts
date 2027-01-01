@@ -73,6 +73,129 @@ const en = {
     YT: "Yukon",
   },
 
+  /**
+   * The job vocabularies, by the code the API stores.
+   *
+   * A vocabulary namespace like Provinces above, and the same exception to
+   * the one-namespace-per-surface rule for the same reason: the job board,
+   * the job page and the application form all name these values, and a name
+   * that differed between them would be the same bug three times.
+   *
+   * One section per vocabulary in lib/job-fields.ts, and inside a section the
+   * keys ARE that vocabulary's codes, so there is no table mapping one to the
+   * other and nothing to keep in step. localizedFieldLabel in that file calls
+   * t("jobType.full-time") straight through; a code with no entry here is a
+   * type error there rather than a MISSING_MESSAGE on the page.
+   *
+   * The codes themselves never move: they are the wire contract the API
+   * validates a posting against, and the backend holds the same lists in
+   * src/constants/jobFields.ts. Only the words below are copy.
+   *
+   * The English words are the ones the *_LABELS tables in lib/job-fields.ts
+   * keep for the English-only dashboard and admin console, which read those
+   * tables directly. __tests__/copy/jobFieldCatalogue.test.ts fails if the two
+   * drift apart, or if a section gains a key that is not a code.
+   */
+  JobFields: {
+    jobType: {
+      "full-time": "Full-time",
+      "part-time": "Part-time",
+      contract: "Contract",
+      temporary: "Temporary",
+      internship: "Internship",
+      casual: "Casual",
+      seasonal: "Seasonal",
+    },
+    workArrangement: {
+      onsite: "On-site",
+      remote: "Remote",
+      hybrid: "Hybrid",
+    },
+    experienceLevel: {
+      entry: "Entry level",
+      mid: "Mid level",
+      senior: "Senior level",
+      lead: "Lead",
+      executive: "Executive",
+    },
+    physicalDemands: {
+      none: "No physical demands",
+      light: "Light - mostly seated or standing",
+      moderate: "Moderate - some lifting or movement",
+      heavy: "Heavy - regular physical activity",
+    },
+    workSchedule: {
+      "standard-hours": "Standard business hours",
+      flexible: "Flexible hours",
+      "shift-based": "Shift work",
+      weekdays: "Weekdays",
+      weekends: "Weekends",
+    },
+    securityClearance: {
+      none: "Not required",
+      reliability: "Reliability Status",
+      secret: "Secret (Level II)",
+      "top-secret": "Top Secret (Level III)",
+    },
+    minQualification: {
+      none: "No formal requirement",
+      "high-school": "Secondary school",
+      apprenticeship: "Registered apprenticeship / trade certificate",
+      college: "College or CEGEP diploma",
+      bachelor: "Bachelor's degree",
+      postgrad: "Master's or Doctorate",
+    },
+    language: {
+      english: "English",
+      french: "French",
+      spanish: "Spanish",
+      mandarin: "Mandarin",
+      cantonese: "Cantonese",
+      punjabi: "Punjabi",
+      arabic: "Arabic",
+      tagalog: "Tagalog",
+      other: "Other",
+    },
+    industry: {
+      "skilled-trades": "Skilled Trades",
+      healthcare: "Healthcare",
+      "driving-logistics": "Driving & Logistics",
+      retail: "Retail",
+      "food-service": "Food Service",
+      security: "Security",
+      administration: "Administration",
+      education: "Education",
+      hospitality: "Hospitality",
+      "cleaning-maintenance": "Cleaning & Maintenance",
+      agriculture: "Agriculture",
+      manufacturing: "Manufacturing",
+      technology: "Technology",
+      finance: "Finance",
+      construction: "Construction",
+      "customer-service": "Customer Service",
+      childcare: "Childcare",
+      "creative-design": "Creative & Design",
+    },
+    benefit: {
+      health: "Health / Medical",
+      dental: "Dental",
+      vision: "Vision",
+      "life-insurance": "Life insurance",
+      disability: "Disability insurance",
+      pension: "RRSP / pension matching",
+      vacation: "Paid vacation",
+      "sick-leave": "Paid sick leave",
+      "paid-overtime": "Paid overtime",
+      bonus: "Performance bonus",
+      "flexible-hours": "Flexible hours",
+      travel: "Travel / mileage",
+      discount: "Employee discount",
+      wellness: "Wellness / gym",
+      training: "Training & development",
+      relocation: "Relocation assistance",
+    },
+  },
+
   /** The public header and footer. */
   Nav: {
     homeAriaLabel: "Vetriconn home",
@@ -543,6 +666,32 @@ const en = {
     payFilterPaid: "Paid roles",
     payFilterVolunteer: "Volunteer",
     volunteerBadge: "Volunteer, unpaid",
+    /**
+     * How a pay figure is written out, on the board and on the job page.
+     * lib/job-display.ts localizedJobSalary puts these together.
+     *
+     * {value} is a number already grouped and punctuated for the reader's
+     * language, and {currency} is the stored code, such as CAD. The three
+     * amount shapes exist because the dollar sign leads the figure in English
+     * and follows it in French. {min}, {max}, {amount} and {pay} are pieces
+     * built from the phrases above them.
+     *
+     * A listing's own pay wording, such as a scraped "$18.50 hourly", is
+     * printed as it arrived and does not pass through here.
+     */
+    pay: {
+      amount: "${value}",
+      amountThousands: "${value}K",
+      amountWithCurrency: "${value} {currency}",
+      range: "{min} to {max}",
+      from: "From {amount}",
+      upTo: "Up to {amount}",
+      /** The short line states its basis. */
+      perHour: "{pay}/hour",
+      perYear: "{pay}/year",
+      /** The long line marks an hourly rate and leaves a yearly one plain. */
+      hourly: "{pay} hourly",
+    },
     searchingMore:
       "We're checking more sources for this search. New listings will appear when you refresh, or search again in a moment.",
 
@@ -584,6 +733,402 @@ const en = {
     metaNotFoundTitle: "Job not found",
     metaNotFoundDescription:
       "The job you're looking for doesn't exist or has been removed.",
+
+    /*
+      Everything from here down is the body of the page,
+      components/ui/JobDescriptor.tsx. The names of the job vocabularies
+      (job type, work arrangement, benefits and so on) are not here: they are
+      in JobFields, which the board reads too. The unpaid statement and the
+      location fallback are Jobs.volunteerBadge and Jobs.locationFallback,
+      for the same reason.
+    */
+    breadcrumbLabel: "Breadcrumb",
+    breadcrumbJobs: "Jobs",
+    /** The breadcrumb's middle step, for a listing that states no industry. */
+    categoryFallback: "General",
+
+    /** Under the company name. {source} is the board's own name, as is. */
+    listedVia: "Listed via {source}",
+    /** The same line for an aggregated listing that names no board. */
+    listedViaExternal: "Listed via an external job board",
+    trustedEmployer: "Trusted employer",
+    /*
+      The date chip under the title. {date} is the day the listing's record
+      was created here, already written out in the reader's language. An
+      absolute date and never "3 days ago": the page is cached, so a relative
+      age would be wrong by the time it was read.
+
+      Two phrases because the date means two things. An employer's posting
+      was posted that day. An aggregated listing was picked up from another
+      board that day, which may be well after the board published it, so it
+      says "Listed", as the attribution line above it does.
+    */
+    postedOn: "Posted {date}",
+    listedOn: "Listed {date}",
+
+    aboutHeading: "About This Role",
+    responsibilitiesHeading: "What You'll Do",
+    requirementsHeading: "What We're Looking For",
+    /** {level} is a name from JobFields.experienceLevel. */
+    experienceRequirement: "{level} experience",
+    benefitsHeading: "Benefits & Perks",
+    hiringProcessHeading: "Hiring Process",
+    /** A whole sentence per branch, for the reason given at opportunityCount. */
+    screeningNote:
+      "{count, plural, one {This role has # quick screening question you'll answer when you apply.} other {This role has # quick screening questions you'll answer when you apply.}}",
+    faqHeading: "Frequently Asked Questions",
+
+    /** The four "fit" cards. A card is lit only when the employer said so. */
+    fitHeading: "Is This Job Right for You?",
+    /** Read to a screen reader on a lit card, where a sighted reader sees a
+     *  filled heart. */
+    fitMet: "Meets this criterion",
+    /** Read to a screen reader on an unlit card, where a sighted reader sees
+     *  the card greyed out. It says the employer did not state it, which is
+     *  all the page knows: not that the job fails the criterion. */
+    fitNotStated: "Not stated for this job",
+    fitVeteranTitle: "Veteran-Friendly",
+    fitVeteranBody:
+      "This employer welcomes and values military experience in their hiring.",
+    fitReturnersTitle: "Open to Returners",
+    fitReturnersBody:
+      "A good fit if you're re-entering the workforce after a career break.",
+    fitAccessibleTitle: "Accessible & Accommodating",
+    fitAccessibleBody:
+      "Offers workplace accommodations and a physically accessible workplace.",
+    fitBenefitsTitle: "Benefits Package",
+    fitBenefitsBody: "Comes with benefits and perks beyond the base pay.",
+
+    /** The summary card beside the details: one label per row. */
+    summaryHeading: "Job Summary",
+    summaryTitle: "Job Title",
+    summaryCompany: "Company",
+    summaryLocation: "Location",
+    summaryJobType: "Job Type",
+    summaryWorkArrangement: "Work Arrangement",
+    summaryWorkSchedule: "Work Schedule",
+    summaryPhysicalDemands: "Physical Demands",
+    summaryMinEducation: "Minimum Education",
+    summarySecurityClearance: "Security Clearance",
+    summaryLanguages: "Languages",
+    summaryDriversLicence: "Driver's Licence",
+    driversLicenceRequired: "Required",
+    summaryOpenings: "Openings",
+    summaryDeadline: "Application Deadline",
+    summaryStartDate: "Expected Start",
+    summaryPayRange: "Pay Range",
+    /** The pay row's label on an unpaid role, where there is no range. */
+    summaryPay: "Pay",
+
+    externalApplyNote:
+      "You'll complete your application on the employer's website.",
+    signInToApply: "Sign in to apply",
+    ownListing: "You posted this job",
+    applyNow: "Apply Now",
+    alreadyApplied: "Already Applied",
+    continueDraft: "Continue Draft Application",
+    applyForJob: "Apply for this Job",
+    saving: "Saving...",
+    jobSaved: "Job Saved",
+    saveJob: "Save Job",
+    saveFailedTitle: "Couldn't save this job",
+    saveFailedBody: "Please try again in a moment.",
+    profileTip:
+      "Complete your profile to increase your chances of getting hired",
+  },
+
+  /**
+   * Applying for a job: app/[locale]/jobs/[id]/apply. A signed-in screen, but
+   * it lives under the locale segment and is reached from the public job
+   * page, so a French reader arrives on it in French.
+   */
+  JobApply: {
+    redirectingToSignIn: "Taking you to sign in...",
+    externalHeading: "Apply on the employer's website",
+    externalBody:
+      "This role uses the employer's own application process. We'll take you there to finish applying.",
+    externalContinue: "Continue to Application",
+    backToJob: "Back to job details",
+    unavailableHeading: "This job is no longer available",
+    unavailableBody:
+      "The listing was filled or removed. If you had a draft here, we've cleared it.",
+  },
+
+  /**
+   * The application form itself: components/pages/jobs/JobApplicationForm.tsx
+   * with its review pane (ApplicationReview) and its screening questions
+   * (ScreeningQuestionField). JobApply above is the screen around it.
+   *
+   * What is NOT here, because it is not ours to word: the job title, the
+   * company, the employer's skills and screening questions, anything the
+   * applicant typed, and a sentence the API answers with, which is shown as
+   * it arrived.
+   *
+   * Three small vocabularies are nested at the end (schedule, workLocation,
+   * fallbackSkills). What is stored and sent to the employer for each of them
+   * is unchanged and is never one of these words: the two dropdowns store a
+   * code, which is the key here, and a fallback skill is sent as the English
+   * name it has always been sent as, whichever language it was picked in.
+   */
+  JobApplyForm: {
+    heading: "Submit Your Application",
+    intro:
+      "Take your time filling out each section. We've pre-filled some information from your profile to save you time.",
+
+    /** Section 1, and the two-up contact fields in it. */
+    contactTitle: "Personal Information",
+    contactSubtitle: "Please verify your contact details are correct.",
+    fullNameLabel: "Full Name",
+    fullNameHelp:
+      "As it appears on your ID, so an employer can match it to your references.",
+    fullNamePlaceholder: "Your full name",
+    emailLabel: "Email Address",
+    emailHelp: "Where the employer replies. Check it carefully.",
+    /** Shows the shape of an address. Not a real one in either language. */
+    emailPlaceholder: "your@email.com",
+    phoneLabel: "Phone Number",
+    phoneHelp: "We only use this to contact you about this application.",
+    /** Read to a screen reader as the name of the country picker. */
+    phoneCountryLabel: "Phone number country",
+    websiteLabel: "Personal Website",
+    websiteHelp: "Your home page, blog or company site.",
+    websitePlaceholder: "example.com",
+    portfolioLabel: "Portfolio URL",
+    portfolioHelp: "Only shared with this employer.",
+    portfolioPlaceholder: "dribbble.com/yourname",
+    /** The badge beside a field that arrived filled in. */
+    fromProfile: "From your profile",
+    /*
+      Read to a screen reader after the label of a required field and after a
+      required screening question, in place of the asterisk a sighted reader
+      sees.
+    */
+    requiredMark: "(required)",
+
+    /** Section 2. */
+    experienceTitle: "Work Experience & Skills",
+    experienceSubtitle: "Tell us about your relevant experience and skills.",
+    experienceLabel: "Describe Your Relevant Experience",
+    experiencePlaceholder: "Share your experience related to this role...",
+    experienceHelp:
+      "What you have done, and where. The letter below is for why this role.",
+    /*
+      The sentence the experience box opens with when the profile states both
+      facts, written by experienceOpener in lib/application-prefill.ts. It is
+      sent to the employer as the applicant's own words if they leave it, so
+      it is a whole sentence in the language they are applying in.
+
+      {span} is the key lib/profile-options.ts files the profile's span of
+      experience under (EXPERIENCE_LEVEL_KEYS), and each branch spells that
+      span as it reads inside a sentence, which is not always how it reads in
+      the sign-up dropdown: the French dropdown says "Plus de 20 ans", with a
+      capital. A profile holding anything else takes the last branch and
+      prints {years}, its own text. {role} is the job title as typed.
+      __tests__/lib/application-prefill.test.ts fails if the French message
+      loses a span's branch, which is where it would show: the last branch
+      prints the stored English text into a French sentence.
+    */
+    experienceOpener:
+      "I have {span, select, experience0to2 {0 to 2 years} experience3to5 {3 to 5 years} experience6to10 {6 to 10 years} experience11to15 {11 to 15 years} experience16to20 {16 to 20 years} experience20plus {20+ years} other {{years}}} of experience as a {role}.",
+    coverLetterLabel: "Cover Letter",
+    coverLetterPlaceholder: "Why this role, and why you…",
+    coverLetterHelp:
+      "Optional, and the part most employers read first. A short paragraph is plenty.",
+    skillsLabel: "Select your skills",
+    /** Over the employer's own list of skills. */
+    skillsHintEmployer:
+      "These are the skills the employer listed - pick the ones you have.",
+    /** Over the fallback list, when the posting states no skills. */
+    skillsHintGeneric: "Choose any skills that apply to you.",
+    /** Read to a screen reader as the name of the box below the chips. */
+    addSkillLabel: "Add a skill that is not listed",
+    addSkillPlaceholder: "Add a skill that isn't listed",
+    addSkillButton: "Add",
+
+    /** Section 3. */
+    availabilityTitle: "Availability & Preferences",
+    availabilitySubtitle:
+      "Let us know when you can start and your schedule preferences.",
+    startDateLabel: "Earliest Start Date",
+    startDateHint: "When would you be available to begin work?",
+    startDatePlaceholder: "Select a date...",
+    scheduleLabel: "Preferred Schedule",
+    workLocationLabel: "Work Location Preference",
+    /*
+      The first row of both dropdowns, and so what each one reads until a
+      choice is made: the way back to no answer. The form used to hand each
+      dropdown a placeholder of its own as well ("Select a schedule", "Select
+      a preference"). Neither was ever drawn, because this row is the one
+      selected while nothing is chosen, so they are not in the catalogue.
+    */
+    noPreferenceSelected: "Select your preference...",
+
+    /** Section 4. "Resume" and "résumé" are both as the form has them. */
+    resumeTitle: "Upload Your Resume",
+    resumeSubtitle:
+      "Share your resume so we can learn more about your background.",
+    resumeFromProfile: "Use a résumé from your profile",
+    /** {date} is the day the document was uploaded, already written out. */
+    resumeAdded: "Added {date}",
+    resumeUploadInstead: "Upload a different one instead",
+    /** The accessible name of the cross beside an attached file. */
+    resumeRemove: "Remove file",
+    resumeChooseDifferent: "Choose a different file",
+    resumeDropTitle: "Drag and drop your resume here",
+    resumeDropBrowse: "or click to browse your files",
+    /** {megabytes} is the limit itself, MAX_RESUME_MEGABYTES in the form. */
+    resumeMaxSize: "Max {megabytes, number}MB",
+    resumeWrongType:
+      "Please upload a PDF or Word document (.pdf, .doc, .docx)",
+    resumeTooLarge: "File size must be under {megabytes, number}MB",
+    /*
+      The size printed under an attached file. {size} is the figure, already
+      written with the reader's decimal mark. French counts in octets, so the
+      unit is copy and not a constant.
+    */
+    fileSizeBytes: "{size} B",
+    fileSizeKilobytes: "{size} KB",
+    fileSizeMegabytes: "{size} MB",
+
+    /** Section 5, drawn only when the employer asks something. */
+    screeningTitle: "Screening Questions",
+    screeningSubtitle: "A few quick questions from the employer.",
+    screeningAnswerPlaceholder: "Type your answer...",
+    /*
+      The two answers to a yes or no question. Lower case on purpose: the chip
+      capitalises them on screen, as it always has, and the review pane prints
+      them as they are. What is stored is the code, "yes" or "no".
+    */
+    screeningYes: "yes",
+    screeningNo: "no",
+
+    /** The last section, which is optional and never counted. */
+    extraTitle: "Additional Information",
+    extraSubtitle: "Optional: Share anything else you'd like us to know.",
+    extraLabel: "Is there anything else you'd like to share with us?",
+    extraPlaceholder: "Type your response here...",
+    extraHint:
+      "This could include availability constraints, accommodation needs, or additional qualifications.",
+
+    /** Under the sections: the notice, then the buttons. */
+    reviewNoticeTitle: "Please Review Your Information",
+    reviewNoticeBody:
+      "Before submitting, take a moment to review your responses. Once submitted, you may not be able to make changes.",
+    reviewAndSubmit: "Review & Submit",
+    submitting: "Submitting...",
+    submit: "Submit Application",
+    backToEditing: "Back to editing",
+    saveDraft: "Save and Finish Later",
+
+    /** The card beside the form. */
+    applyingForRole: "You're applying for this role.",
+    progressHeading: "Application Progress",
+    /** A whole sentence per branch, for the reason given at opportunityCount. */
+    progressCount:
+      "{total, plural, one {{completed, number} of # section completed} other {{completed, number} of # sections completed}}",
+
+    /** The review pane: a heading per group, then a label per row. */
+    reviewContactTitle: "Personal information",
+    reviewExperienceTitle: "Experience and skills",
+    reviewAvailabilityTitle: "Availability",
+    reviewResumeTitle: "Résumé",
+    reviewScreeningTitle: "Screening questions",
+    reviewExtraTitle: "Additional information",
+    reviewFullName: "Full name",
+    reviewEmail: "Email address",
+    reviewPhone: "Phone number",
+    reviewWebsite: "Personal website",
+    reviewPortfolio: "Portfolio URL",
+    reviewExperience: "Relevant experience",
+    reviewCoverLetter: "Cover letter",
+    reviewSkills: "Skills",
+    reviewStartDate: "Earliest start",
+    reviewSchedule: "Preferred schedule",
+    reviewWorkLocation: "Work location",
+    reviewAttached: "Attached",
+    reviewExtra: "Anything else",
+    /** Printed for a skipped answer, so the row is not simply missing. */
+    reviewNoAnswer: "No answer",
+    /*
+      The button on each group. <hidden> is read to a screen reader and not
+      drawn, so four buttons are not four identical "Edit"s. {section} is the
+      group's own heading, one of the six above.
+    */
+    reviewEdit: "Edit<hidden> {section}</hidden>",
+
+    /*
+      Notices. When the API refuses a submission, or refuses a draft for a
+      reason saving again cannot change (already applied, their own posting,
+      a listing applied to elsewhere, a job that is gone), the body is the
+      API's own sentence and none of these.
+    */
+    toastScreeningTitle: "Answer the required questions",
+    toastScreeningBody:
+      "Some screening questions are required before you can apply.",
+    toastContactTitle: "Add your contact details",
+    toastContactBody:
+      "Your name, email, and phone number are needed so the employer can reach you.",
+    toastSubmitFailedTitle: "Your application wasn't submitted",
+    /** Only when the failure came with no sentence of its own. */
+    toastSubmitFailedBody: "Something went wrong. Please try again.",
+    toastDraftSavedTitle: "Draft saved",
+    toastDraftSavedBody: "You can continue this application later.",
+    toastDraftFailedTitle: "Save failed",
+    /** For a dropped connection or a server fault, where trying again helps. */
+    toastDraftFailedBody: "Couldn't save draft. Please try again.",
+
+    /*
+      The screen after a successful send. Three lines make one sentence:
+      successFor, then the job title on its own line as the employer wrote
+      it, then successAtCompany.
+    */
+    successHeading: "Application Submitted Successfully",
+    successFor: "Your application for",
+    successAtCompany: "at {company}",
+    successBody:
+      "We've sent it to the employer. They will review it and contact you if you're a good match. This usually takes 3 to 5 business days.",
+    successBrowse: "Browse More Jobs",
+    successApplied: "View Applied Jobs",
+    successTip:
+      "<b>Tip:</b> Check your email inbox for a confirmation. Don't forget to check your spam folder too.",
+
+    /** Preferred schedule, by the code the application stores. */
+    schedule: {
+      "full-time": "Full-Time",
+      "part-time": "Part-Time",
+      flexible: "Flexible Hours",
+      "shift-work": "Shift Work",
+      weekdays: "Weekdays Only",
+      weekends: "Weekends Available",
+    },
+    /** Work location preference, by the code the application stores. */
+    workLocation: {
+      "on-site": "On-site",
+      remote: "Remote",
+      hybrid: "Hybrid",
+      "no-preference": "No Preference",
+    },
+    /*
+      The skills offered when a posting lists none of its own. The English
+      names here are also what an application carries, in either language:
+      FALLBACK_SKILLS in the form holds the same twelve, and
+      __tests__/components/jobs/applicationFormCopy.test.tsx fails if the two
+      drift apart.
+    */
+    fallbackSkills: {
+      customerService: "Customer Service",
+      phoneCommunication: "Phone Communication",
+      problemSolving: "Problem Solving",
+      dataEntry: "Data Entry",
+      microsoftOffice: "Microsoft Office",
+      teamCollaboration: "Team Collaboration",
+      leadership: "Leadership",
+      projectManagement: "Project Management",
+      timeManagement: "Time Management",
+      technicalWriting: "Technical Writing",
+      publicSpeaking: "Public Speaking",
+      analyticalThinking: "Analytical Thinking",
+    },
   },
 
   /**
@@ -622,6 +1167,11 @@ const en = {
     cityPlaceholder: "Search by city",
     cityAriaLabel: "Search events by city",
     searchSubmit: "Search",
+    // Shown only where scripts are off, in a <noscript>. The dropdowns are
+    // custom controls and do nothing without JavaScript; the city search is
+    // a plain form and carries on working.
+    filtersNeedScript:
+      "The filters need JavaScript, which is turned off in your browser. Searching by city still works.",
 
     whenUpcoming: "Coming up",
     whenPast: "Already happened",
@@ -645,6 +1195,14 @@ const en = {
       announces "6:00 p.m. 9:00 p.m.".
     */
     timeSeparator: "to",
+    /*
+      Both ends of an event that finishes on a later day. {start} and {end}
+      are each a whole date and time, already in the reader's language:
+      "Monday, March 1, 2027 at 6:00 p.m. to Thursday, March 4, 2027 at
+      5:00 p.m.". A phrase of its own and not the separator above, because a
+      language may need a word in front of the start as well.
+    */
+    dateRange: "{start} to {end}",
 
     emptyNone: "No events on the calendar yet",
     emptyNoneBody:
@@ -913,6 +1471,32 @@ const en = {
     createFreeAccountNote: "It only takes a few minutes to get started",
     trustSecure: "Secure login",
     trustPrivacy: "Privacy protected",
+
+    /**
+     * The second step of signing in, for an account with two-factor
+     * authentication: components/security/TwoFactorChallengeDialog.tsx.
+     */
+    twoFactorTitle: "Two-factor verification",
+    twoFactorRecoveryTitle: "Enter recovery code",
+    /** {email} is the address being signed in with, as typed. */
+    twoFactorSigningInAs: "Signing in as {email}",
+    twoFactorSubtitle: "Secure account access",
+    twoFactorClose: "Close",
+    twoFactorCodeLabel: "Authentication code",
+    twoFactorRecoveryLabel: "Backup recovery code",
+    twoFactorCodeHelp:
+      "Open the authenticator app on your mobile device to view your temporary 6-digit verification code.",
+    twoFactorRecoveryHelp:
+      "Enter one of the 10 backup codes generated during 2FA setup. Each recovery code can only be used once.",
+    twoFactorCodeInvalid: "Please enter a valid 6-digit authentication code.",
+    twoFactorRecoveryInvalid:
+      "Please enter a valid recovery code (minimum 8 characters).",
+    twoFactorFailed: "Verification failed. Please try again.",
+    twoFactorUseApp: "Use authenticator app",
+    twoFactorUseRecovery: "Use a recovery code",
+    twoFactorCancel: "Cancel",
+    twoFactorVerifying: "Verifying...",
+    twoFactorVerify: "Verify",
     checkDetailsTitle: "Check your details",
     checkDetailsBody: "Please fix the errors and try again",
     loginFailedTitle: "Sign-in failed",
@@ -962,6 +1546,19 @@ const en = {
     pwNeedsLower: "Password needs one lowercase letter",
     pwNeedsNumber: "Password needs one number",
     pwMismatch: "Passwords do not match",
+
+    /**
+     * The checklist under a new password, and the button that shows or hides
+     * what was typed: components/ui/PasswordField.tsx. The rules above are
+     * what a broken one answers with; these are the same four as a list the
+     * reader ticks off while typing.
+     */
+    pwRuleLength: "At least 8 characters",
+    pwRuleUpper: "At least one uppercase letter",
+    pwRuleLower: "At least one lowercase letter",
+    pwRuleNumber: "At least one number",
+    pwShow: "Show password",
+    pwHide: "Hide password",
   },
 
   /**
@@ -993,6 +1590,10 @@ const en = {
     emailAddress: "Email address",
     emailAddressPlaceholder: "Enter your email address",
     emailTaken: "An account with this email already exists",
+    /** Under the email field, while the address is being looked up. */
+    emailChecking: "Checking availability...",
+    /** The way out when the address already has an account. */
+    signInInstead: "Sign in instead",
     password: "Password",
     passwordPlaceholder: "Create a password",
     confirmPassword: "Confirm password",
@@ -1028,6 +1629,32 @@ const en = {
     industryHelper: "What area do you have the most experience in?",
     yearsOfExperience: "Years of experience",
     yearsOfExperiencePlaceholder: "Select your experience level",
+    /**
+     * The names of the two lists the step offers. The stored values are in
+     * lib/profile-options.ts, which maps each one to its key here; the
+     * dashboard reads that file's own English labels.
+     */
+    industryGovernment: "Government & Public Administration",
+    industryDefence: "Defence & Military",
+    industryHealthcare: "Healthcare & Medical",
+    industryInformationTechnology: "Information Technology",
+    industryEngineering: "Engineering",
+    industryLogistics: "Logistics & Supply Chain",
+    industryEducation: "Education & Training",
+    industryConstruction: "Construction & Trades",
+    industryFinance: "Finance & Accounting",
+    industryLawEnforcement: "Law Enforcement & Security",
+    industryTransportation: "Transportation",
+    industryTelecommunications: "Telecommunications",
+    industryManufacturing: "Manufacturing",
+    industryNonProfit: "Non-profit & Community",
+    industryOther: "Other",
+    experience0to2: "0 to 2 years",
+    experience3to5: "3 to 5 years",
+    experience6to10: "6 to 10 years",
+    experience11to15: "11 to 15 years",
+    experience16to20: "16 to 20 years",
+    experience20plus: "20+ years",
 
     // Submission
     createFailedTitle: "Couldn't create your account",

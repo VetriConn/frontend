@@ -1,9 +1,7 @@
-import useSWR, { mutate as globalMutate } from "swr";
+import useSWR from "swr";
 import {
   adminListMembers,
   adminGetMember,
-  adminSuspendMember,
-  adminReinstateMember,
   type AdminMember,
   adminMemberCounts,
 } from "@/lib/api/admin";
@@ -75,40 +73,10 @@ export function useAdminMemberDetail(userId: string | undefined) {
   return { member: data ?? null, isLoading, error, mutate };
 }
 
-/**
- * Drop every cached view of the member list after a standing change.
- *
- * The detail page refetches its own key, but the list and the summary cards
- * are keyed separately and nothing else touches them, so navigating back
- * showed the old status. Global revalidation rather than a targeted patch:
- * the list is paginated, the suspended member can sit on any page, and the
- * count cards are server-aggregated.
- */
-async function revalidateMemberViews(): Promise<void> {
-  await globalMutate(
-    (key) =>
-      key === "admin-member-counts" ||
-      (Array.isArray(key) && key[0] === "admin-members"),
-    undefined,
-    { revalidate: true },
-  );
-}
-
-export async function suspendAdminUser(
-  id: string,
-  reason: string,
-): Promise<void> {
-  await adminSuspendMember(id, reason);
-  await revalidateMemberViews();
-}
-
-export async function reinstateAdminUser(
-  id: string,
-  reason?: string,
-): Promise<void> {
-  await adminReinstateMember(id, reason);
-  await revalidateMemberViews();
-}
+// Suspending and reinstating a member are not here. Both are step-up
+// protected, so they need the acting admin's credentials, and the one place
+// that sends them and refreshes the list afterwards is
+// components/pages/admin/memberStanding.ts.
 
 /** Member counts for the users page's summary cards. */
 export function useAdminMemberCounts() {

@@ -51,6 +51,8 @@ import KebabMenu, { type KebabAction } from "./KebabMenu";
 import InviteAdminDialog from "./InviteAdminDialog";
 import ChangeAdminRoleDialog from "./ChangeAdminRoleDialog";
 import StepUpDialog, { type StepUpCreds } from "./StepUpDialog";
+import { stepUpRefusal, type StepUpRefusal } from "./StepUpFields";
+import { isApiStatus } from "@/lib/api/client";
 import { useToaster } from "@/components/ui/Toaster";
 import { useUserProfile } from "@/hooks/useUserProfile";
 import { isSuperAdmin } from "@/lib/admin-permissions";
@@ -66,6 +68,23 @@ const formatRelative = (iso?: string) => (iso ? formatRelativeTime(iso) : "Never
 
 type StepUpAction = { kind: "suspend" | "reinstate"; member: AdminMember };
 
+/**
+ * What a team dialog shows when the action behind it is refused: the API's
+ * own sentence when it gave one (see stepUpRefusal), and otherwise a plain
+ * line about the team.
+ *
+ * All three dialogs used to answer any failure with a toast that guessed
+ * "Check your password/2FA code and try again". The guess was wrong for an
+ * invite to an address that already has an account (409 "A user with this
+ * email already exists"), and it could not tell a mistyped code from one
+ * that had already been used.
+ */
+const teamActionError = (caught: unknown): StepUpRefusal =>
+  stepUpRefusal(
+    caught,
+    "Couldn't update the admin team. Check your connection and try again.",
+  );
+
 const AdminTeam = () => {
   const { userProfile } = useUserProfile();
   const isSuper = isSuperAdmin(userProfile);
@@ -73,24 +92,44 @@ const AdminTeam = () => {
   const { members, invites, isLoading, isError, mutate } = useAdminTeam();
   const { showToast } = useToaster();
 
+  // Each dialog keeps why its last attempt was refused, and shows it inside
+  // itself. The dialog stays open on a refusal, so the admin can correct the
+  // password or type the next code with everything else still filled in.
   const [inviteOpen, setInviteOpen] = useState(false);
   const [inviteBusy, setInviteBusy] = useState(false);
+  const [inviteRefusal, setInviteRefusal] = useState<StepUpRefusal | null>(
+    null,
+  );
 
   const [roleTarget, setRoleTarget] = useState<AdminMember | null>(null);
   const [roleBusy, setRoleBusy] = useState(false);
+  const [roleRefusal, setRoleRefusal] = useState<StepUpRefusal | null>(null);
 
   const [stepUp, setStepUp] = useState<StepUpAction | null>(null);
   const [stepUpBusy, setStepUpBusy] = useState(false);
+  const [stepUpRefusal, setStepUpRefusal] = useState<StepUpRefusal | null>(
+    null,
+  );
 
   // ─── Stats ────────────────────────────────────────────────────────────────
 
+  /*
+    Counted from the roster, so they are only numbers once the roster has
+    arrived. While it loads, and when the request fails, the hook hands back
+    empty lists, and counting those gave "Total Admins 0, Active 0, Pending
+    Invites 0, 2FA Off 0": four facts about a team nobody had been shown.
+    Unknown is a dash here, as on every other console screen.
+  */
+  const known = !isLoading && !isError;
+  const count = (value: number) => (known ? value : "-");
   const stats = {
-    total: members.length,
-    active: members.filter((m) => m.status === "active").length,
-    pendingInvites: invites.filter((i) => i.status === "pending").length,
-    twoFactorOff: members.filter(
-      (m) => m.status === "active" && !m.two_factor_enabled,
-    ).length,
+    total: count(members.length),
+    active: count(members.filter((m) => m.status === "active").length),
+    pendingInvites: count(invites.filter((i) => i.status === "pending").length),
+    twoFactorOff: count(
+      members.filter((m) => m.status === "active" && !m.two_factor_enabled)
+        .length,
+    ),
   };
 
   const superAdminCount = members.filter(
@@ -108,6 +147,7 @@ const AdminTeam = () => {
     creds: AdminStepUp,
   ) => {
     setInviteBusy(true);
+    setInviteRefusal(null);
     try {
       await inviteAdmin({ email, full_name: fullName, role }, creds);
       await mutate();
@@ -117,12 +157,14 @@ const AdminTeam = () => {
         description: `${email} will receive a one-time link.`,
       });
       setInviteOpen(false);
-    } catch {
-      showToast({
-        type: "error",
-        title: "Couldn't send invite",
-        description: "Check your password/2FA code and try again.",
-      });
+    } catch (caught) {
+      const refusal = teamActionError(caught);
+      // The invite route has one conflict: the address already has an
+      // account. The API names no field for it, so it is named here, and the
+      // dialog says it under Email, the input to correct.
+      setInviteRefusal(
+        isApiStatus(caught, 409) ? { ...refusal, field: "email" } : refusal,
+      );
     } finally {
       setInviteBusy(false);
     }
@@ -157,6 +199,7 @@ const AdminTeam = () => {
   ) => {
     if (!roleTarget) return;
     setRoleBusy(true);
+    setRoleRefusal(null);
     try {
       await changeAdminRole(roleTarget.id, role, creds);
       await mutate();
@@ -165,12 +208,8 @@ const AdminTeam = () => {
         title: `${roleTarget.full_name} is now ${ROLE_LABEL[role]}`,
       });
       setRoleTarget(null);
-    } catch {
-      showToast({
-        type: "error",
-        title: "Couldn't change role",
-        description: "Check your password/2FA code and try again.",
-      });
+    } catch (caught) {
+      setRoleRefusal(teamActionError(caught));
     } finally {
       setRoleBusy(false);
     }
@@ -179,6 +218,7 @@ const AdminTeam = () => {
   const handleStepUpConfirm = async (creds: StepUpCreds) => {
     if (!stepUp) return;
     setStepUpBusy(true);
+    setStepUpRefusal(null);
     const { member, kind } = stepUp;
     try {
       if (kind === "suspend") {
@@ -190,15 +230,29 @@ const AdminTeam = () => {
       }
       await mutate();
       setStepUp(null);
-    } catch {
-      showToast({
-        type: "error",
-        title: "Couldn't update admin",
-        description: "Check your password/2FA code and try again.",
-      });
+    } catch (caught) {
+      setStepUpRefusal(teamActionError(caught));
     } finally {
       setStepUpBusy(false);
     }
+  };
+
+  // Closing a dialog forgets its refusal, so the next one opens clean. A
+  // request in flight keeps its dialog open until it has answered.
+  const closeInvite = () => {
+    if (inviteBusy) return;
+    setInviteOpen(false);
+    setInviteRefusal(null);
+  };
+  const closeRole = () => {
+    if (roleBusy) return;
+    setRoleTarget(null);
+    setRoleRefusal(null);
+  };
+  const closeStepUp = () => {
+    if (stepUpBusy) return;
+    setStepUp(null);
+    setStepUpRefusal(null);
   };
 
   // ─── Render ───────────────────────────────────────────────────────────────
@@ -442,7 +496,8 @@ const AdminTeam = () => {
         open={inviteOpen}
         busy={inviteBusy}
         canInviteSuperAdmin={isSuper}
-        onClose={() => (inviteBusy ? null : setInviteOpen(false))}
+        error={inviteRefusal}
+        onClose={closeInvite}
         onConfirm={handleInvite}
       />
 
@@ -452,7 +507,8 @@ const AdminTeam = () => {
           busy={roleBusy}
           memberName={roleTarget.full_name}
           currentRole={roleTarget.role}
-          onClose={() => (roleBusy ? null : setRoleTarget(null))}
+          error={roleRefusal}
+          onClose={closeRole}
           onConfirm={handleRoleConfirm}
         />
       )}
@@ -480,7 +536,8 @@ const AdminTeam = () => {
           requireReason
           danger={stepUp.kind === "suspend"}
           busy={stepUpBusy}
-          onClose={() => (stepUpBusy ? null : setStepUp(null))}
+          error={stepUpRefusal}
+          onClose={closeStepUp}
           onConfirm={handleStepUpConfirm}
         />
       )}

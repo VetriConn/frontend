@@ -18,34 +18,28 @@ import DottedBox from "@/public/images/dotted_box.svg";
 import { getJobs, type JobsPage } from "@/lib/api/jobs";
 import { mapJobsResponse } from "@/lib/job-mapper";
 import { Job } from "@/types/job";
-import { formatJobSalary } from "@/lib/job-display";
 import {
-  splitDescriptionParts,
-  jobChipLabels,
   JOB_TAG_CLASS,
+  isVolunteerRole,
+  localizedJobSalary,
+  splitDescriptionParts,
 } from "@/lib/job-display";
-import { fieldLabel, EXPERIENCE_LEVEL_LABELS } from "@/lib/job-fields";
+import { localizedFieldLabel } from "@/lib/job-fields";
+import { localizedJobChipLabels } from "@/lib/job-chips";
 import { PANEL_SURFACE } from "@/components/ui/panelStyles";
-import { getTranslations, setRequestLocale } from "next-intl/server";
-import { Link } from "@/i18n/navigation";
+import { CARD_META_ICON } from "@/components/ui/cardStyles";
+import { lastPageWhenPastEnd, parsePageParam } from "@/lib/list-pagination";
+import {
+  getFormatter,
+  getTranslations,
+  setRequestLocale,
+} from "next-intl/server";
+import { Link, redirect } from "@/i18n/navigation";
 import { resolveLocale } from "@/i18n/params";
 
 const PAGE_SIZE = 20;
 
 // ── Helpers ──────────────────────────────────────────────────────────
-
-// Salary rules live in lib/job-display so every surface renders the same
-// string. This page predated that and printed the raw struct — which on a
-// scraped listing is {number: 0}, so every card read "$0 CAD" while the real
-// figure sat unused in salary_text ("$18.50 hourly").
-function formatSalary(job: Job): string {
-  return formatJobSalary(job, "full") ?? "";
-}
-
-// Experience level as a label; null when the listing does not state one.
-function getExperience(job: Job): string | null {
-  return fieldLabel(EXPERIENCE_LEVEL_LABELS, job.experience_level);
-}
 
 // What the card previews — the most concrete thing available about the role.
 // Real tasks tell a seeker what the job is; requirements are the next best
@@ -100,6 +94,23 @@ const PAY_FILTERS = [
 
 // ── Job Card ─────────────────────────────────────────────────────────
 
+/**
+ * One fact in the card's meta row: an icon and the value beside it.
+ *
+ * The value is whatever an employer typed or a feed supplied, so it may break
+ * inside a word. A company or a place written as one long word (a slash-joined
+ * name, a hyphenated town) otherwise runs past the edge of the card on a
+ * phone, and takes the page sideways with it.
+ */
+const META_ITEM = "inline-flex items-center gap-2 wrap-anywhere";
+
+/**
+ * The icon in that row. CARD_META_ICON is what keeps it square: without its
+ * shrink-0 a long value beside the icon squeezed it into an oval. From md
+ * this card runs its icons a step larger than the shared token.
+ */
+const META_ICON = `${CARD_META_ICON} md:w-5 md:h-5`;
+
 // A plain link, rendered on the server: the whole card is crawlable and
 // keyboard-operable with zero client JS (the old version was a div with a
 // click handler, which also kept every job out of the page HTML).
@@ -108,6 +119,9 @@ function JobCard({
   cardAriaLabel,
   locationFallback,
   volunteerLabel,
+  salary,
+  experience,
+  chips,
 }: {
   job: Job;
   /** Already interpolated by the caller, which holds the translator. */
@@ -115,9 +129,22 @@ function JobCard({
   locationFallback: string;
   /** Shown when the role is unpaid. The caller holds the translator. */
   volunteerLabel: string;
+  /**
+   * The pay figure, already in the reader's language, or null when the
+   * listing states none. The salary rules live in lib/job-display so every
+   * surface prints the same line; an unpaid role has no figure, and says so
+   * with the badge below.
+   */
+  salary: string | null;
+  /**
+   * The experience level and the chips, already in the reader's language.
+   * Both are names from the job vocabularies, so they come through the
+   * catalogue like every other word on the card: the caller holds that
+   * translator too. Null when the listing does not state a level.
+   */
+  experience: string | null;
+  chips: string[];
 }) {
-  const salary = formatSalary(job);
-  const experience = getExperience(job);
   const preview = cardPreview(job);
 
   return (
@@ -127,42 +154,37 @@ function JobCard({
       aria-label={cardAriaLabel}
     >
       <article className={`${PANEL_SURFACE} group p-5 sm:p-6 transition-shadow hover:shadow-md h-full`}>
-        {/* Title */}
-        <h3 className="font-semibold text-lg text-gray-900 mb-2 group-hover:text-primary transition-colors">
+        {/* Title. Held to three lines, and free to break inside a word: a
+            role can be 200 characters, and one typed as a single slash-joined
+            word ran out of the card. Only the painting is cut. The link's
+            aria-label carries the whole role, and the job's own page prints
+            it in full. */}
+        <h3 className="font-semibold text-lg text-gray-900 mb-2 group-hover:text-primary transition-colors line-clamp-3 wrap-anywhere">
           {job.role}
         </h3>
 
         {/* Meta row */}
         <div className="flex flex-wrap gap-x-4 gap-y-2 text-sm text-gray-500 mb-3">
-          <span className="inline-flex items-center gap-2">
-            <HiOutlineBuildingOffice2
-              className="w-4 h-4 md:w-5 md:h-5 text-gray-400"
-              aria-hidden="true"
-            />
+          <span className={META_ITEM}>
+            <HiOutlineBuildingOffice2 className={META_ICON} aria-hidden="true" />
             {job.company_name}
           </span>
-          <span className="inline-flex items-center gap-2">
-            <HiOutlineMapPin
-              className="w-4 h-4 md:w-5 md:h-5 text-gray-400"
-              aria-hidden="true"
-            />
+          <span className={META_ITEM}>
+            <HiOutlineMapPin className={META_ICON} aria-hidden="true" />
             {job.location || locationFallback}
           </span>
           {salary && (
-            <span className="inline-flex items-center gap-2">
+            <span className={META_ITEM}>
               <HiOutlineCurrencyDollar
-                className="w-4 h-4 md:w-5 md:h-5 text-gray-400"
+                className={META_ICON}
                 aria-hidden="true"
               />
               {salary}
             </span>
           )}
           {experience && (
-            <span className="inline-flex items-center gap-2">
-              <HiOutlineAcademicCap
-                className="w-4 h-4 md:w-5 md:h-5 text-gray-400"
-                aria-hidden="true"
-              />
+            <span className={META_ITEM}>
+              <HiOutlineAcademicCap className={META_ICON} aria-hidden="true" />
               {experience}
             </span>
           )}
@@ -171,7 +193,7 @@ function JobCard({
         {/* Unpaid roles sit on the same board as paid ones, so the card has to
             say so where it cannot be missed. Nobody should reach an
             application form and only there discover the role pays nothing. */}
-        {job.compensation?.basis === "volunteer" && (
+        {isVolunteerRole(job) && (
           <p className="mt-2.5 inline-flex items-center rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-800">
             {volunteerLabel}
           </p>
@@ -187,15 +209,13 @@ function JobCard({
         {/* Chips come from the category/type/arrangement columns, not tags, so
             gate on what actually renders - a job with a type but no category
             has empty tags yet still has chips. */}
-        {jobChipLabels(job).length > 0 && (
+        {chips.length > 0 && (
           <div className="flex flex-wrap gap-2 mt-3">
-            {jobChipLabels(job)
-              .slice(0, 3)
-              .map((chip) => (
-                <span key={chip} className={JOB_TAG_CLASS}>
-                  {chip}
-                </span>
-              ))}
+            {chips.slice(0, 3).map((chip) => (
+              <span key={chip} className={JOB_TAG_CLASS}>
+                {chip}
+              </span>
+            ))}
           </div>
         )}
       </article>
@@ -220,10 +240,14 @@ export default async function JobsPage({
 
   const t = await getTranslations("Jobs");
   const tCommon = await getTranslations("Common");
+  // The job vocabularies: experience level, industry, job type, arrangement.
+  const tField = await getTranslations("JobFields");
+  // Pay figures are grouped and punctuated the way the reader's language does.
+  const format = await getFormatter();
 
   const params = await searchParams;
   const q = params.q?.trim() || undefined;
-  const page = Math.max(1, Number(params.page) || 1);
+  const page = parsePageParam(params.page);
   // Only the two values the backend accepts. Anything else is read as no
   // filter rather than forwarded, so a hand-edited URL cannot turn a public
   // page into a 400.
@@ -244,6 +268,16 @@ export default async function JobsPage({
   const totalItems = result.pagination?.totalItems ?? jobs.length;
   const totalPages = result.pagination?.totalPages ?? 1;
   const searchingMore = result.searchingMore === true;
+
+  // A page number past the end, from an old bookmark or a search result that
+  // outlived the listings it pointed at, goes to the last page that has any.
+  // It used to render "No jobs available right now" under a count that said
+  // otherwise, beside "Page 99 of 2". Scraped listings are pruned after
+  // fourteen days, so the board's last page moves all the time.
+  const lastPage = lastPageWhenPastEnd(page, totalItems, totalPages);
+  if (lastPage !== null) {
+    redirect({ href: jobsHref({ page: lastPage, q, volunteer }), locale });
+  }
 
   return (
     <div className="min-h-screen flex flex-col bg-gray-50">
@@ -507,6 +541,13 @@ export default async function JobsPage({
                   })}
                   locationFallback={t("locationFallback")}
                   volunteerLabel={t("volunteerBadge")}
+                  salary={localizedJobSalary(t, format.number, job, "full")}
+                  experience={localizedFieldLabel(
+                    tField,
+                    "experienceLevel",
+                    job.experience_level,
+                  )}
+                  chips={localizedJobChipLabels(tField, job)}
                 />
               </div>
             ))}

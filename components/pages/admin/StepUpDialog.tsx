@@ -1,12 +1,16 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { useModalFocus } from "@/hooks/useModalFocus";
+import { MAX_REASON_LENGTH } from "@/lib/api/admin";
 import { HiOutlineShieldCheck } from "react-icons/hi2";
 import StepUpFields, {
   EMPTY_STEP_UP,
+  RefusalAlert,
+  refusalAbout,
   toStepUpCreds,
   type StepUpFieldsValue,
+  type StepUpRefusal,
 } from "./StepUpFields";
 
 export interface StepUpCreds {
@@ -15,7 +19,7 @@ export interface StepUpCreds {
   reason?: string;
 }
 
-interface StepUpDialogProps {
+export interface StepUpDialogProps {
   open: boolean;
   title: string;
   description?: string;
@@ -24,6 +28,15 @@ interface StepUpDialogProps {
   requireReason?: boolean;
   busy: boolean;
   danger?: boolean;
+  /**
+   * Why the last attempt was refused. StepUpFields shows it above the
+   * password and code inputs, and ties it to them when it is the password
+   * or the code that was refused. A wrong password is the usual one, and a
+   * toast in the corner of the screen is a long way from the field the
+   * admin has to retype. A refusal that names the reason is shown under the
+   * reason.
+   */
+  error?: StepUpRefusal | null;
   onClose: () => void;
   onConfirm: (creds: StepUpCreds) => void;
 }
@@ -41,11 +54,13 @@ const StepUpDialog = ({
   requireReason = false,
   busy,
   danger = false,
+  error,
   onClose,
   onConfirm,
 }: StepUpDialogProps) => {
   const [creds, setCreds] = useState<StepUpFieldsValue>(EMPTY_STEP_UP);
   const [reason, setReason] = useState("");
+  const reasonErrorId = useId();
 
   const panelRef = useModalFocus(open, onClose, { closeDisabled: busy });
 
@@ -60,6 +75,10 @@ const StepUpDialog = ({
 
   const reasonOk = !requireReason || reason.trim().length >= 3;
   const canSubmit = creds.password.length > 0 && reasonOk && !busy;
+  // The API checks the body before the credentials, so a reason it will not
+  // take is refused without a word about the password. That sentence goes
+  // under the reason, and the credential inputs stay as they were.
+  const reasonRefusal = requireReason ? refusalAbout(error, "reason") : null;
 
   return (
     <div
@@ -87,18 +106,33 @@ const StepUpDialog = ({
 
         <div className="px-5 py-4 space-y-3">
           {requireReason && (
-            <label className="block">
-              <span className="text-xs font-semibold text-gray-700">Reason</span>
-              <textarea
-                value={reason}
-                onChange={(e) => setReason(e.target.value)}
-                rows={3}
-                placeholder="Recorded in the audit log."
-                className="mt-1.5 w-full px-3 py-2.5 text-sm border border-gray-200 rounded-xl outline-none focus:border-primary focus:ring-2 focus:ring-primary/30 resize-none"
-              />
-            </label>
+            <div className="space-y-1.5">
+              <label className="block">
+                <span className="text-xs font-semibold text-gray-700">Reason</span>
+                <textarea
+                  value={reason}
+                  onChange={(e) => setReason(e.target.value)}
+                  rows={3}
+                  maxLength={MAX_REASON_LENGTH}
+                  placeholder="Recorded in the audit log."
+                  aria-invalid={reasonRefusal ? true : undefined}
+                  aria-describedby={reasonRefusal ? reasonErrorId : undefined}
+                  className="mt-1.5 w-full px-3 py-2.5 text-sm border border-gray-200 rounded-xl outline-none focus:border-primary focus:ring-2 focus:ring-primary/30 resize-none"
+                />
+              </label>
+              {reasonRefusal && (
+                <RefusalAlert
+                  id={reasonErrorId}
+                  message={reasonRefusal.message}
+                />
+              )}
+            </div>
           )}
-          <StepUpFields value={creds} onChange={setCreds} />
+          <StepUpFields
+            value={creds}
+            onChange={setCreds}
+            error={reasonRefusal ? null : error}
+          />
         </div>
 
         <div className="px-5 py-3 bg-gray-50 border-t border-gray-100 flex items-center justify-end gap-2">

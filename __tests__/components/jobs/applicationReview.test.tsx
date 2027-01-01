@@ -7,7 +7,14 @@
  * back through everything and trusting yourself to spot the mistake.
  */
 
-import { render, screen, within } from "@testing-library/react";
+// The pane reads its two phrases, "No answer" and the Edit button's name,
+// from the message catalogue, so it is rendered under the real provider with
+// the real catalogues.
+import {
+  renderWithIntl as render,
+  screen,
+  within,
+} from "@/test-utils/renderWithIntl";
 import userEvent from "@testing-library/user-event";
 import "@testing-library/jest-dom";
 import {
@@ -84,5 +91,34 @@ describe("ApplicationReview", () => {
     for (const btn of screen.getAllByRole("button", { name: /edit/i })) {
       expect(btn.className).toContain("min-h-[44px]");
     }
+  });
+
+  it("says its own two phrases in French, around headings it is handed", () => {
+    // The headings and labels arrive from the form already translated. What
+    // is the pane's own is the skipped-answer phrase and the button.
+    const french: ReviewGroup[] = [
+      {
+        title: "Renseignements personnels",
+        editTargetId: "section-contact",
+        fields: [
+          { label: "Nom complet", value: "Liam Neeson" },
+          { label: "Adresse du portfolio", value: "" },
+        ],
+      },
+    ];
+    render(<ApplicationReview groups={french} onEdit={() => {}} />, {
+      locale: "fr",
+    });
+
+    expect(screen.getByText("Aucune réponse")).toBeInTheDocument();
+    expect(screen.queryByText("No answer")).not.toBeInTheDocument();
+    // "Modifier" is drawn and the section's name is only read out.
+    const edit = screen.getByRole("button", {
+      name: "Modifier la section Renseignements personnels",
+    });
+    expect(within(edit).getByText("la section Renseignements personnels")).toHaveClass(
+      "sr-only",
+    );
+    expect(screen.queryByRole("button", { name: /edit/i })).toBeNull();
   });
 });

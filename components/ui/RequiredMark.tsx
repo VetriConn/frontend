@@ -12,14 +12,25 @@
  * The colour passes now, and the word goes to assistive tech while the
  * asterisk stays visual. The control itself should still carry `required` or
  * `aria-required` — this names the state, it does not enforce it.
+ *
+ * `label` is that word. It is English unless the caller passes one, which is
+ * right for the dashboard and the admin console. A form on a translated page
+ * passes the word from its own catalogue, as the application form does, so a
+ * French reader is not told "required" in English after a French label.
  */
-export function RequiredMark({ className = "ml-1" }: { className?: string }) {
+export function RequiredMark({
+  className = "ml-1",
+  label = "(required)",
+}: {
+  className?: string;
+  label?: string;
+}) {
   return (
     <>
       <span className={`text-red-700 ${className}`} aria-hidden="true">
         *
       </span>
-      <span className="sr-only"> (required)</span>
+      <span className="sr-only">{` ${label}`}</span>
     </>
   );
 }

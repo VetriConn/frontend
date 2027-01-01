@@ -1,11 +1,18 @@
 "use client";
-import { useEffect } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { removeApplicationDraft } from "@/lib/applicationDrafts";
-import Link from "next/link";
+// next/link is kept for the one destination outside the locale segment, the
+// dashboard's job search: a locale-aware link would put /fr in front of a
+// URL that has no French form. The job page and sign-in are translated
+// routes, so they go through @/i18n/navigation and a French reader stays on
+// the French site.
+import NextLink from "next/link";
 import dynamic from "next/dynamic";
+import { useParams } from "next/navigation";
+import { useTranslations } from "next-intl";
+import { Link, useRouter } from "@/i18n/navigation";
 import { useJob } from "@/hooks/useJob";
 import { useUserProfile } from "@/hooks/useUserProfile";
-import { useParams, useRouter } from "next/navigation";
 import DashboardNavbar from "@/components/ui/DashboardNavbar";
 import { getExternalApplyUrl } from "@/lib/job-display";
 import { withReturnUrl } from "@/lib/auth-redirect";
@@ -30,7 +37,31 @@ const JobApplicationForm = dynamic(
   }
 );
 
+/**
+ * The frame every state of this screen is drawn in: the navigation, then the
+ * landmark "Skip to main content" points at. The screen had no landmark in
+ * any of its five states, so the link went nowhere and a keyboard user walked
+ * the whole navigation before reaching the form.
+ *
+ * scroll-mt-24, as on every other landmark that sits under a sticky bar:
+ * following the skip link puts the top of the landmark at the top of the
+ * window, which is where DashboardNavbar stays, so without the margin the
+ * form's heading arrived underneath it.
+ */
+function ApplyShell({ children }: { children: ReactNode }) {
+  return (
+    <>
+      <DashboardNavbar />
+      <main id="main-content" className="scroll-mt-24">
+        {children}
+      </main>
+    </>
+  );
+}
+
 export default function ApplyPage() {
+  const t = useTranslations("JobApply");
+  const tCommon = useTranslations("Common");
   const params = useParams();
   const jobId = params.id as string;
 
@@ -52,14 +83,43 @@ export default function ApplyPage() {
     router.replace(withReturnUrl("/signin", `/jobs/${jobId}/apply`));
   }, [profileLoading, userProfile, jobId, router]);
 
+  /**
+   * The listing is gone: a signed-in reader, nothing still loading, and the
+   * job failed to load. Worked out once, here, because two things follow
+   * from it and they have to agree: the notice drawn below, and the draft
+   * clean-up in the effect under this.
+   */
+  const listingGone =
+    Boolean(userProfile) && !isLoading && jobError && !displayJob;
+
+  /**
+   * A draft for a listing that no longer exists would keep resurfacing an
+   * apply path that dead-ends; clear it quietly (harmless if none).
+   *
+   * In an effect, once for the job. This was a call in the body of the
+   * component, so it was a request sent from render, and sent again on
+   * every render of the notice.
+   *
+   * The job id already cleared is remembered, because `listingGone` alone
+   * does not stay put. SWR goes on retrying a failed job request for as long
+   * as the tab is open, and with nothing cached each retry is a load: the
+   * notice gives way to the skeleton and comes back, `listingGone` goes
+   * false and true again, and the removal was sent once more every time.
+   */
+  const draftClearedFor = useRef<string | null>(null);
+  useEffect(() => {
+    if (!listingGone || draftClearedFor.current === jobId) return;
+    draftClearedFor.current = jobId;
+    void removeApplicationDraft(jobId).catch(() => {});
+  }, [listingGone, jobId]);
+
   if (!profileLoading && !userProfile) {
     return (
-      <>
-        <DashboardNavbar />
+      <ApplyShell>
         <div className="min-h-screen bg-gray-50 flex items-center justify-center p-6">
-          <p className="text-sm text-gray-500">Taking you to sign in…</p>
+          <p className="text-sm text-gray-500">{t("redirectingToSignIn")}</p>
         </div>
-      </>
+      </ApplyShell>
     );
   }
 
@@ -73,41 +133,38 @@ export default function ApplyPage() {
 
   if (externalApplyUrl) {
     return (
-      <>
-        <DashboardNavbar />
+      <ApplyShell>
         <div className="min-h-screen bg-gray-50 flex items-center justify-center p-6">
           <div className={`${PANEL_SURFACE} p-10 text-center max-w-md w-full`}>
             <h2 className="text-xl font-bold text-gray-900 mb-2">
-              Apply on the employer&apos;s website
+              {t("externalHeading")}
             </h2>
-            <p className="text-sm text-gray-500 mb-6">
-              This role uses the employer&apos;s own application process  - 
-              we&apos;ll take you there to finish applying.
-            </p>
+            <p className="text-sm text-gray-500 mb-6">{t("externalBody")}</p>
             <a
               href={externalApplyUrl}
               target="_blank"
               rel="noopener noreferrer"
               className="block w-full py-3 px-4 bg-primary hover:bg-primary-hover text-white font-semibold text-sm rounded-lg transition-colors text-center no-underline mb-3"
             >
-              Continue to Application
+              {t("externalContinue")}
             </a>
             <Link
               href={`/jobs/${jobId}`}
               className="block text-sm text-gray-500 hover:text-gray-700 no-underline"
             >
-              ← Back to job details
+              {/* The arrow is decorative and sits outside the translated
+                  string, so a translator cannot lose it. */}
+              <span aria-hidden="true">&larr;</span> {t("backToJob")}
             </Link>
           </div>
         </div>
-      </>
+      </ApplyShell>
     );
   }
 
   if (isLoading) {
     return (
-      <>
-        <DashboardNavbar />
+      <ApplyShell>
         <div className="min-h-screen bg-gray-50">
           <div className="max-w-2xl mx-auto px-6 py-8">
             {/* Back link skeleton */}
@@ -156,44 +213,39 @@ export default function ApplyPage() {
             ))}
           </div>
         </div>
-      </>
+      </ApplyShell>
     );
   }
 
-  if (jobError && !displayJob) {
-    // A draft for a listing that no longer exists would keep resurfacing an
-    // apply path that dead-ends; clear it quietly (harmless if none).
-    void removeApplicationDraft(jobId).catch(() => {});
+  if (listingGone) {
     return (
-      <>
-        <DashboardNavbar />
+      <ApplyShell>
         <div className="min-h-screen bg-gray-50 flex items-center justify-center p-6">
           <div className={`${PANEL_SURFACE} p-10 text-center max-w-md w-full`}>
             <h2 className="text-xl font-bold text-gray-900 mb-2">
-              This job is no longer available
+              {t("unavailableHeading")}
             </h2>
-            <p className="text-sm text-gray-500 mb-6">
-              The listing was filled or removed. If you had a draft here,
-              we&apos;ve cleared it.
-            </p>
-            <Link
+            <p className="text-sm text-gray-500 mb-6">{t("unavailableBody")}</p>
+            <NextLink
               href="/dashboard/find-jobs"
               className="text-primary font-medium hover:underline no-underline"
             >
-              ← Browse jobs
-            </Link>
+              <span aria-hidden="true">&larr;</span> {tCommon("browseJobs")}
+            </NextLink>
           </div>
         </div>
-      </>
+      </ApplyShell>
     );
   }
 
-  if (!displayJob) return null;
+  // Nothing to show and nothing in flight. Still the frame, so the skip link
+  // has its target and the reader has a way out, where this used to be a
+  // blank page.
+  if (!displayJob) return <ApplyShell>{null}</ApplyShell>;
 
   return (
-    <>
-      <DashboardNavbar />
+    <ApplyShell>
       <JobApplicationForm job={displayJob} userProfile={userProfile} />
-    </>
+    </ApplyShell>
   );
 }

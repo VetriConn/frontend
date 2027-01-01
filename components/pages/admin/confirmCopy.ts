@@ -1,4 +1,5 @@
 import type { ConfirmDialogProps } from "./ConfirmDialog";
+import type { StepUpDialogProps } from "./StepUpDialog";
 
 /**
  * The words in the admin confirm dialogs, in one place.
@@ -38,36 +39,47 @@ type ConfirmCopy = Pick<
   | "reasonPlaceholder"
 >;
 
+/** The words, and the two word-like switches, of a step-up prompt. */
+type StepUpCopy = Pick<
+  StepUpDialogProps,
+  "title" | "description" | "confirmLabel" | "danger" | "requireReason"
+>;
+
 /**
  * Suspending and reinstating are the same dialog wearing two faces, which is
  * why this one is a function while the others are constants. Five separate
  * ternaries on the same boolean were spelled out at both call sites; here
  * the boolean is read once.
+ *
+ * Unlike the rest of this file these are props for StepUpDialog, not for
+ * ConfirmDialog. Both member routes re-check the acting admin's password, as
+ * suspending a company or an admin always has, so the dialog that asks
+ * "are you sure" also has to ask "is it you". It names the member because
+ * the prompt has no separate subject line, and a row action in a table of
+ * twenty people is exactly where an admin needs to see whose name is on it.
  */
-export const userStandingConfirm = (suspending: boolean): ConfirmCopy =>
+export const userStandingConfirm = (
+  suspending: boolean,
+  name: string,
+): StepUpCopy =>
   suspending
     ? {
         title: "Suspend this user?",
-        description:
-          "Suspended users cannot sign in or apply to jobs until reinstated.",
-        reasonLabel: "Reason",
-        reasonPlaceholder: "Note why this user is being suspended",
+        description: `${name} will not be able to sign in or apply to jobs until reinstated.`,
         confirmLabel: "Suspend User",
-        tone: "danger",
+        danger: true,
+        requireReason: true,
       }
     : {
         title: "Reinstate this user?",
-        description:
-          "The user will regain access immediately. The reason is recorded " +
-          "and the user can see it in their own data export.",
+        description: `${name} will regain access immediately. The reason is recorded and they can see it in their own data export.`,
+        confirmLabel: "Reinstate User",
+        danger: false,
         // Reversing another admin's call is the case a second admin is most
         // likely to have to account for, and for a long time it was the one
         // action here that recorded nothing. Suspending asked why and
         // reinstating did not.
-        reasonLabel: "Reason",
-        reasonPlaceholder: "Why is this being reversed?",
-        confirmLabel: "Reinstate User",
-        tone: "neutral",
+        requireReason: true,
       };
 
 export const REMOVE_POST_CONFIRM: ConfirmCopy = {

@@ -8,13 +8,36 @@
  * blank and the field the form marks required.
  */
 
+import { createTranslator } from "next-intl";
+import en from "@/messages/en";
+import fr from "@/messages/fr";
 import {
   prefillFromProfile,
   experienceOpener,
   storedResumes,
+  type OpenerTranslator,
   type PrefillableFields,
   type PrefillProfile,
 } from "@/lib/application-prefill";
+import { EXPERIENCE_LEVELS } from "@/lib/profile-options";
+
+// next-intl's own translators over the catalogues the site ships, with an
+// onError that throws, so a missing message cannot pass as its own key.
+const onError = (error: Error) => {
+  throw error;
+};
+const tEn: OpenerTranslator = createTranslator({
+  locale: "en",
+  messages: en,
+  namespace: "JobApplyForm",
+  onError,
+});
+const tFr: OpenerTranslator = createTranslator({
+  locale: "fr",
+  messages: fr,
+  namespace: "JobApplyForm",
+  onError,
+});
 
 const empty: PrefillableFields = {
   fullName: "",
@@ -33,7 +56,7 @@ const profile: PrefillProfile = {
 
 describe("prefillFromProfile", () => {
   it("fills the contact fields once the profile lands", () => {
-    const out = prefillFromProfile(empty, profile);
+    const out = prefillFromProfile(tEn, empty, profile);
     expect(out.phone).toBe("+14165551234");
     expect(out.fullName).toBe("Wisdom Adele");
     expect(out.email).toBe("a@example.com");
@@ -41,7 +64,7 @@ describe("prefillFromProfile", () => {
 
   it("never overwrites what the applicant typed", () => {
     const typed = { ...empty, phone: "+15195550000", fullName: "Different Name" };
-    const out = prefillFromProfile(typed, profile);
+    const out = prefillFromProfile(tEn, typed, profile);
     expect(out.phone).toBe("+15195550000");
     expect(out.fullName).toBe("Different Name");
   });
@@ -52,23 +75,23 @@ describe("prefillFromProfile", () => {
       ...empty,
       relevantExperience: "Twenty years on the floor at Canadian Tire.",
     };
-    expect(prefillFromProfile(draft, profile).relevantExperience).toBe(
+    expect(prefillFromProfile(tEn, draft, profile).relevantExperience).toBe(
       "Twenty years on the floor at Canadian Tire.",
     );
   });
 
   it("is a no-op when run again", () => {
-    const once = prefillFromProfile(empty, profile);
-    expect(prefillFromProfile(once, profile)).toEqual(once);
+    const once = prefillFromProfile(tEn, empty, profile);
+    expect(prefillFromProfile(tEn, once, profile)).toEqual(once);
   });
 
   it("does nothing before the profile arrives", () => {
-    expect(prefillFromProfile(empty, null)).toEqual(empty);
-    expect(prefillFromProfile(empty, undefined)).toEqual(empty);
+    expect(prefillFromProfile(tEn, empty, null)).toEqual(empty);
+    expect(prefillFromProfile(tEn, empty, undefined)).toEqual(empty);
   });
 
   it("ignores a field the profile does not have", () => {
-    const out = prefillFromProfile(empty, { ...profile, phone_number: undefined });
+    const out = prefillFromProfile(tEn, empty, { ...profile, phone_number: undefined });
     expect(out.phone).toBe("");
     expect(out.fullName).toBe("Wisdom Adele");
   });
@@ -76,7 +99,7 @@ describe("prefillFromProfile", () => {
 
 describe("experienceOpener", () => {
   it("opens with a true sentence the applicant can continue", () => {
-    expect(experienceOpener(profile)).toBe(
+    expect(experienceOpener(tEn, profile)).toBe(
       "I have 3 to 5 years of experience as a Customer Service Representative. ",
     );
   });
@@ -84,25 +107,69 @@ describe("experienceOpener", () => {
   it("ends the sentence rather than trailing off", () => {
     // If it is submitted unedited it still has to read as something a person
     // wrote — and the trailing space leaves the cursor ready for specifics.
-    expect(experienceOpener(profile).endsWith(". ")).toBe(true);
+    expect(experienceOpener(tEn, profile).endsWith(". ")).toBe(true);
   });
 
   it("sets the range in an en dash, as the profile screen does", () => {
-    expect(experienceOpener(profile)).toContain("3 to 5");
-    expect(experienceOpener(profile)).not.toContain("3-5");
+    expect(experienceOpener(tEn, profile)).toContain("3 to 5");
+    expect(experienceOpener(tEn, profile)).not.toContain("3-5");
   });
 
   it("handles the open-ended range without mangling it", () => {
-    expect(experienceOpener({ ...profile, years_of_experience: "20+ years" })).toContain(
+    expect(experienceOpener(tEn, { ...profile, years_of_experience: "20+ years" })).toContain(
       "20+ years",
     );
   });
 
   it("writes nothing when either half is missing", () => {
     // "I have  of experience as a ." is worse than an empty box.
-    expect(experienceOpener({ ...profile, job_title: undefined })).toBe("");
-    expect(experienceOpener({ ...profile, years_of_experience: undefined })).toBe("");
-    expect(experienceOpener({ ...profile, job_title: "   " })).toBe("");
+    expect(experienceOpener(tEn, { ...profile, job_title: undefined })).toBe("");
+    expect(experienceOpener(tEn, { ...profile, years_of_experience: undefined })).toBe("");
+    expect(experienceOpener(tEn, { ...profile, job_title: "   " })).toBe("");
+  });
+
+  it("opens in French for somebody applying in French", () => {
+    // The sentence is sent to the employer as the applicant's own words if
+    // they leave it, so it is written in the language they are applying in.
+    expect(
+      experienceOpener(tFr, { ...profile, job_title: "Préposé à l'entretien" }),
+    ).toBe("J'ai de 3 à 5 ans d'expérience comme Préposé à l'entretien. ");
+    expect(
+      experienceOpener(tFr, { ...profile, years_of_experience: "20+ years" }),
+    ).toBe(
+      "J'ai plus de 20 ans d'expérience comme Customer Service Representative. ",
+    );
+  });
+
+  it("spells every span a profile can state, in both languages", () => {
+    // Each span has its own branch in the message. One that lost its branch
+    // would fall through to the last one, which prints the stored English
+    // text ("3 to 5 years") into a French sentence, and would still read
+    // correctly in English, so only the French half can catch it.
+    const spans = EXPERIENCE_LEVELS.map((level) => level.value);
+    expect(spans).toHaveLength(6);
+    for (const span of spans) {
+      const french = experienceOpener(tFr, {
+        ...profile,
+        years_of_experience: span,
+      });
+      expect(french).toMatch(/^J'ai (de \d+ à \d+ ans|plus de 20 ans) d'expérience comme /);
+      expect(french).not.toMatch(/\byears?\b|\bto\b/);
+
+      // The English sentence reads exactly as it did when it was built in
+      // code: the stored span with its hyphen written as "to".
+      expect(experienceOpener(tEn, { ...profile, years_of_experience: span })).toBe(
+        `I have ${span.replace(/-/g, " to ")} of experience as a Customer Service Representative. `,
+      );
+    }
+  });
+
+  it("prints a span it does not know as the profile stores it", () => {
+    expect(
+      experienceOpener(tEn, { ...profile, years_of_experience: "About 30 years" }),
+    ).toBe(
+      "I have About 30 years of experience as a Customer Service Representative. ",
+    );
   });
 });
 

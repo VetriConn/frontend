@@ -8,6 +8,7 @@ import {
   HiOutlineNewspaper,
 } from "react-icons/hi2";
 import {
+  AdminClampedTitle,
   AdminEmptyState,
   AdminFilterTabs,
   AdminLoadError,
@@ -30,7 +31,7 @@ import { HIDE_NEWS_CONFIRM, RESTORE_NEWS_CONFIRM } from "./confirmCopy";
 import { useToaster } from "@/components/ui/Toaster";
 import { useAdminNews, type NewsVisibility } from "@/hooks/useAdminNews";
 import { useUserProfile } from "@/hooks/useUserProfile";
-import { isSuperAdmin } from "@/lib/admin-permissions";
+import { canSeeAdminSurface } from "@/lib/admin-permissions";
 import { adminSetNewsVisibility, triggerNewsScrape } from "@/lib/api/news";
 import { formatDate } from "@/lib/date-utils";
 import type { AdminNewsItem } from "@/types/news";
@@ -146,21 +147,25 @@ const NewsManager = () => {
         description="Headlines fetched from Government of Canada feeds. Hiding one takes it off the public list."
         actions={
           /*
-            Who gets the button, and why it is not everybody on this screen.
+            Who gets the button: everybody this screen is for.
 
-            Running the scraper is gated on scraper.manage, which the backend
-            grants to super_admin and reviewer. Reading and moderating this
-            list is gated on content.moderate, which it grants to super_admin
-            and moderator. The two sets overlap in exactly one tier, so a
-            moderator would get a 403 from a button sitting on their own
-            screen, which is the thing SURFACE_TIERS exists to prevent.
+            Fetching headlines has its own permission, news.fetch, which the
+            backend grants to super_admin, moderator and reviewer. Reading
+            and moderating this list is content.moderate, held by super_admin
+            and moderator, and those two are the tiers SURFACE_TIERS lets
+            onto this screen. Both hold news.fetch, so the button is offered
+            on the same test as the screen itself and can never be a 403
+            sitting on somebody's own page.
 
-            So the button is offered to super_admins only. A reviewer who can
-            run it cannot reach this screen at all, which is a question about
-            how the two permissions were split rather than something the
-            frontend should paper over: recorded as a gap in the module docs.
+            It used to be super_admins only. The fetch was then gated on
+            scraper.manage, which a moderator does not hold, so the people
+            who moderate the headlines could not ask for fresh ones and had
+            to wait for the three-hourly run or for a super admin.
+
+            A reviewer holds news.fetch too and is not offered this screen:
+            see the note on "/admin/news" in lib/admin-permissions.ts.
           */
-          isSuperAdmin(userProfile) ? (
+          canSeeAdminSurface(userProfile, "/admin/news") ? (
             <ScraperRunButton
               run={triggerNewsScrape}
               idleLabel="Fetch headlines now"
@@ -222,7 +227,9 @@ const NewsManager = () => {
                         rel="noopener noreferrer"
                         className="hover:text-primary transition-colors"
                       >
-                        {item.title}
+                        {/* A scraped headline has no length limit, and real
+                            ones already pass 220 characters. */}
+                        <AdminClampedTitle>{item.title}</AdminClampedTitle>
                       </a>
                       {/* gray-500, not 400: at 12px the lighter grey is
                           2.5:1 on white, and this line now carries the

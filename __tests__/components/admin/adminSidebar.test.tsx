@@ -19,6 +19,12 @@
  * And the group has to be open when you are inside it. The old initial state
  * named "Jobs", a group that had stopped having children, so nothing ever
  * opened by itself.
+ *
+ * The last group of tests swaps the allowlist for the real map and checks
+ * what each tier is actually shown. The dashboard body and the layout's
+ * guard read that same map, so this is the list they are both held to: a
+ * tier's sidebar, its dashboard links and the screens it may open by URL are
+ * one set, not three.
  */
 
 import { render, screen } from "@testing-library/react";
@@ -31,8 +37,9 @@ jest.mock("next/navigation", () => ({
   usePathname: () => pathname,
 }));
 
+let profile: Record<string, unknown> = { role: "admin" };
 jest.mock("@/hooks/useUserProfile", () => ({
-  useUserProfile: () => ({ userProfile: { role: "admin" } }),
+  useUserProfile: () => ({ userProfile: profile }),
 }));
 
 /**
@@ -42,13 +49,26 @@ jest.mock("@/hooks/useUserProfile", () => ({
  * test is what the sidebar DOES with an answer, not what lib/admin-
  * permissions answers. It also lets a child be denied while its parent is
  * allowed, which no real tier does today and the next one might.
+ *
+ * `realMap` hands both questions to the real module instead, for the tests
+ * at the bottom that are about what each real tier sees.
  */
 let allowed: string[] = [];
-jest.mock("@/lib/admin-permissions", () => ({
-  isSuperAdmin: () => false,
-  canSeeAdminSurface: (_profile: unknown, href: string) =>
-    allowed.includes(href),
-}));
+let realMap = false;
+jest.mock("@/lib/admin-permissions", () => {
+  const actual = jest.requireActual<typeof import("@/lib/admin-permissions")>(
+    "@/lib/admin-permissions",
+  );
+  return {
+    isSuperAdmin: (who: Parameters<typeof actual.isSuperAdmin>[0]) =>
+      realMap ? actual.isSuperAdmin(who) : false,
+    canSeeAdminSurface: (
+      who: Parameters<typeof actual.canSeeAdminSurface>[0],
+      href: string,
+    ) =>
+      realMap ? actual.canSeeAdminSurface(who, href) : allowed.includes(href),
+  };
+});
 
 const COMMUNITY_ROUTES = ["/admin/community", "/admin/events", "/admin/news"];
 
@@ -58,6 +78,8 @@ const renderSidebar = () =>
 beforeEach(() => {
   pathname = "/admin";
   allowed = ["/admin", "/admin/jobs", ...COMMUNITY_ROUTES];
+  realMap = false;
+  profile = { role: "admin" };
 });
 
 describe("AdminSidebar community group", () => {
@@ -148,5 +170,66 @@ describe("AdminSidebar community group", () => {
       screen.queryByRole("button", { name: /community/i }),
     ).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Jobs" })).toBeInTheDocument();
+  });
+});
+
+describe("AdminSidebar, by tier, on the real map", () => {
+  /** Every route the sidebar links to, collapsed groups included. */
+  const routes = () =>
+    screen
+      .getAllByRole("link", { hidden: true })
+      .map((link) => link.getAttribute("href"))
+      // The brand mark at the top is a second link to the dashboard.
+      .filter((href, index, all) => all.indexOf(href) === index);
+
+  const as = (tier: Record<string, unknown>) => {
+    realMap = true;
+    profile = { role: "admin", ...tier };
+    renderSidebar();
+  };
+
+  it("shows a billing admin the dashboard and support, and nothing else", () => {
+    as({ admin_role: "billing" });
+    expect(routes()).toEqual(["/admin", "/admin/support"]);
+  });
+
+  it("shows a reviewer the job, company and report queues", () => {
+    as({ admin_role: "reviewer" });
+    expect(routes()).toEqual([
+      "/admin",
+      "/admin/jobs",
+      "/admin/companies",
+      "/admin/reports",
+      "/admin/support",
+    ]);
+  });
+
+  it("shows a moderator members, reports and the community group", () => {
+    as({ admin_role: "moderator" });
+    expect(routes()).toEqual([
+      "/admin",
+      "/admin/users",
+      "/admin/reports",
+      "/admin/community",
+      "/admin/events",
+      "/admin/news",
+      "/admin/support",
+    ]);
+  });
+
+  it("shows a super admin everything, and Team only to them", () => {
+    as({ admin_role: "super_admin", is_super_admin: true });
+    expect(routes()).toEqual([
+      "/admin",
+      "/admin/jobs",
+      "/admin/companies",
+      "/admin/users",
+      "/admin/reports",
+      "/admin/community",
+      "/admin/events",
+      "/admin/news",
+      "/admin/support",
+      "/admin/team",
+    ]);
   });
 });

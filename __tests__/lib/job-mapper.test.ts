@@ -50,6 +50,16 @@ describe("mapJobsResponse", () => {
     expect(job.compensation?.min).toBe(25);
   });
 
+  it("carries the record's creation date, which the job page and its markup print", () => {
+    // It was dropped here, so the page had no date to show and printed
+    // "Posted recently", and the structured data made up today's.
+    expect(mapJobsResponse(base).created_at).toBe("2026-08-17T00:00:00Z");
+  });
+
+  it("invents no date for a payload that carries none", () => {
+    expect(mapJobsResponse({ ...base, createdAt: "" }).created_at).toBeFalsy();
+  });
+
   it("falls back summary to the body when the payload has no summary", () => {
     expect(
       mapJobsResponse({ ...base, description: "the only body" }).summary,

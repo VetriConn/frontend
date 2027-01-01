@@ -4,6 +4,7 @@ import { HiCheck } from "react-icons/hi2";
 import {
   regionName,
 } from "@/lib/regions";
+import { formatJobPay } from "@/lib/job-display";
 import {
   JOB_CATEGORIES,
   JOB_TYPES,
@@ -11,6 +12,9 @@ import {
   EXPERIENCE_LEVELS,
   WORK_SCHEDULES,
   PHYSICAL_DEMANDS,
+  PAYMENT_TYPES,
+  formCompensation,
+  isSalaryMissing,
   type JobFormData,
 } from "../jobForm";
 
@@ -21,15 +25,16 @@ export function StepReview({ formData }: { formData: JobFormData }) {
     .replace(/\s+/g, " ")
     .trim();
 
-  const formatSalary = () => {
-    if (!formData.salary_min && !formData.salary_max) return "Not specified";
-    if (formData.salary_min && formData.salary_max) {
-      return `$${Number(formData.salary_min).toLocaleString()} to $${Number(formData.salary_max).toLocaleString()}`;
-    }
-    if (formData.salary_min)
-      return `From $${Number(formData.salary_min).toLocaleString()}`;
-    return `Up to $${Number(formData.salary_max).toLocaleString()}`;
-  };
+  // The pay line a candidate will read, from the function the board itself
+  // uses. This step used to format the two salary boxes on its own and never
+  // looked at the payment type, so a role marked "Volunteer / Unpaid" with a
+  // salary typed beside it previewed as an ordinary paid one, and the last
+  // screen before publishing could not show the contradiction. Null means
+  // the form states nothing about pay.
+  const payLine = formatJobPay(
+    { compensation: formCompensation(formData) },
+    "full",
+  );
 
   const displayLocation = [
     formData.city,
@@ -54,6 +59,9 @@ export function StepReview({ formData }: { formData: JobFormData }) {
   const displayExperience = EXPERIENCE_LEVELS.find(
     (l) => l.value === formData.experience_level,
   )?.label;
+  const displayPaymentType = PAYMENT_TYPES.find(
+    (p) => p.value === formData.payment_type,
+  )?.label;
 
   // Summary checklist
   const summaryItems = [
@@ -71,7 +79,11 @@ export function StepReview({ formData }: { formData: JobFormData }) {
     },
     {
       label: "Salary",
-      value: formData.salary_min || formData.salary_max ? formatSalary() : "",
+      value: payLine ?? "",
+    },
+    {
+      label: "Payment type",
+      value: displayPaymentType,
     },
     {
       label: "Location",
@@ -87,7 +99,7 @@ export function StepReview({ formData }: { formData: JobFormData }) {
     !formData.job_title ||
     !formData.job_category ||
     !formData.city ||
-    (!formData.salary_min && !formData.salary_max) ||
+    isSalaryMissing(formData) ||
     !plainDescription ||
     !formData.responsibilities.trim();
 
@@ -126,9 +138,7 @@ export function StepReview({ formData }: { formData: JobFormData }) {
             </span>
             <span className="flex items-center gap-1">
               <span className="w-1 h-1 rounded-full bg-gray-300" />
-              {formData.salary_min || formData.salary_max
-                ? formatSalary()
-                : "Not specified"}
+              {payLine ?? "Not specified"}
             </span>
             <span className="flex items-center gap-1">
               <span className="w-1 h-1 rounded-full bg-gray-300" />

@@ -295,20 +295,60 @@ export function isSameZonedDay(
 }
 
 /**
- * Both ends of an event as one line, with the zone named once.
+ * An event's range, cut where a card sets its lead apart from the rest.
+ *
+ * `lead` is when it starts, which is what a reader scans a list for. `rest`
+ * carries on from it without a gap and holds everything else: the times, the
+ * end, and the zone. Joined in that order they are the line formatEventRange
+ * returns, so a card that sets the two in different weights still says, word
+ * for word, what the event's own page says.
+ */
+export interface EventRangeParts {
+  lead: string;
+  rest: string;
+}
+
+/**
+ * A `t` scoped to the `Events` namespace, as far as a range needs it:
+ * `timeSeparator`, the word between two times on one day, and `dateRange`,
+ * the phrase for an event that ends on a later day. `useTranslations` in a
+ * client component and `await getTranslations` in a server one both satisfy
+ * it, so the words of a range are chosen here and not by each caller.
+ */
+export type EventRangeTranslator = (
+  key: "timeSeparator" | "dateRange",
+  values?: Record<string, string>,
+) => string;
+
+/**
+ * Both ends of an event, with the zone named once.
  *
  * A single-day event collapses to one date and two times, which is how a
- * reader scans it; a multi-day one spells both dates out. `separator` is the
- * translated word between them ("to", "a"), never a dash: a dash between two
- * times is read aloud as nothing.
+ * reader scans it, joined by the catalogue's `timeSeparator` ("to", "à"),
+ * never a dash: a dash between two times is read aloud as nothing.
+ *
+ * An event that ends on a later day, whether it runs for a week or only past
+ * midnight, spells both dates out, and is written with a phrase of its own,
+ * `dateRange`. It used to borrow the time separator. That reads in English
+ * ("... at 6:00 p.m. to Thursday ...") and not in French, where each end
+ * already holds the same word between its date and its hour: "lundi 1 mars
+ * 2027 à 18 h 00 à jeudi 4 mars 2027 à 17 h 00", one word three times
+ * with two meanings. French says "Du ... au ...".
+ *
+ * This is the one place that decides whether the end date is shown. The list
+ * card used to build its own line from the start date and two clock times,
+ * and so printed a three-day event as starting and ending at the same hour of
+ * the same day.
+ *
+ * Returns null when either instant or the zone cannot be read.
  */
-export function formatEventRange(
+export function eventRangeParts(
   startIso: string,
   endIso: string,
   timeZone: string,
-  separator: string,
+  t: EventRangeTranslator,
   locale = "en-CA",
-): string {
+): EventRangeParts | null {
   const zone = timeZoneAbbreviation(startIso, timeZone, locale);
   const suffix = zone ? ` ${zone}` : "";
 
@@ -316,14 +356,41 @@ export function formatEventRange(
     const date = formatEventDate(startIso, timeZone, locale);
     const from = formatEventTime(startIso, timeZone, locale);
     const until = formatEventTime(endIso, timeZone, locale);
-    if (!date || !from || !until) return "";
-    return `${date}, ${from} ${separator} ${until}${suffix}`;
+    if (!date || !from || !until) return null;
+    return {
+      lead: date,
+      rest: `, ${from} ${t("timeSeparator")} ${until}${suffix}`,
+    };
   }
 
   const from = formatEventInstant(startIso, timeZone, locale);
   const until = formatEventInstant(endIso, timeZone, locale);
-  if (!from || !until) return "";
-  return `${from} ${separator} ${until}${suffix}`;
+  if (!from || !until) return null;
+
+  // The lead runs to the end of the start, wherever the phrase puts it, so
+  // it takes with it a word the language sets in front ("Du"). A phrase that
+  // somehow held no start would leave the whole line as the lead.
+  const line = t("dateRange", { start: from, end: until });
+  const startsAt = line.indexOf(from);
+  const cut = startsAt === -1 ? line.length : startsAt + from.length;
+  return { lead: line.slice(0, cut), rest: `${line.slice(cut)}${suffix}` };
+}
+
+/**
+ * Both ends of an event as one line: eventRangeParts, joined.
+ *
+ * Returns an empty string for anything unreadable, because its callers print
+ * the result and an empty line is what they would show for no date at all.
+ */
+export function formatEventRange(
+  startIso: string,
+  endIso: string,
+  timeZone: string,
+  t: EventRangeTranslator,
+  locale = "en-CA",
+): string {
+  const parts = eventRangeParts(startIso, endIso, timeZone, t, locale);
+  return parts ? `${parts.lead}${parts.rest}` : "";
 }
 
 /** Whether an event has not finished yet. Matches the API's "upcoming". */

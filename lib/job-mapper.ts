@@ -65,5 +65,9 @@ export function mapJobsResponse(job: JobsResponse): Job {
     screening_questions: job.screening_questions,
     faqs: job.faqs,
     hiring_stages: job.hiring_stages,
+    // Dropped until now, which left the job page printing "Posted recently"
+    // for every listing and the structured data claiming today's date. See
+    // Job.created_at for what the date does and does not mean.
+    created_at: job.createdAt,
   };
 }

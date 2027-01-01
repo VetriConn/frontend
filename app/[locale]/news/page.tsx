@@ -10,7 +10,7 @@ import {
   HiOutlineNewspaper,
 } from "react-icons/hi2";
 import { getTranslations, setRequestLocale } from "next-intl/server";
-import { Link } from "@/i18n/navigation";
+import { Link, redirect } from "@/i18n/navigation";
 import { resolveLocale } from "@/i18n/params";
 import { Header } from "@/components/ui/Header";
 import Footer from "@/components/ui/Footer";
@@ -31,17 +31,9 @@ import {
   formatPublished,
 } from "@/lib/news-fields";
 import { localeTags } from "@/i18n/routing";
+import { lastPageWhenPastEnd, parsePageParam } from "@/lib/list-pagination";
 
 const PAGE_SIZE = 12;
-
-/**
- * The longest last word that is held on one line with the link icon.
- *
- * Holding a word and the icon together means that pair cannot break, so a
- * very long final word could push past the edge of a phone-width card. Past
- * this length the word is left free to wrap and the icon takes its chances.
- */
-const MAX_GLUED_WORD = 24;
 
 /**
  * Narrowing the query string.
@@ -128,26 +120,30 @@ function Headline({
   newTabLabel: string;
 }) {
   /*
-    The last word and the icon are held on one line by white-space: nowrap,
-    which is the only thing that binds an inline SVG to the text before it. A
-    no-break space does not: CSS keeps a wrap opportunity on both sides of an
-    atomic inline even beside U+00A0, so the icon could still end up alone on
-    a line of its own. Before either, a flex layout pinned it to the card's
-    far edge on any headline that wrapped.
+    The last word and the icon travel together, as one inline-flex box. An
+    inline SVG is an atomic inline and CSS keeps a wrap opportunity on both
+    sides of one, even beside a no-break space, so left loose the icon could
+    end up alone on a line of its own. Before any of this, a flex layout on
+    the whole heading pinned it to the card's far edge on any headline that
+    wrapped.
+
+    It was white-space: nowrap, for last words up to 24 characters. A pair
+    held that way cannot break at all, so a long final word hung out of a
+    phone-width card once the reader chose larger text, and no character
+    count is safe when letters differ in width. The box is capped at the
+    heading's width instead (max-w-full), and inside it the word is free to
+    break like the rest of the headline while the icon stays level with the
+    word's last line.
   */
   const cut = item.title.lastIndexOf(" ");
   const lastWord = item.title.slice(cut + 1);
-  const glued = lastWord.length <= MAX_GLUED_WORD;
-  const icon = (
-    <HiOutlineArrowTopRightOnSquare
-      className="inline-block ml-1.5 w-4 h-4 align-[-0.1em] text-gray-400 transition-colors group-hover:text-primary"
-      aria-hidden="true"
-    />
-  );
 
   return (
     <article className={clsx(CARD_SURFACE, "group relative p-4 md:p-6")}>
-      <h3 className={clsx(CARD_TITLE, "text-lg md:text-xl")}>
+      {/* Never clamped: the headline is the content here, and real ones run
+          past 220 characters. It may break inside a word, though, so one
+          long unspaced token cannot run out of the card. */}
+      <h3 className={clsx(CARD_TITLE, "text-lg md:text-xl wrap-anywhere")}>
         <a
           href={item.url}
           target="_blank"
@@ -161,20 +157,14 @@ function Headline({
           className="no-underline text-current transition-colors group-hover:text-primary focus:outline-hidden after:absolute after:inset-0 after:rounded-xl focus-visible:after:ring-2 focus-visible:after:ring-primary focus-visible:after:ring-offset-2"
         >
           <span lang={HEADLINE_LANGUAGE}>
-            {glued ? (
-              <>
-                {item.title.slice(0, cut + 1)}
-                <span className="whitespace-nowrap">
-                  {lastWord}
-                  {icon}
-                </span>
-              </>
-            ) : (
-              <>
-                {item.title}
-                {icon}
-              </>
-            )}
+            {item.title.slice(0, cut + 1)}
+            <span className="inline-flex max-w-full items-baseline-last">
+              <span>{lastWord}</span>
+              <HiOutlineArrowTopRightOnSquare
+                className="shrink-0 ml-1.5 w-4 h-4 translate-y-[0.1em] text-gray-400 transition-colors group-hover:text-primary"
+                aria-hidden="true"
+              />
+            </span>
           </span>
           <span className="sr-only"> {newTabLabel}</span>
         </a>
@@ -212,9 +202,17 @@ function Headline({
       {/* Capped at the hero's own measure. Uncapped, this ran some 150
           characters to the line across the card, which nobody reads. The
           space above it is its own, so a headline with no excerpt ends on
-          its facts row with the card's padding and nothing extra. */}
+          its facts row with the card's padding and nothing extra.
+
+          Held to four lines as well. The feed reader cuts an excerpt at 300
+          characters, but that was the only thing bounding the card's height,
+          and a display that depends on how a row was ingested is one changed
+          constant away from a card 1,600px tall. */}
       {item.excerpt && (
-        <p lang={HEADLINE_LANGUAGE} className="body-text max-w-2xl mt-3">
+        <p
+          lang={HEADLINE_LANGUAGE}
+          className="body-text max-w-2xl mt-3 line-clamp-4 wrap-anywhere"
+        >
           {item.excerpt}
         </p>
       )}
@@ -239,7 +237,7 @@ export default async function NewsPage({
 
   const query = await searchParams;
   const category = asCategory(query.category);
-  const page = Math.max(1, Number(query.page) || 1);
+  const page = parsePageParam(query.page);
 
   let result: NewsPageResult = { news: [] };
   let fetchFailed = false;
@@ -255,6 +253,14 @@ export default async function NewsPage({
   const news = result.news;
   const totalItems = result.pagination?.totalItems ?? news.length;
   const totalPages = result.pagination?.totalPages ?? 1;
+
+  // A page number past the end, from an old bookmark or a search result that
+  // outlived the headlines it listed, goes to the last page that has any. It
+  // used to render "No headlines yet" under a count of 65 and "Page 99 of 6".
+  const lastPage = lastPageWhenPastEnd(page, totalItems, totalPages);
+  if (lastPage !== null) {
+    redirect({ href: pageHref(lastPage, category), locale });
+  }
 
   return (
     <div className="min-h-screen flex flex-col bg-gray-50">

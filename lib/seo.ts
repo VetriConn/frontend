@@ -10,6 +10,7 @@ import type {
   VirtualLocation,
 } from "@/components/seo/JsonLd";
 import type { EventRecord } from "@/types/event";
+import { isVolunteerRole } from "@/lib/job-display";
 import {
   defaultLocale,
   locales,
@@ -558,14 +559,25 @@ export function generateWebSiteSchema(locale: Locale = defaultLocale): WebSite {
 /**
  * Generates JobPosting schema markup for individual job listings
  * Requirements: 2.3
+ *
+ * datePosted is the listing's own date (Job.created_at) and is left out when
+ * there is none. It used to be today's date, worked out on every render, so
+ * a search engine was told each listing had been posted on whichever day it
+ * happened to crawl the page, and was told a different day the next time.
  */
 export function generateJobPostingSchema(job: Job): JobPosting {
+  const created = job.created_at ? new Date(job.created_at) : null;
+  const datePosted =
+    created && !Number.isNaN(created.getTime())
+      ? created.toISOString()
+      : undefined;
+
   const schema: JobPosting = {
     "@context": "https://schema.org",
     "@type": "JobPosting",
     title: job.role,
     description: job.description || job.summary,
-    datePosted: new Date().toISOString().split("T")[0],
+    ...(datePosted ? { datePosted } : {}),
     hiringOrganization: {
       "@type": "Organization",
       name: job.company_name,
@@ -594,8 +606,13 @@ export function generateJobPostingSchema(job: Job): JobPosting {
   // published every hourly listing to Google as an annual figure ($34.75 a
   // year). The basis travelling inside the compensation object is what makes
   // the figure interpretable here at all.
+  //
+  // An unpaid role states no salary here either, whatever the row carries.
+  // The page says "Volunteer, unpaid" and never a figure beside it, and the
+  // copy a search engine reads has to say the same thing the reader sees.
   const pay = job.compensation;
-  if (pay && (pay.min !== undefined || pay.max !== undefined)) {
+  const volunteer = isVolunteerRole(job);
+  if (!volunteer && pay && (pay.min !== undefined || pay.max !== undefined)) {
     const salaryUnit = pay.basis === "hourly" ? "HOUR" : "YEAR";
     const currency = pay.currency || "CAD";
     schema.baseSalary =
@@ -630,8 +647,17 @@ export function generateJobPostingSchema(job: Job): JobPosting {
   const employmentType = job.job_type
     ? SCHEMA_EMPLOYMENT_TYPES[job.job_type]
     : undefined;
-  if (employmentType) {
-    schema.employmentType = employmentType;
+  // VOLUNTEER is one of the values the vocabulary defines, and it sits beside
+  // the shape of the role, not in place of it: a part-time unpaid role is
+  // both. A lone value is written as a string, as it always was.
+  const employmentTypes = [
+    ...(employmentType ? [employmentType] : []),
+    ...(volunteer ? ["VOLUNTEER"] : []),
+  ];
+  if (employmentTypes.length === 1) {
+    schema.employmentType = employmentTypes[0];
+  } else if (employmentTypes.length > 1) {
+    schema.employmentType = employmentTypes;
   }
 
   return schema;

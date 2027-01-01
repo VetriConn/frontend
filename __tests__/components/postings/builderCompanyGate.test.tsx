@@ -249,26 +249,142 @@ describe("job builder company gate", () => {
     expect(payload.faqs).toEqual(RICH_JOB.faqs);
   });
 
-  it("hands the individual option back on the way to quick post", async () => {
-    const user = userEvent.setup();
-    mockCompanies.mockReturnValue(
-      companiesState({ companies: [NORTHLINE], approvedCompanies: [NORTHLINE] }),
-    );
-    render(<CreateJobPosting />);
+  /**
+   * Who the posting belongs to.
+   *
+   * Quick post used to open on "Dana Whitfield (individual)" for an owner
+   * whose full builder, one tab away, opened on the company. The posting and
+   * every applicant to it then belonged to her personally: teammates could
+   * not manage it, and suspending the company left it on the board. Nothing
+   * on screen said so, because the note that explains ownership only showed
+   * once a company was selected.
+   */
+  describe("who the posting belongs to", () => {
+    const COMPANY_NOTE =
+      "This posting and its applicants belong to the company, and your teammates can manage them.";
+    const PERSONAL_NOTE = "This posting belongs to you personally.";
 
-    await user.click(screen.getByRole("button", { name: "Quick post" }));
+    const withCompany = () =>
+      mockCompanies.mockReturnValue(
+        companiesState({ companies: [NORTHLINE], approvedCompanies: [NORTHLINE] }),
+      );
 
-    await waitFor(() =>
-      expect(screen.getByText("Essentials")).toBeInTheDocument(),
-    );
-    // Quick post is still allowed to be a company posting — but not by
-    // inheriting a selection the full builder made on the employer's behalf.
-    expect(postAs()).toHaveTextContent("Dana Whitfield (individual)");
+    const openQuickPost = async (user: ReturnType<typeof userEvent.setup>) => {
+      await user.click(screen.getByRole("button", { name: "Quick post" }));
+      await waitFor(() =>
+        expect(screen.getByText("Essentials")).toBeInTheDocument(),
+      );
+    };
 
-    await user.click(postAs());
-    expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual([
-      "Dana Whitfield (individual)",
-      "Northline Logistics",
-    ]);
+    const pickPostAs = async (
+      user: ReturnType<typeof userEvent.setup>,
+      name: string,
+    ) => {
+      await user.click(postAs());
+      await user.click(screen.getByRole("option", { name }));
+    };
+
+    beforeEach(() => {
+      api.createPosting.mockReset();
+      api.createPosting.mockResolvedValue({ _id: "j9" });
+    });
+
+    it("opens quick post on the company, with the same ownership note", async () => {
+      const user = userEvent.setup();
+      withCompany();
+      render(<CreateJobPosting />);
+
+      // The full builder, as it always was.
+      expect(postAs()).toHaveTextContent("Northline Logistics");
+      expect(screen.getByText(COMPANY_NOTE)).toBeInTheDocument();
+
+      await openQuickPost(user);
+
+      // The same owner and the same sentence, one tab apart.
+      expect(postAs()).toHaveTextContent("Northline Logistics");
+      expect(screen.getByText(COMPANY_NOTE)).toBeInTheDocument();
+      expect(screen.queryByText(PERSONAL_NOTE)).not.toBeInTheDocument();
+    });
+
+    it("defaults to the company when quick post is the way in", () => {
+      withCompany();
+      render(<CreateJobPosting variant="lite" />);
+
+      expect(screen.getByText("Essentials")).toBeInTheDocument();
+      expect(postAs()).toHaveTextContent("Northline Logistics");
+      expect(screen.getByText(COMPANY_NOTE)).toBeInTheDocument();
+    });
+
+    it("still lets quick post be a personal posting, and says so", async () => {
+      const user = userEvent.setup();
+      withCompany();
+      render(<CreateJobPosting />);
+      await openQuickPost(user);
+
+      await user.click(postAs());
+      expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual([
+        "Dana Whitfield (individual)",
+        "Northline Logistics",
+      ]);
+      await user.click(
+        screen.getByRole("option", { name: "Dana Whitfield (individual)" }),
+      );
+
+      expect(postAs()).toHaveTextContent("Dana Whitfield (individual)");
+      expect(screen.getByText(PERSONAL_NOTE)).toBeInTheDocument();
+      expect(screen.queryByText(COMPANY_NOTE)).not.toBeInTheDocument();
+    });
+
+    it("files a quick post under the company unless told otherwise", async () => {
+      const user = userEvent.setup();
+      withCompany();
+      render(<CreateJobPosting />);
+      await openQuickPost(user);
+
+      await user.type(screen.getByLabelText(/job title/i), "Shuttle Driver");
+      await user.click(screen.getByRole("button", { name: /save as draft/i }));
+
+      // The stored document is what the finding measured: posted_as
+      // "individual" with no company_id, from the mode an employer in a
+      // hurry picks.
+      await waitFor(() => expect(api.createPosting).toHaveBeenCalled());
+      expect(api.createPosting.mock.calls[0][0].company_id).toBe("c1");
+    });
+
+    it("files it under the person only when they chose that", async () => {
+      const user = userEvent.setup();
+      withCompany();
+      render(<CreateJobPosting />);
+      await openQuickPost(user);
+
+      await pickPostAs(user, "Dana Whitfield (individual)");
+      await user.type(screen.getByLabelText(/job title/i), "Shuttle Driver");
+      await user.click(screen.getByRole("button", { name: /save as draft/i }));
+
+      await waitFor(() => expect(api.createPosting).toHaveBeenCalled());
+      expect(api.createPosting.mock.calls[0][0].company_id).toBeUndefined();
+    });
+
+    it("does not carry a personal pick through the full builder", async () => {
+      const user = userEvent.setup();
+      withCompany();
+      render(<CreateJobPosting />);
+      await openQuickPost(user);
+      await pickPostAs(user, "Dana Whitfield (individual)");
+
+      // The full builder has no individual option, so it shows the company.
+      await user.click(screen.getByRole("button", { name: "Full builder" }));
+      await waitFor(() =>
+        expect(screen.getByText("Screening & Hiring")).toBeInTheDocument(),
+      );
+      expect(postAs()).toHaveTextContent("Northline Logistics");
+
+      // And the owner on screen is the owner on the way back. Posting
+      // personally is chosen again here, never inherited from a screen that
+      // stopped showing it.
+      await openQuickPost(user);
+      expect(postAs()).toHaveTextContent("Northline Logistics");
+      expect(screen.getByText(COMPANY_NOTE)).toBeInTheDocument();
+    });
   });
 });

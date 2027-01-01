@@ -25,9 +25,17 @@ export default async function SignInPage({ params }: Props) {
 
   // SignIn reads the `redirect` param via useSearchParams, which needs a
   // Suspense boundary to keep this route statically rendered.
+  //
+  // The landmark is here because the screen has none of its own. Sign-up,
+  // forgot-password and reset-password each render theirs inside the
+  // component; this one never did, so "Skip to main content" pointed at an
+  // id that was not on the page. The whole screen is the content (there is
+  // no site navigation on it), so the landmark wraps all of it.
   return (
-    <Suspense>
-      <SignIn />
-    </Suspense>
+    <main id="main-content">
+      <Suspense>
+        <SignIn />
+      </Suspense>
+    </main>
   );
 }

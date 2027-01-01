@@ -109,12 +109,23 @@ export default async function CookiePolicyPage({ params }: Props) {
   );
 
   return (
-    <main id="main-content" className="max-w-screen-2xl min-w-80 mx-auto">
+    // No min-width on the wrapper. It carried min-w-80, which is 20rem and so
+    // only 320px at the default text size: with the site's own Large or
+    // Extra-large setting the floor rose to 358px and 400px, and the page
+    // scrolled sideways on a phone.
+    <div className="max-w-screen-2xl mx-auto">
       <div className="sticky bg-white top-0 left-0 z-50">
         <Header />
       </div>
 
-      <article className="mx-auto max-w-3xl px-5 py-10 md:px-8 md:py-14">
+      {/* The landmark holds the document and not the navigation above it.
+          It used to wrap the header as well, so "Skip to main content"
+          landed back on the first nav link and skipped nothing. scroll-mt
+          keeps the first line clear of the sticky header. */}
+      <main
+        id="main-content"
+        className="mx-auto max-w-3xl px-5 py-10 md:px-8 md:py-14 scroll-mt-24"
+      >
         <h1 className="font-lato text-3xl md:text-4xl font-bold text-text">
           {t("title")}
         </h1>
@@ -165,9 +176,9 @@ export default async function CookiePolicyPage({ params }: Props) {
             privacy: privacyLink,
           })}
         </P>
-      </article>
+      </main>
 
       <Footer />
-    </main>
+    </div>
   );
 }

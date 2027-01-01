@@ -6,11 +6,23 @@ import {
   FieldLabel,
   FieldError,
   HelperText,
+  SelectField,
   inputClasses,
   errorInputClasses,
 } from "@/components/ui/formKit";
-import { FIELD_BASE, fieldBorder } from "@/components/ui/fieldStyles";
-import type { JobFormData, FormErrors } from "../jobForm";
+import {
+  FIELD_BASE,
+  FIELD_DISABLED,
+  fieldBorder,
+} from "@/components/ui/fieldStyles";
+import { VOLUNTEER_UNPAID_LABEL } from "@/lib/job-display";
+import {
+  PAYMENT_TYPES,
+  CURRENCIES,
+  isVolunteerForm,
+  type JobFormData,
+  type FormErrors,
+} from "../jobForm";
 
 /**
  * The job builder's own fields, as opposed to formKit's controls.
@@ -147,7 +159,7 @@ const MONEY_INPUT = `${FIELD_BASE} pl-7 md:pl-7 pr-4`;
  * disagreed only on the label ("Salary (min)" against "Minimum") and on
  * whether the minimum was marked required, which is the disagreement worth
  * keeping as props. The error message itself is not rendered here, because
- * both steps print a single salary error below the whole row rather than
+ * the pay block prints a single salary error below the whole row rather than
  * under the offending box.
  */
 export function SalaryAmountField({
@@ -157,6 +169,7 @@ export function SalaryAmountField({
   onChange,
   required,
   hasError,
+  disabledBy,
 }: {
   id: "salary_min" | "salary_max";
   label: string;
@@ -164,7 +177,14 @@ export function SalaryAmountField({
   onChange: (field: keyof JobFormData, value: string) => void;
   required?: boolean;
   hasError?: boolean;
+  /**
+   * Set when the box does not apply: the id of the text that says why. The
+   * box is switched off and described by that text, so a screen reader that
+   * lands on a dimmed field is told the reason and not only that it is dimmed.
+   */
+  disabledBy?: string;
 }) {
+  const disabled = Boolean(disabledBy);
   return (
     <div>
       <FieldLabel htmlFor={id} required={required}>
@@ -180,10 +200,103 @@ export function SalaryAmountField({
           min="0"
           value={value}
           onChange={(e) => onChange(id, e.target.value)}
-          className={`${MONEY_INPUT} ${fieldBorder(!!hasError)}`}
+          disabled={disabled}
+          aria-describedby={disabledBy}
+          className={`${MONEY_INPUT} ${fieldBorder(!disabled && !!hasError)}${
+            disabled ? ` ${FIELD_DISABLED}` : ""
+          }`}
         />
       </div>
     </div>
+  );
+}
+
+/** CustomDropdown gives its helper line this id, from the field's name. */
+const PAYMENT_TYPE_HELPER_ID = "payment_type-helper";
+
+/**
+ * Everything the builder asks about pay: the payment type, the currency and
+ * the two salary bounds.
+ *
+ * One block for both modes, because the two copies it replaces had already
+ * drifted in the way that matters. Quick post carried its own salary row with
+ * no payment type beside it, so an hourly rate posted there was stored with
+ * no basis and read as an annual figure, and a volunteer role could not be
+ * posted from it at all. Rendering the same block means a rule about pay is
+ * written once and holds in both.
+ *
+ * The rule it carries: a volunteer role states no salary. Choosing that type
+ * switches both boxes off, and the form empties them in the same update
+ * (withVolunteerPayRule in ../jobForm), so nothing is left behind a disabled
+ * box. Any other choice switches them back on.
+ *
+ * The type comes first because it decides whether the boxes below apply.
+ *
+ * What stays with the step is the wording it had: quick post labels the boxes
+ * "Salary (min)" and marks the pair required, the full builder says "Minimum"
+ * under its own Salary heading. A fragment, per rule 2 above: the rows are
+ * spaced by each step's own stack.
+ */
+export function PayFields({
+  formData,
+  errors,
+  onChange,
+  minLabel,
+  maxLabel,
+  markRequired,
+}: StepProps & {
+  minLabel: string;
+  maxLabel: string;
+  markRequired?: boolean;
+}) {
+  const volunteer = isVolunteerForm(formData);
+  const disabledBy = volunteer ? PAYMENT_TYPE_HELPER_ID : undefined;
+  return (
+    <>
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6">
+        <SelectField
+          id="payment_type"
+          label="Payment Type"
+          value={formData.payment_type}
+          onChange={(v) => onChange("payment_type", v)}
+          options={PAYMENT_TYPES}
+          placeholder="Select payment type"
+          helperText={
+            volunteer
+              ? `This role is unpaid, so the salary boxes are switched off. The posting will read ${VOLUNTEER_UNPAID_LABEL}.`
+              : undefined
+          }
+        />
+        <SelectField
+          id="currency"
+          label="Currency"
+          value={formData.currency}
+          onChange={(v) => onChange("currency", v)}
+          options={CURRENCIES}
+          placeholder="Currency"
+        />
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6">
+        <SalaryAmountField
+          id="salary_min"
+          label={minLabel}
+          value={formData.salary_min}
+          onChange={onChange}
+          required={markRequired && !volunteer}
+          hasError={Boolean(errors.salary_min)}
+          disabledBy={disabledBy}
+        />
+        <SalaryAmountField
+          id="salary_max"
+          label={maxLabel}
+          value={formData.salary_max}
+          onChange={onChange}
+          disabledBy={disabledBy}
+        />
+      </div>
+      <FieldError message={errors.salary_min} />
+    </>
   );
 }
 

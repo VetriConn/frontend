@@ -89,4 +89,47 @@ describe("toAdminJob", () => {
     expect(toAdminJob(raw()).details).toEqual([]);
     expect(toAdminJob(raw()).screening).toEqual([]);
   });
+
+  /**
+   * A volunteer role has no figure, so the drawer showed no pay line at all
+   * and a reviewer could not tell an unpaid posting from one that simply
+   * left pay out. They are approving a claim about pay either way.
+   */
+  describe("pay", () => {
+    it("tells the reviewer an unpaid role is unpaid", () => {
+      expect(
+        toAdminJob(raw({ compensation: { currency: "CAD", basis: "volunteer" } }))
+          .pay,
+      ).toBe("Volunteer, unpaid");
+    });
+
+    it("never shows a figure beside an unpaid role", () => {
+      expect(
+        toAdminJob(
+          raw({
+            compensation: {
+              currency: "CAD",
+              basis: "volunteer",
+              min: 52000,
+              max: 61000,
+            },
+          }),
+        ).pay,
+      ).toBe("Volunteer, unpaid");
+    });
+
+    it("prints a paid role's figure in full", () => {
+      expect(
+        toAdminJob(
+          raw({
+            compensation: { currency: "CAD", basis: "hourly", min: 22, max: 26 },
+          }),
+        ).pay,
+      ).toBe("$22 CAD to $26 CAD hourly");
+    });
+
+    it("has no pay line when the posting states nothing about pay", () => {
+      expect(toAdminJob(raw()).pay).toBeUndefined();
+    });
+  });
 });

@@ -7,6 +7,7 @@ import React, {
   useEffect,
 } from "react";
 import Link from "next/link";
+import { useFormatter, useLocale, useTranslations } from "next-intl";
 import {
   HiOutlineMapPin,
   HiOutlineClock,
@@ -20,20 +21,26 @@ import {
   HiOutlineCheckCircle,
 } from "react-icons/hi2";
 import { HiOutlinePaperAirplane } from "react-icons/hi2";
-import { DayPicker } from "react-day-picker";
+import { DayPicker, type DayPickerLocale } from "react-day-picker";
+import { enCA } from "react-day-picker/locale/en-CA";
+import { frCA } from "react-day-picker/locale/fr-CA";
 import "react-day-picker/style.css";
-import { format, parse } from "date-fns";
+import { format as formatCalendarDate, parse } from "date-fns";
+import type { Locale } from "@/i18n/routing";
 import { Job } from "@/types/job";
 import { submitJobApplication } from "@/lib/api";
+import { ApiError, isApiStatus } from "@/lib/api/client";
 import {
   getApplicationDraft,
-  removeApplicationDraft,
   saveApplicationDraft,
 } from "@/lib/applicationDrafts";
 import { useToaster } from "@/components/ui/Toaster";
 import { CustomDropdown } from "@/components/ui/CustomDropdown";
 import { PhoneField } from "@/components/ui/PhoneField.lazy";
-import { ScreeningQuestionField } from "./ScreeningQuestionField";
+import {
+  ScreeningQuestionField,
+  screeningAnswerLabel,
+} from "./ScreeningQuestionField";
 import {
   ApplicationReview,
   type ReviewGroup,
@@ -41,8 +48,8 @@ import {
 import { RequiredMark } from "@/components/ui/RequiredMark";
 import { FIELD_LABEL } from "@/components/ui/fieldStyles";
 
-import { fieldLabel, JOB_TYPE_LABELS } from "@/lib/job-fields";
-import { formatDate } from "@/lib/date-utils";
+import { localizedFieldLabel } from "@/lib/job-fields";
+import { localizedCalendarDay, localizedDay } from "@/lib/date-utils";
 import { addSkill } from "@/lib/application-skills";
 import {
   prefillFromProfile,
@@ -59,23 +66,43 @@ interface JobApplicationFormProps {
   userProfile?: CanonicalUserProfile | null;
 }
 
+/*
+  Every word on this form that Vetriconn wrote comes from the message
+  catalogues, in the reader's language: the JobApplyForm namespace for the
+  form's own copy and JobFields for the job type on the summary card. The
+  job title, the company, the employer's skills and questions and whatever
+  the applicant types stay exactly as written, and so does a sentence the API
+  answers with.
+
+  The hooks need NextIntlClientProvider above them. components/layout/RootShell
+  mounts it for both root layouts, and this component is rendered from one
+  place, app/[locale]/jobs/[id]/apply. A test that renders it has to bring the
+  provider itself, with test-utils/renderWithIntl.
+*/
+
 // Fallback pool for listings that state no skills of their own. When the
 // posting lists skills, THOSE are the chips - picking from a generic list
 // unrelated to the job told the employer nothing.
+//
+// `sent` is what an application carries and what a draft stores, and it is
+// the English name whichever language the form is read in: an employer reads
+// applications on an English dashboard, and a skill picked in French has to
+// be the same skill there. `key` is where the chip's name is filed under
+// JobApplyForm.fallbackSkills, which is what the applicant reads.
 const FALLBACK_SKILLS = [
-  "Customer Service",
-  "Phone Communication",
-  "Problem Solving",
-  "Data Entry",
-  "Microsoft Office",
-  "Team Collaboration",
-  "Leadership",
-  "Project Management",
-  "Time Management",
-  "Technical Writing",
-  "Public Speaking",
-  "Analytical Thinking",
-];
+  { sent: "Customer Service", key: "customerService" },
+  { sent: "Phone Communication", key: "phoneCommunication" },
+  { sent: "Problem Solving", key: "problemSolving" },
+  { sent: "Data Entry", key: "dataEntry" },
+  { sent: "Microsoft Office", key: "microsoftOffice" },
+  { sent: "Team Collaboration", key: "teamCollaboration" },
+  { sent: "Leadership", key: "leadership" },
+  { sent: "Project Management", key: "projectManagement" },
+  { sent: "Time Management", key: "timeManagement" },
+  { sent: "Technical Writing", key: "technicalWriting" },
+  { sent: "Public Speaking", key: "publicSpeaking" },
+  { sent: "Analytical Thinking", key: "analyticalThinking" },
+] as const;
 
 /** The job's own stated skills, split from its free-text field. */
 function jobSkillPool(raw?: string): string[] {
@@ -86,23 +113,50 @@ function jobSkillPool(raw?: string): string[] {
     .filter(Boolean);
 }
 
-const SCHEDULE_OPTIONS = [
-  { value: "", label: "Select your preference..." },
-  { value: "full-time", label: "Full-Time" },
-  { value: "part-time", label: "Part-Time" },
-  { value: "flexible", label: "Flexible Hours" },
-  { value: "shift-work", label: "Shift Work" },
-  { value: "weekdays", label: "Weekdays Only" },
-  { value: "weekends", label: "Weekends Available" },
-];
+// The two preference dropdowns. The codes are what an application stores;
+// each one's name is in the catalogue under the same code, in
+// JobApplyForm.schedule and JobApplyForm.workLocation.
+const SCHEDULE_CODES = [
+  "full-time",
+  "part-time",
+  "flexible",
+  "shift-work",
+  "weekdays",
+  "weekends",
+] as const;
 
-const LOCATION_OPTIONS = [
-  { value: "", label: "Select your preference..." },
-  { value: "on-site", label: "On-site" },
-  { value: "remote", label: "Remote" },
-  { value: "hybrid", label: "Hybrid" },
-  { value: "no-preference", label: "No Preference" },
-];
+const WORK_LOCATION_CODES = [
+  "on-site",
+  "remote",
+  "hybrid",
+  "no-preference",
+] as const;
+
+/**
+ * The calendar in the reader's language: month and weekday names, and the
+ * words its buttons are read out with. English was the library's default,
+ * whatever the page was in.
+ */
+const CALENDAR_LOCALES: Record<Locale, DayPickerLocale> = {
+  en: enCA,
+  fr: frCA,
+};
+
+/**
+ * What the API answers an application, or a draft of one, to a job the
+ * person has already applied to. Nothing else on either route answers 409.
+ */
+const ALREADY_APPLIED_STATUS = 409;
+
+/**
+ * The answers the API refuses a draft with for good, which are the ones an
+ * application to the same job would get: a listing that is applied to on
+ * another site (400), the person's own posting (403), a job that is gone
+ * (404), and an application already sent (409). Saving again cannot change
+ * any of them, so the person is shown the server's sentence and not told to
+ * try again.
+ */
+const DRAFT_REFUSED_FOR_GOOD = [400, 403, 404, ALREADY_APPLIED_STATUS];
 
 /** Suggested length, shown as a counter. Not a limit. */
 const COVER_LETTER_SUGGESTED = 500;
@@ -118,7 +172,9 @@ function labelFor(
 }
 
 const ACCEPTED_FILE_TYPES = [".pdf", ".doc", ".docx"];
-const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5MB
+/** The largest resume the form takes. The dropzone and the refusal print it. */
+const MAX_RESUME_MEGABYTES = 5;
+const MAX_FILE_SIZE = MAX_RESUME_MEGABYTES * 1024 * 1024;
 
 interface FormData {
   fullName: string;
@@ -144,11 +200,25 @@ export default function JobApplicationForm({
   job,
   userProfile,
 }: JobApplicationFormProps) {
+  // The form's own copy, then the names of the job vocabularies. This form
+  // is rendered from one place, app/[locale]/jobs/[id]/apply, under the
+  // provider RootShell mounts.
+  const t = useTranslations("JobApplyForm");
+  const tField = useTranslations("JobFields");
+  // Numbers and dates as the reader's language writes them.
+  const format = useFormatter();
   const { showToast } = useToaster();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  /**
+   * Set once the API has said this person already applied to this job. The
+   * page does not ask before drawing the form, so the form learns it from
+   * the first refusal, of a submission or of a draft. From then on a draft
+   * has nothing to be a draft of, and the button that saves one goes.
+   */
+  const [alreadyApplied, setAlreadyApplied] = useState(false);
 
   const [formData, setFormData] = useState<FormData>({
     fullName: userProfile?.full_name || "",
@@ -220,8 +290,11 @@ export default function JobApplicationForm({
    */
   useEffect(() => {
     if (!userProfile) return;
-    setFormData((prev) => ({ ...prev, ...prefillFromProfile(prev, userProfile) }));
-  }, [userProfile]);
+    setFormData((prev) => ({
+      ...prev,
+      ...prefillFromProfile(t, prev, userProfile),
+    }));
+  }, [userProfile, t]);
 
   // Track which fields were pre-filled
   const preFilled = useMemo(
@@ -357,11 +430,58 @@ export default function JobApplicationForm({
   /** Résumés already on the profile, offered instead of a fresh upload. */
   const profileResumes = useMemo(() => storedResumes(userProfile), [userProfile]);
 
-  /** What the form offers to tick: the employer's list, else the fallback. */
-  const offeredSkills = useMemo(() => {
-    const pool = jobSkillPool(job.skills);
-    return pool.length > 0 ? pool : FALLBACK_SKILLS;
-  }, [job.skills]);
+  /** The employer's own skills, which are the chips whenever there are any. */
+  const employerSkills = useMemo(() => jobSkillPool(job.skills), [job.skills]);
+  const offersFallback = employerSkills.length === 0;
+
+  /**
+   * What the form offers to tick: the employer's list, else the fallback.
+   * These are the values an application carries, not the chips' names.
+   */
+  const offeredSkills = useMemo(
+    () =>
+      offersFallback ? FALLBACK_SKILLS.map((skill) => skill.sent) : employerSkills,
+    [offersFallback, employerSkills],
+  );
+
+  /**
+   * A skill as the applicant reads it, on a chip and in the review.
+   *
+   * Only a fallback skill has a name that is ours to translate. The
+   * employer's skills and the ones the applicant typed are their own words,
+   * and so is anything that merely happens to match a fallback name while
+   * the employer's list is the one on offer.
+   */
+  const skillName = useCallback(
+    (skill: string): string => {
+      if (!offersFallback) return skill;
+      const fallback = FALLBACK_SKILLS.find((entry) => entry.sent === skill);
+      return fallback ? t(`fallbackSkills.${fallback.key}`) : skill;
+    },
+    [offersFallback, t],
+  );
+
+  /** The dropdowns' rows, named in the reader's language. */
+  const scheduleOptions = useMemo(
+    () => [
+      { value: "", label: t("noPreferenceSelected") },
+      ...SCHEDULE_CODES.map((code) => ({
+        value: code,
+        label: t(`schedule.${code}`),
+      })),
+    ],
+    [t],
+  );
+  const workLocationOptions = useMemo(
+    () => [
+      { value: "", label: t("noPreferenceSelected") },
+      ...WORK_LOCATION_CODES.map((code) => ({
+        value: code,
+        label: t(`workLocation.${code}`),
+      })),
+    ],
+    [t],
+  );
 
   /**
    * The last look. Not a wizard step — the form stays one page filled in any
@@ -372,46 +492,65 @@ export default function JobApplicationForm({
   const reviewGroups: ReviewGroup[] = useMemo(
     () => [
       {
-        title: "Personal information",
+        title: t("reviewContactTitle"),
         editTargetId: "section-contact",
         fields: [
-          { label: "Full name", value: formData.fullName },
-          { label: "Email address", value: formData.email },
-          { label: "Phone number", value: formData.phone },
-          { label: "Personal website", value: formData.personalWebsite },
-          { label: "Portfolio URL", value: formData.portfolioUrl },
+          { label: t("reviewFullName"), value: formData.fullName },
+          { label: t("reviewEmail"), value: formData.email },
+          { label: t("reviewPhone"), value: formData.phone },
+          { label: t("reviewWebsite"), value: formData.personalWebsite },
+          { label: t("reviewPortfolio"), value: formData.portfolioUrl },
         ],
       },
       {
-        title: "Experience and skills",
+        title: t("reviewExperienceTitle"),
         editTargetId: "section-experience",
         fields: [
-          { label: "Relevant experience", value: formData.relevantExperience },
-          { label: "Cover letter", value: formData.coverLetter },
-          { label: "Skills", value: formData.selectedSkills },
+          {
+            label: t("reviewExperience"),
+            value: formData.relevantExperience,
+          },
+          { label: t("reviewCoverLetter"), value: formData.coverLetter },
+          {
+            label: t("reviewSkills"),
+            // As the chips read, not as they are sent.
+            value: formData.selectedSkills.map(skillName),
+          },
         ],
       },
       {
-        title: "Availability",
+        title: t("reviewAvailabilityTitle"),
         editTargetId: "section-availability",
         fields: [
-          { label: "Earliest start", value: formData.earliestStartDate },
           {
-            label: "Preferred schedule",
-            value: labelFor(SCHEDULE_OPTIONS, formData.preferredSchedule),
+            label: t("reviewStartDate"),
+            // The day as the date field above printed it. This row used to
+            // show the stored form, "2027-01-05", which is no language's way
+            // of writing a date.
+            value: localizedCalendarDay(
+              format.dateTime,
+              formData.earliestStartDate,
+            ),
           },
           {
-            label: "Work location",
-            value: labelFor(LOCATION_OPTIONS, formData.workLocationPreference),
+            label: t("reviewSchedule"),
+            value: labelFor(scheduleOptions, formData.preferredSchedule),
+          },
+          {
+            label: t("reviewWorkLocation"),
+            value: labelFor(
+              workLocationOptions,
+              formData.workLocationPreference,
+            ),
           },
         ],
       },
       {
-        title: "Résumé",
+        title: t("reviewResumeTitle"),
         editTargetId: "section-resume",
         fields: [
           {
-            label: "Attached",
+            label: t("reviewAttached"),
             value:
               formData.resume?.name ??
               profileResumes.find(
@@ -424,22 +563,35 @@ export default function JobApplicationForm({
       ...(screeningQuestions.length > 0
         ? [
             {
-              title: "Screening questions",
+              title: t("reviewScreeningTitle"),
               editTargetId: "section-screening",
               fields: screeningQuestions.map((q) => ({
                 label: q.question,
-                value: formData.screeningAnswers[q.id] ?? [],
+                // A yes or no answer is stored as a code and read back as a
+                // word. Any other answer is the employer's own option.
+                value: (formData.screeningAnswers[q.id] ?? []).map((answer) =>
+                  screeningAnswerLabel(t, q, answer),
+                ),
               })),
             },
           ]
         : []),
       {
-        title: "Additional information",
+        title: t("reviewExtraTitle"),
         editTargetId: "section-extra",
-        fields: [{ label: "Anything else", value: formData.additionalInfo }],
+        fields: [{ label: t("reviewExtra"), value: formData.additionalInfo }],
       },
     ],
-    [formData, profileResumes, screeningQuestions],
+    [
+      formData,
+      profileResumes,
+      screeningQuestions,
+      t,
+      format,
+      skillName,
+      scheduleOptions,
+      workLocationOptions,
+    ],
   );
 
   /** Back to the form, at the section they asked to change. */
@@ -457,7 +609,11 @@ export default function JobApplicationForm({
   // The stored column, labelled; null renders nothing. The old tag scan here
   // defaulted to "Part-time" while the detail page's copy defaulted to
   // "Full-Time" — two invented answers for the same silent job.
-  const derivedJobType = fieldLabel(JOB_TYPE_LABELS, job.job_type);
+  //
+  // Named from the catalogue, as on the job page this form is reached from.
+  // The English table used to answer here, so a French reader who had just
+  // read "Temps plein" on the listing was shown "Full-time" on its form.
+  const derivedJobType = localizedFieldLabel(tField, "jobType", job.job_type);
 
 
   // ── Handlers ──────────────────────────────────────────────
@@ -471,11 +627,26 @@ export default function JobApplicationForm({
 
   const [newSkill, setNewSkill] = useState("");
 
-  /** The rule lives in lib/application-skills so it can be tested. */
+  /**
+   * The rule lives in lib/application-skills so it can be tested.
+   *
+   * It compares what is sent. On the fallback list in French a chip reads
+   * "Saisie de données" and sends "Data Entry", so typing the words on a chip
+   * is first matched against the chips as they are drawn. Otherwise it would
+   * become a second chip that reads the same as the first.
+   */
   const addCustomSkill = () => {
+    const typed = newSkill.trim().toLowerCase();
+    const drawn = offeredSkills.find(
+      (skill) => skillName(skill).toLowerCase() === typed,
+    );
     setFormData((prev) => ({
       ...prev,
-      selectedSkills: addSkill(prev.selectedSkills, offeredSkills, newSkill),
+      selectedSkills: addSkill(
+        prev.selectedSkills,
+        offeredSkills,
+        drawn ?? newSkill,
+      ),
     }));
     setNewSkill("");
   };
@@ -491,20 +662,23 @@ export default function JobApplicationForm({
 
 
   // File handling
-  const handleFile = useCallback((file: File) => {
-    const ext = "." + file.name.split(".").pop()?.toLowerCase();
-    if (!ACCEPTED_FILE_TYPES.includes(ext)) {
-      alert("Please upload a PDF or Word document (.pdf, .doc, .docx)");
-      return;
-    }
-    if (file.size > MAX_FILE_SIZE) {
-      alert("File size must be under 5MB");
-      return;
-    }
-    // One résumé goes with an application, so picking a file drops any
-    // stored document that was chosen, and choosing one drops the file.
-    setFormData((prev) => ({ ...prev, resume: file, resumeDocumentId: "" }));
-  }, []);
+  const handleFile = useCallback(
+    (file: File) => {
+      const ext = "." + file.name.split(".").pop()?.toLowerCase();
+      if (!ACCEPTED_FILE_TYPES.includes(ext)) {
+        alert(t("resumeWrongType"));
+        return;
+      }
+      if (file.size > MAX_FILE_SIZE) {
+        alert(t("resumeTooLarge", { megabytes: MAX_RESUME_MEGABYTES }));
+        return;
+      }
+      // One résumé goes with an application, so picking a file drops any
+      // stored document that was chosen, and choosing one drops the file.
+      setFormData((prev) => ({ ...prev, resume: file, resumeDocumentId: "" }));
+    },
+    [t],
+  );
 
   const handleDrop = useCallback(
     (e: React.DragEvent) => {
@@ -529,19 +703,29 @@ export default function JobApplicationForm({
     if (fileInputRef.current) fileInputRef.current.value = "";
   };
 
+  // The figure with the reader's decimal mark and the unit their language
+  // counts in: "1.2 MB" in English, "1,2 Mo" in French.
   const formatFileSize = (bytes: number) => {
-    if (bytes < 1024) return bytes + " B";
-    if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + " KB";
-    return (bytes / (1024 * 1024)).toFixed(1) + " MB";
+    const oneDecimal = { minimumFractionDigits: 1, maximumFractionDigits: 1 };
+    if (bytes < 1024) {
+      return t("fileSizeBytes", { size: format.number(bytes) });
+    }
+    if (bytes < 1024 * 1024) {
+      return t("fileSizeKilobytes", {
+        size: format.number(bytes / 1024, oneDecimal),
+      });
+    }
+    return t("fileSizeMegabytes", {
+      size: format.number(bytes / (1024 * 1024), oneDecimal),
+    });
   };
 
   const handleSubmit = async () => {
     if (requiredScreeningMissing) {
       showToast({
         type: "error",
-        title: "Answer the required questions",
-        description:
-          "Some screening questions are required before you can apply.",
+        title: t("toastScreeningTitle"),
+        description: t("toastScreeningBody"),
       });
       return;
     }
@@ -554,8 +738,8 @@ export default function JobApplicationForm({
     ) {
       showToast({
         type: "error",
-        title: "Add your contact details",
-        description: "Your name, email, and phone number are needed so the employer can reach you.",
+        title: t("toastContactTitle"),
+        description: t("toastContactBody"),
       });
       return;
     }
@@ -603,22 +787,29 @@ export default function JobApplicationForm({
         apiFormData.append("resumeDocumentId", formData.resumeDocumentId);
       }
       await submitJobApplication(job.id, apiFormData);
-      // Clear draft on successful submission
-      await removeApplicationDraft(job.id);
+      // The draft is not removed from here. The server deletes it as part of
+      // accepting the application, so a second request would only ever be
+      // answered 404 "Draft not found", and it held the success screen back
+      // until that answer arrived.
       setIsSubmitting(false);
       setSubmitted(true);
     } catch (err) {
       // The spinner stopping with no explanation read as "I applied" when
       // nothing was saved. The server's message names the actual problem
       // (already applied, listing no longer available, missing field).
+      //
+      // That message is shown as it arrived. The API answers in English in
+      // both languages, by decision, and a sentence reworded here would no
+      // longer be the one the server logged.
       setIsSubmitting(false);
+      if (isApiStatus(err, ALREADY_APPLIED_STATUS)) setAlreadyApplied(true);
       showToast({
         type: "error",
-        title: "Your application wasn't submitted",
+        title: t("toastSubmitFailedTitle"),
         description:
           err instanceof Error && err.message
             ? err.message
-            : "Something went wrong. Please try again.",
+            : t("toastSubmitFailedBody"),
       });
     }
   };
@@ -647,15 +838,26 @@ export default function JobApplicationForm({
       });
       showToast({
         type: "success",
-        title: "Draft saved",
-        description: "You can continue this application later.",
+        title: t("toastDraftSavedTitle"),
+        description: t("toastDraftSavedBody"),
       });
     } catch (err) {
       console.error("Failed to save draft:", err);
+      // A refusal that saving again cannot change is told in the server's
+      // own sentence, as it arrived and in English, like a refused
+      // submission above. This showed "Couldn't save draft. Please try
+      // again." for every failure, which sent somebody who had already
+      // applied back to a button that could only ever answer the same.
+      //
+      // A dropped connection or a fault on the server is different: trying
+      // again is the right advice there, and that sentence is ours.
+      const refusedForGood =
+        err instanceof ApiError && DRAFT_REFUSED_FOR_GOOD.includes(err.status);
+      if (isApiStatus(err, ALREADY_APPLIED_STATUS)) setAlreadyApplied(true);
       showToast({
         type: "error",
-        title: "Save failed",
-        description: "Couldn't save draft. Please try again.",
+        title: t("toastDraftFailedTitle"),
+        description: refusedForGood ? err.message : t("toastDraftFailedBody"),
       });
     }
   };
@@ -672,35 +874,33 @@ export default function JobApplicationForm({
               <HiOutlineCheckCircle className="w-8 h-8 md:w-12 md:h-12 text-emerald-500" />
             </div>
             <h2 className="text-xl md:text-3xl font-bold text-gray-900 mb-2">
-              Application Submitted Successfully
+              {t("successHeading")}
             </h2>
             <p className="text-sm mobile:text-xs text-gray-500 mb-1">
-              Your application for
+              {t("successFor")}
             </p>
             <p className="text-sm md:text-base mobile:text-sm font-bold text-gray-900 mb-0.5">
               {job.role}
             </p>
             <p className="text-sm mobile:text-xs text-gray-500 mb-5">
-              at {job.company_name}
+              {t("successAtCompany", { company: job.company_name })}
             </p>
             <p className="text-sm mobile:text-xs text-gray-500 leading-relaxed mb-7 max-w-sm mx-auto">
-              We&apos;ve sent it to the employer. They will review it and
-              contact you if you&apos;re a good match. This usually takes 3 to 5
-              business days.
+              {t("successBody")}
             </p>
             <div className="flex flex-col md:flex-row items-center justify-center gap-3 md:gap-4">
               <Link
                 href="/dashboard/find-jobs"
                 className="inline-flex items-center gap-2 px-5 py-2.5 mobile:px-4 mobile:py-2 bg-primary hover:bg-primary-hover text-white font-semibold text-sm mobile:text-xs rounded-lg transition-colors no-underline"
               >
-                Browse More Jobs
+                {t("successBrowse")}
               </Link>
               <Link
                 href="/dashboard/applied-jobs"
                 className="inline-flex items-center gap-2 px-5 py-2.5 mobile:px-4 mobile:py-2 bg-white border border-gray-200 text-gray-700 font-semibold text-sm mobile:text-xs rounded-lg hover:bg-gray-50 transition-colors no-underline"
               >
-                <HiOutlineBriefcase className="w-4 h-4 md:w-5 md:h-5" />
-                View Applied Jobs
+                <HiOutlineBriefcase className="w-4 h-4 md:w-5 md:h-5 shrink-0" />
+                {t("successApplied")}
               </Link>
             </div>
           </div>
@@ -708,9 +908,11 @@ export default function JobApplicationForm({
           {/* Tip Card */}
           <div className={`${PANEL_SURFACE} px-6 py-4 mobile:px-4 mobile:py-3 text-center`}>
             <p className="text-sm mobile:text-xs text-gray-500">
-              <strong className="text-gray-700">Tip:</strong> Check your email
-              inbox for a confirmation. Don&apos;t forget to check your spam
-              folder too.
+              {t.rich("successTip", {
+                b: (chunks) => (
+                  <strong className="text-gray-700">{chunks}</strong>
+                ),
+              })}
             </p>
           </div>
         </div>
@@ -730,11 +932,10 @@ export default function JobApplicationForm({
       <div className="max-w-6xl mx-auto px-6 py-8 tablet:px-4 tablet:py-6">
         {/* Page header */}
         <h1 className="text-2xl md:text-4xl font-bold text-gray-900 mb-1.5">
-          Submit Your Application
+          {t("heading")}
         </h1>
         <p className="text-sm md:text-base text-gray-500 mb-8 leading-relaxed">
-          Take your time filling out each section. We&apos;ve pre-filled some
-          information from your profile to save you time.
+          {t("intro")}
         </p>
 
         {/* flex with a fixed-width aside, rather than an arbitrary grid
@@ -757,8 +958,8 @@ export default function JobApplicationForm({
           <SectionCard
             anchorId="section-contact"
             number={section("contact").number}
-            title="Personal Information"
-            subtitle="Please verify your contact details are correct."
+            title={t("contactTitle")}
+            subtitle={t("contactSubtitle")}
             complete={section("contact").complete}
           >
             <div className="space-y-5">
@@ -769,9 +970,9 @@ export default function JobApplicationForm({
               <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                 <FormField
                   id="app-full-name"
-                  label="Full Name"
+                  label={t("fullNameLabel")}
                   required
-                  help="As it appears on your ID, so an employer can match it to your references."
+                  help={t("fullNameHelp")}
                   preFilled={preFilled.fullName}
                   valid={formData.fullName.trim().length > 1}
                 >
@@ -781,15 +982,15 @@ export default function JobApplicationForm({
                     value={formData.fullName}
                     onChange={(e) => updateField("fullName", e.target.value)}
                     className="form-input"
-                    placeholder="Your full name"
+                    placeholder={t("fullNamePlaceholder")}
                   />
                 </FormField>
 
                 <FormField
                   id="app-email"
-                  label="Email Address"
+                  label={t("emailLabel")}
                   required
-                  help="Where the employer replies. Check it carefully."
+                  help={t("emailHelp")}
                   preFilled={preFilled.email}
                   valid={/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email.trim())}
                 >
@@ -799,7 +1000,7 @@ export default function JobApplicationForm({
                     value={formData.email}
                     onChange={(e) => updateField("email", e.target.value)}
                     className="form-input"
-                    placeholder="your@email.com"
+                    placeholder={t("emailPlaceholder")}
                   />
                 </FormField>
               </div>
@@ -811,19 +1012,21 @@ export default function JobApplicationForm({
                   inside one border also had different padding and a
                   different focus colour from everything around it. */}
               <PhoneField
-                label="Phone Number"
+                label={t("phoneLabel")}
                 name="phone"
                 value={formData.phone}
                 onChange={(value) => updateField("phone", value)}
                 required
-                helperText="We only use this to contact you about this application."
+                requiredLabel={t("requiredMark")}
+                countryLabel={t("phoneCountryLabel")}
+                helperText={t("phoneHelp")}
               />
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                 <FormField
                   id="app-website"
-                  label="Personal Website"
-                  help="Your home page, blog or company site."
+                  label={t("websiteLabel")}
+                  help={t("websiteHelp")}
                   valid={formData.personalWebsite.trim().length > 3}
                 >
                   <input
@@ -833,14 +1036,14 @@ export default function JobApplicationForm({
                     value={formData.personalWebsite}
                     onChange={(e) => updateField("personalWebsite", e.target.value)}
                     className="form-input"
-                    placeholder="example.com"
+                    placeholder={t("websitePlaceholder")}
                   />
                 </FormField>
 
                 <FormField
                   id="app-portfolio"
-                  label="Portfolio URL"
-                  help="Only shared with this employer."
+                  label={t("portfolioLabel")}
+                  help={t("portfolioHelp")}
                   valid={formData.portfolioUrl.trim().length > 3}
                 >
                   <input
@@ -850,7 +1053,7 @@ export default function JobApplicationForm({
                     value={formData.portfolioUrl}
                     onChange={(e) => updateField("portfolioUrl", e.target.value)}
                     className="form-input"
-                    placeholder="dribbble.com/yourname"
+                    placeholder={t("portfolioPlaceholder")}
                   />
                 </FormField>
               </div>
@@ -861,8 +1064,8 @@ export default function JobApplicationForm({
           <SectionCard
             anchorId="section-experience"
             number={section("experience").number}
-            title="Work Experience & Skills"
-            subtitle="Tell us about your relevant experience and skills."
+            title={t("experienceTitle")}
+            subtitle={t("experienceSubtitle")}
             complete={section("experience").complete}
           >
             <div className="space-y-6">
@@ -871,8 +1074,8 @@ export default function JobApplicationForm({
                   htmlFor="app-experience"
                   className={FIELD_LABEL}
                 >
-                  Describe Your Relevant Experience
-                  <RequiredMark />
+                  {t("experienceLabel")}
+                  <RequiredMark label={t("requiredMark")} />
                 </label>
                 <textarea
                   id="app-experience"
@@ -882,11 +1085,10 @@ export default function JobApplicationForm({
                   }
                   rows={5}
                   className="form-input resize-none"
-                  placeholder="Share your experience related to this role..."
+                  placeholder={t("experiencePlaceholder")}
                 />
                 <p className="mt-1.5 text-xs text-gray-500">
-                  What you have done, and where. The letter below is for why
-                  this role.
+                  {t("experienceHelp")}
                 </p>
               </div>
 
@@ -902,20 +1104,21 @@ export default function JobApplicationForm({
                     htmlFor="app-cover-letter"
                     className="block text-sm font-semibold text-gray-900"
                   >
-                    Cover Letter
+                    {t("coverLetterLabel")}
                   </label>
                   {/* A counter, because "how much should I write?" is the
                       question that stalls people at an empty box. It reports
                       length rather than enforcing it — running past the
                       suggestion is not an error. */}
                   <span
-                    className={`text-xs tabular-nums ${
+                    className={`shrink-0 text-xs tabular-nums ${
                       formData.coverLetter.length > COVER_LETTER_SUGGESTED
                         ? "text-amber-600"
                         : "text-gray-400"
                     }`}
                   >
-                    {formData.coverLetter.length}/{COVER_LETTER_SUGGESTED}
+                    {format.number(formData.coverLetter.length)}/
+                    {format.number(COVER_LETTER_SUGGESTED)}
                   </span>
                 </div>
                 <textarea
@@ -925,22 +1128,21 @@ export default function JobApplicationForm({
                   rows={6}
                   maxLength={COVER_LETTER_MAX}
                   className="form-input resize-none"
-                  placeholder="Why this role, and why you…"
+                  placeholder={t("coverLetterPlaceholder")}
                 />
                 <p className="mt-1.5 text-xs text-gray-500">
-                  Optional, and the part most employers read first. A short
-                  paragraph is plenty.
+                  {t("coverLetterHelp")}
                 </p>
               </div>
 
               <div>
                 <label className={FIELD_LABEL}>
-                  Select your skills
+                  {t("skillsLabel")}
                 </label>
                 <p className="text-xs text-gray-500 mb-3">
-                  {jobSkillPool(job.skills).length > 0
-                    ? "These are the skills the employer listed - pick the ones you have."
-                    : "Choose any skills that apply to you."}
+                  {offersFallback
+                    ? t("skillsHintGeneric")
+                    : t("skillsHintEmployer")}
                 </p>
                 <div className="flex flex-wrap gap-2.5">
                   {/* The employer's list (or the fallback), plus anything the
@@ -970,7 +1172,7 @@ export default function JobApplicationForm({
                         {selected && (
                           <span className="mr-1.5 text-red-400">✓</span>
                         )}
-                        {skill}
+                        {skillName(skill)}
                       </button>
                     );
                   })}
@@ -978,7 +1180,7 @@ export default function JobApplicationForm({
 
                 <div className="mt-3 flex flex-wrap items-center gap-2">
                   <label htmlFor="app-add-skill" className="sr-only">
-                    Add a skill that is not listed
+                    {t("addSkillLabel")}
                   </label>
                   <input
                     id="app-add-skill"
@@ -992,7 +1194,7 @@ export default function JobApplicationForm({
                         addCustomSkill();
                       }
                     }}
-                    placeholder="Add a skill that isn't listed"
+                    placeholder={t("addSkillPlaceholder")}
                     className="form-input flex-1 min-w-52 max-w-xs"
                   />
                   <button
@@ -1001,7 +1203,7 @@ export default function JobApplicationForm({
                     disabled={!newSkill.trim()}
                     className="min-h-[44px] px-4 rounded-lg border border-gray-300 text-sm font-medium text-gray-700 transition-colors hover:border-primary hover:text-primary disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:border-gray-300 disabled:hover:text-gray-700"
                   >
-                    Add
+                    {t("addSkillButton")}
                   </button>
                 </div>
               </div>
@@ -1012,35 +1214,38 @@ export default function JobApplicationForm({
           <SectionCard
             anchorId="section-availability"
             number={section("availability").number}
-            title="Availability & Preferences"
-            subtitle="Let us know when you can start and your schedule preferences."
+            title={t("availabilityTitle")}
+            subtitle={t("availabilitySubtitle")}
             complete={section("availability").complete}
           >
             <div className="space-y-5">
               <DatePickerField
-                label="Earliest Start Date"
+                label={t("startDateLabel")}
                 value={formData.earliestStartDate}
                 onChange={(val) => updateField("earliestStartDate", val)}
-                hint="When would you be available to begin work?"
+                hint={t("startDateHint")}
+                placeholder={t("startDatePlaceholder")}
               />
 
               <CustomDropdown
                 name="preferredSchedule"
-                label="Preferred Schedule"
+                label={t("scheduleLabel")}
                 value={formData.preferredSchedule}
                 onChange={(v) => updateField("preferredSchedule", v)}
-                options={SCHEDULE_OPTIONS}
-                placeholder="Select a schedule"
+                options={scheduleOptions}
+                // Required by the component and never drawn here: the first
+                // row, which says the same, is selected until a choice is.
+                placeholder={t("noPreferenceSelected")}
                 hideHeader
               />
 
               <CustomDropdown
                 name="workLocationPreference"
-                label="Work Location Preference"
+                label={t("workLocationLabel")}
                 value={formData.workLocationPreference}
                 onChange={(v) => updateField("workLocationPreference", v)}
-                options={LOCATION_OPTIONS}
-                placeholder="Select a preference"
+                options={workLocationOptions}
+                placeholder={t("noPreferenceSelected")}
                 hideHeader
               />
             </div>
@@ -1050,8 +1255,8 @@ export default function JobApplicationForm({
           <SectionCard
             anchorId="section-resume"
             number={section("resume").number}
-            title="Upload Your Resume"
-            subtitle="Share your resume so we can learn more about your background."
+            title={t("resumeTitle")}
+            subtitle={t("resumeSubtitle")}
             complete={section("resume").complete}
           >
             {/* Something already on the profile, before asking for a file.
@@ -1062,12 +1267,18 @@ export default function JobApplicationForm({
             {profileResumes.length > 0 && !formData.resume && (
               <fieldset className="mb-4 min-w-0">
                 <legend className={FIELD_LABEL}>
-                  Use a résumé from your profile
+                  {t("resumeFromProfile")}
                 </legend>
                 <div className="space-y-2">
                   {profileResumes.map((doc) => {
                     const id = String(doc._id);
                     const chosen = formData.resumeDocumentId === id;
+                    // The day it was uploaded, in the reader's language. ""
+                    // when the profile holds no date for it, or not a date.
+                    const addedOn = localizedDay(
+                      format.dateTime,
+                      doc.upload_date,
+                    );
                     return (
                       <label
                         key={id}
@@ -1096,9 +1307,9 @@ export default function JobApplicationForm({
                           <span className="block text-sm font-medium text-gray-900 truncate">
                             {doc.name}
                           </span>
-                          {doc.upload_date && (
+                          {addedOn && (
                             <span className="block text-xs text-gray-500">
-                              Added {formatDate(doc.upload_date)}
+                              {t("resumeAdded", { date: addedOn })}
                             </span>
                           )}
                         </span>
@@ -1114,7 +1325,7 @@ export default function JobApplicationForm({
                     }
                     className="mt-2 text-sm text-gray-600 underline underline-offset-2 hover:text-primary"
                   >
-                    Upload a different one instead
+                    {t("resumeUploadInstead")}
                   </button>
                 )}
               </fieldset>
@@ -1148,7 +1359,7 @@ export default function JobApplicationForm({
                   type="button"
                   onClick={removeFile}
                   className="p-2 min-h-[44px] min-w-[44px] flex items-center justify-center text-gray-400 hover:text-red-500 hover:bg-gray-100 rounded-md transition-colors cursor-pointer"
-                  aria-label="Remove file"
+                  aria-label={t("resumeRemove")}
                 >
                   <HiOutlineXMark className="w-5 h-5 md:w-6 md:h-6" />
                 </button>
@@ -1165,8 +1376,8 @@ export default function JobApplicationForm({
                 onClick={() => fileInputRef.current?.click()}
                 className="mt-3 inline-flex items-center gap-2 min-h-[44px] text-sm font-medium text-gray-600 underline underline-offset-2 hover:text-primary"
               >
-                <HiOutlineArrowUpTray className="w-4 h-4" />
-                Choose a different file
+                <HiOutlineArrowUpTray className="w-4 h-4 shrink-0" />
+                {t("resumeChooseDifferent")}
               </button>
             )}
 
@@ -1188,11 +1399,14 @@ export default function JobApplicationForm({
                 <div className="w-12 h-12 rounded-full bg-gray-100 flex items-center justify-center mb-3">
                   <HiOutlineArrowUpTray className="w-6 h-6 md:w-8 md:h-8 text-gray-400" />
                 </div>
-                <p className="text-sm md:text-base font-medium text-gray-700 mb-1">
-                  Drag and drop your resume here
+                {/* text-center: the column centres each line as a block, so
+                    a sentence that wraps (the French one does on a phone)
+                    would otherwise sit left-aligned under a centred icon. */}
+                <p className="text-sm md:text-base font-medium text-gray-700 mb-1 text-center">
+                  {t("resumeDropTitle")}
                 </p>
-                <p className="text-xs text-gray-400 mb-3">
-                  or click to browse your files
+                <p className="text-xs text-gray-400 mb-3 text-center">
+                  {t("resumeDropBrowse")}
                 </p>
                 <div className="flex items-center gap-2">
                   <span className="px-2 py-0.5 bg-gray-100 text-gray-500 text-xs md:text-sm font-medium rounded">
@@ -1202,7 +1416,7 @@ export default function JobApplicationForm({
                     DOCX
                   </span>
                   <span className="text-xs md:text-sm text-gray-400">
-                    Max 5MB
+                    {t("resumeMaxSize", { megabytes: MAX_RESUME_MEGABYTES })}
                   </span>
                 </div>
               </div>
@@ -1214,8 +1428,8 @@ export default function JobApplicationForm({
             <SectionCard
               anchorId="section-screening"
               number={section("screening").number}
-              title="Screening Questions"
-              subtitle="A few quick questions from the employer."
+              title={t("screeningTitle")}
+              subtitle={t("screeningSubtitle")}
               complete={section("screening").complete}
             >
               <div className="space-y-6">
@@ -1235,27 +1449,24 @@ export default function JobApplicationForm({
           <SectionCard
             anchorId="section-extra"
             number={section("extra").number}
-            title="Additional Information"
-            subtitle="Optional: Share anything else you'd like us to know."
+            title={t("extraTitle")}
+            subtitle={t("extraSubtitle")}
             complete={false}
           >
             <div>
               <label className={FIELD_LABEL}>
-                Is there anything else you&apos;d like to share with us?
+                {t("extraLabel")}
               </label>
               <textarea
                 value={formData.additionalInfo}
                 onChange={(e) => updateField("additionalInfo", e.target.value)}
                 rows={4}
                 className="form-input resize-none"
-                placeholder="Type your response here..."
+                placeholder={t("extraPlaceholder")}
               />
               <p className="text-xs text-gray-400 flex items-start gap-2 mt-2">
                 <InfoCircle className="shrink-0 mt-0.5" />
-                <span>
-                  This could include availability constraints, accommodation
-                  needs, or additional qualifications.
-                </span>
+                <span>{t("extraHint")}</span>
               </p>
             </div>
           </SectionCard>
@@ -1270,11 +1481,10 @@ export default function JobApplicationForm({
           <HiOutlineExclamationCircle className="w-5 h-5 md:w-6 md:h-6 text-red-500 shrink-0 mt-0.5" />
           <div>
             <p className="text-sm md:text-base font-bold text-gray-900">
-              Please Review Your Information
+              {t("reviewNoticeTitle")}
             </p>
             <p className="text-xs text-gray-500 mt-0.5">
-              Before submitting, take a moment to review your responses. Once
-              submitted, you may not be able to make changes.
+              {t("reviewNoticeBody")}
             </p>
           </div>
         </div>
@@ -1295,8 +1505,8 @@ export default function JobApplicationForm({
               disabled={isSubmitting || requiredScreeningMissing}
               className="flex items-center justify-center gap-2 px-8 py-3 bg-primary hover:bg-primary-hover disabled:opacity-60 text-white font-semibold text-sm rounded-lg transition-colors cursor-pointer disabled:cursor-not-allowed tablet:w-full"
             >
-              <HiOutlineCheckCircle className="w-5 h-5 md:w-6 md:h-6" />
-              Review &amp; Submit
+              <HiOutlineCheckCircle className="w-5 h-5 md:w-6 md:h-6 shrink-0" />
+              {t("reviewAndSubmit")}
             </button>
           ) : (
             <button
@@ -1307,13 +1517,13 @@ export default function JobApplicationForm({
             >
               {isSubmitting ? (
                 <>
-                  <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                  Submitting...
+                  <span className="w-4 h-4 shrink-0 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                  {t("submitting")}
                 </>
               ) : (
                 <>
-                  <HiOutlinePaperAirplane className="w-5 h-5 md:w-6 md:h-6 -rotate-45" />
-                  Submit Application
+                  <HiOutlinePaperAirplane className="w-5 h-5 md:w-6 md:h-6 shrink-0 -rotate-45" />
+                  {t("submit")}
                 </>
               )}
             </button>
@@ -1326,19 +1536,23 @@ export default function JobApplicationForm({
               disabled={isSubmitting}
               className="flex items-center justify-center gap-2 px-6 py-3 bg-white border border-gray-200 text-gray-700 font-semibold text-sm rounded-lg hover:bg-gray-50 transition-colors cursor-pointer disabled:opacity-60 tablet:w-full"
             >
-              Back to editing
+              {t("backToEditing")}
             </button>
           )}
 
-          <button
-            type="button"
-            onClick={handleSaveDraft}
-            disabled={isSubmitting}
-            className="flex items-center justify-center gap-2 px-6 py-3 bg-white border border-gray-200 text-gray-700 font-semibold text-sm rounded-lg hover:bg-gray-50 transition-colors cursor-pointer disabled:opacity-60 tablet:w-full"
-          >
-            <HiOutlineBookmark className="w-5 h-5 md:w-6 md:h-6" />
-            Save and Finish Later
-          </button>
+          {/* Not once the API has said they already applied: a draft of an
+              application that is already in cannot be saved. */}
+          {!alreadyApplied && (
+            <button
+              type="button"
+              onClick={handleSaveDraft}
+              disabled={isSubmitting}
+              className="flex items-center justify-center gap-2 px-6 py-3 bg-white border border-gray-200 text-gray-700 font-semibold text-sm rounded-lg hover:bg-gray-50 transition-colors cursor-pointer disabled:opacity-60 tablet:w-full"
+            >
+              <HiOutlineBookmark className="w-5 h-5 md:w-6 md:h-6 shrink-0" />
+              {t("saveDraft")}
+            </button>
+          )}
         </div>
           </div>
 
@@ -1359,13 +1573,13 @@ export default function JobApplicationForm({
                   <div className="flex flex-wrap items-center gap-3 md:gap-4 mt-1.5 text-xs text-gray-400">
                     {job.location && (
                       <span className="inline-flex items-center gap-2">
-                        <HiOutlineMapPin className="w-4 h-4 md:w-5 md:h-5" />
+                        <HiOutlineMapPin className="w-4 h-4 md:w-5 md:h-5 shrink-0" />
                         {job.location}
                       </span>
                     )}
                     {derivedJobType && (
                       <span className="inline-flex items-center gap-2">
-                        <HiOutlineClock className="w-4 h-4 md:w-5 md:h-5" />
+                        <HiOutlineClock className="w-4 h-4 md:w-5 md:h-5 shrink-0" />
                         {derivedJobType}
                       </span>
                     )}
@@ -1373,19 +1587,28 @@ export default function JobApplicationForm({
                 </div>
               </div>
               <p className="text-xs text-emerald-600 font-medium flex items-center gap-2">
-                <HiOutlineCheckCircle className="w-4 h-4 md:w-5 md:h-5" />
-                You&apos;re applying for this role.
+                <HiOutlineCheckCircle className="w-4 h-4 md:w-5 md:h-5 shrink-0" />
+                {t("applyingForRole")}
               </p>
             </div>
 
             {/* Progress bar */}
             <div className={`${PANEL_SURFACE} p-4 mb-6`}>
+              {/* No gap on this row, on purpose. The English heading and
+                  count fit on one line with about four pixels to spare, so
+                  any gap wide enough to see pushes both onto two lines. The
+                  French pair wraps whatever is done, and text-right keeps
+                  the count's lines against the far edge, clear of the
+                  heading. It changes nothing while the count is one line. */}
               <div className="flex items-center justify-between mb-2.5">
                 <span className="text-sm font-semibold text-gray-900">
-                  Application Progress
+                  {t("progressHeading")}
                 </span>
-                <span className="text-xs text-gray-400">
-                  {completedCount} of {countedSections.length} sections completed
+                <span className="text-xs text-gray-400 text-right">
+                  {t("progressCount", {
+                    completed: completedCount,
+                    total: countedSections.length,
+                  })}
                 </span>
               </div>
               <div className="w-full h-2 bg-gray-100 rounded-full overflow-hidden">
@@ -1486,6 +1709,7 @@ function FormField({
   valid?: boolean;
   children: React.ReactNode;
 }) {
+  const t = useTranslations("JobApplyForm");
   return (
     <div>
       <div className="flex items-center justify-between gap-3 mb-1.5 md:mb-2">
@@ -1494,12 +1718,12 @@ function FormField({
           className="text-sm font-semibold text-gray-900"
         >
           {label}
-          {required && <RequiredMark />}
+          {required && <RequiredMark label={t("requiredMark")} />}
         </label>
         {preFilled && (
           <span className="text-xs text-emerald-600 font-medium flex items-center gap-1.5 shrink-0">
-            <HiOutlineCheckCircle className="w-4 h-4" />
-            From your profile
+            <HiOutlineCheckCircle className="w-4 h-4 shrink-0" />
+            {t("fromProfile")}
           </span>
         )}
       </div>
@@ -1522,12 +1746,18 @@ function DatePickerField({
   value,
   onChange,
   hint,
+  placeholder,
 }: {
   label: string;
+  /** The picked day as the form stores it, "2027-01-05", or "". */
   value: string;
   onChange: (val: string) => void;
   hint: string;
+  /** What the button reads before a day is picked. */
+  placeholder: string;
 }) {
+  const locale = useLocale();
+  const format = useFormatter();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
@@ -1555,20 +1785,19 @@ function DatePickerField({
         className="form-input w-full text-left flex items-center justify-between cursor-pointer"
       >
         <span className={value ? "text-gray-900" : "text-gray-400"}>
-          {value
-            ? format(parse(value, "yyyy-MM-dd", new Date()), "MMM d, yyyy")
-            : "Select a date..."}
+          {value ? localizedCalendarDay(format.dateTime, value) : placeholder}
         </span>
-        <HiOutlineCalendarDays className="w-5 h-5 md:w-6 md:h-6 text-gray-400" />
+        <HiOutlineCalendarDays className="w-5 h-5 md:w-6 md:h-6 shrink-0 text-gray-400" />
       </button>
       {open && (
         <div className="absolute z-50 mt-1 bg-white border border-gray-200 rounded-xl shadow-lg p-3 animate-fadeIn">
           <DayPicker
             mode="single"
+            locale={CALENDAR_LOCALES[locale]}
             selected={selected}
             onSelect={(day) => {
               if (day) {
-                onChange(format(day, "yyyy-MM-dd"));
+                onChange(formatCalendarDate(day, "yyyy-MM-dd"));
               }
               setOpen(false);
             }}
@@ -1578,7 +1807,9 @@ function DatePickerField({
         </div>
       )}
       <p className="text-xs text-gray-400 flex items-center gap-2 mt-2">
-        <InfoCircle />
+        {/* shrink-0: the French hint runs to two lines on a phone, and a
+            flex row takes the width it is short of from the icon first. */}
+        <InfoCircle className="shrink-0" />
         {hint}
       </p>
     </div>

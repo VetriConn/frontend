@@ -6,6 +6,7 @@
  */
 
 import {
+  ApiError,
   apiFetch,
   normalizeAttachment,
   normalizeAttachments,
@@ -193,6 +194,78 @@ describe("apiFetch", () => {
       mockFetch.mockRejectedValue(new Error("boom"));
 
       await expect(apiFetch("/api/v1/jobs")).rejects.toThrow("boom");
+    });
+  });
+
+  /**
+   * A validation refusal names its fields in `errors`. Only the envelope's
+   * message used to survive, so every form could say "Validation failed" and
+   * none could say which field or why.
+   */
+  describe("field errors", () => {
+    const refusal = async (body: unknown): Promise<ApiError> => {
+      mockFetch.mockResolvedValue(
+        mockResponse({ status: 400, statusText: "Bad Request", body }),
+      );
+      const error = await apiFetch("/api/v1/postings").catch(
+        (thrown: unknown) => thrown,
+      );
+      if (!(error instanceof ApiError)) throw new Error("expected an ApiError");
+      return error;
+    };
+
+    it("should carry each refused field with the server's sentence", async () => {
+      const error = await refusal({
+        success: false,
+        message: "Validation failed",
+        errors: [
+          { field: "salary_min", message: "A volunteer role cannot state a salary" },
+          { field: "role", message: "Role is required" },
+        ],
+      });
+
+      expect(error.status).toBe(400);
+      expect(error.message).toBe("Validation failed");
+      expect(error.fieldErrors).toEqual([
+        { field: "salary_min", message: "A volunteer role cannot state a salary" },
+        { field: "role", message: "Role is required" },
+      ]);
+    });
+
+    it("should carry none when the refusal names no field", async () => {
+      const error = await refusal({
+        success: false,
+        message: "Email already in use",
+      });
+
+      expect(error.fieldErrors).toEqual([]);
+    });
+
+    it("should drop an entry that is not a field and a sentence", async () => {
+      const error = await refusal({
+        message: "Validation failed",
+        errors: [
+          null,
+          "salary_min",
+          { field: "city" },
+          { field: 4, message: "Not a field name" },
+          { field: "city", message: "   " },
+          { field: "city", message: "City is required" },
+        ],
+      });
+
+      expect(error.fieldErrors).toEqual([
+        { field: "city", message: "City is required" },
+      ]);
+    });
+
+    it("should carry none when errors is not a list", async () => {
+      const error = await refusal({
+        message: "Validation failed",
+        errors: "salary_min is wrong",
+      });
+
+      expect(error.fieldErrors).toEqual([]);
     });
   });
 });

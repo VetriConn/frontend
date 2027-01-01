@@ -37,6 +37,7 @@ import {
   AdminTableTd,
   AdminRowSkeleton,
   AdminEmptyState,
+  AdminClampedTitle,
   StatusPill,
   AdminStatCard,
   AdminStatRow,
@@ -294,16 +295,21 @@ const JobsTable = () => {
                     <AdminTableRow key={job.id} onOpen={() => setDrawerId(job.id)}>
                       <AdminTableTd className="font-semibold text-gray-900">
                         <div className="flex items-center gap-2">
+                          {/* min-w-0 lets the button shrink to the clamped
+                              title inside it; a flex child otherwise refuses
+                              to be narrower than its longest word. */}
                           <button
                             onClick={() => setDrawerId(job.id)}
-                            className="text-left hover:text-primary"
+                            className="min-w-0 text-left hover:text-primary"
                           >
-                            {job.role}
+                            <AdminClampedTitle>{job.role}</AdminClampedTitle>
                           </button>
                           {!!job.scam_flags?.length && (
+                            // shrink-0: beside a long role the warning was
+                            // the first thing the row squeezed.
                             <span
                               title={`Scam signals: ${job.scam_flags.join(", ")}`}
-                              className="inline-flex items-center text-amber-500"
+                              className="shrink-0 inline-flex items-center text-amber-500"
                             >
                               <HiOutlineExclamationTriangle className="w-4 h-4" />
                             </span>

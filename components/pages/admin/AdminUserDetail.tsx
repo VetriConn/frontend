@@ -10,11 +10,7 @@ import {
   HiOutlineClock,
   HiOutlineEnvelope,
 } from "react-icons/hi2";
-import {
-  useAdminMemberDetail,
-  suspendAdminUser,
-  reinstateAdminUser,
-} from "@/hooks/useAdminUsers";
+import { useAdminMemberDetail } from "@/hooks/useAdminUsers";
 import type {
   AdminMemberCountsDetail,
   AdminMemberProfile,
@@ -32,8 +28,10 @@ import {
   AdminTableTd,
   StatusPill,
 } from "./AdminTablePanel";
-import ConfirmDialog from "./ConfirmDialog";
+import StepUpDialog, { type StepUpCreds } from "./StepUpDialog";
+import type { StepUpRefusal } from "./StepUpFields";
 import { userStandingConfirm } from "./confirmCopy";
+import { applyMemberStanding, memberStandingError } from "./memberStanding";
 import { useToaster } from "@/components/ui/Toaster";
 import { formatDate, formatDateTime } from "@/lib/date-utils";
 import { describeAgent } from "@/lib/user-agent";
@@ -262,27 +260,42 @@ const AdminUserDetail = ({ userId }: Props) => {
   const { showToast } = useToaster();
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [busy, setBusy] = useState(false);
+  /** Why the last attempt in the open dialog was refused, shown inside it. */
+  const [refusal, setRefusal] = useState<StepUpRefusal | null>(null);
 
   const standing = standingOf(member?.status);
   const isSuspending = standing.action === "suspend";
 
-  const handleConfirm = async (reason?: string) => {
+  const closeDialog = () => {
+    if (busy) return;
+    setConfirmOpen(false);
+    setRefusal(null);
+  };
+
+  const handleConfirm = async (creds: StepUpCreds) => {
     if (!member) return;
     setBusy(true);
+    setRefusal(null);
     try {
-      if (isSuspending) {
-        await suspendAdminUser(member._id, reason ?? "");
-        showToast({ type: "success", title: "User suspended" });
-      } else {
-        await reinstateAdminUser(member._id, reason);
-        showToast({ type: "success", title: "User reinstated" });
-      }
+      // Both routes re-check this admin's own password. The dialog collected
+      // it; a wrong one comes back as a 403 and lands in the catch below.
+      await applyMemberStanding(
+        member._id,
+        isSuspending ? "suspend" : "reinstate",
+        creds,
+      );
+      showToast({
+        type: "success",
+        title: isSuspending ? "User suspended" : "User reinstated",
+      });
       // Refetch rather than patch: suspending writes a moderation row this
       // page shows, so a local status flip would leave the history stale.
       await mutate();
       setConfirmOpen(false);
-    } catch {
-      showToast({ type: "error", title: "Couldn't update user" });
+    } catch (caught) {
+      // In the dialog, beside the field, and the dialog stays open: the usual
+      // cause is a mistyped password, and the admin's reason is still typed.
+      setRefusal(memberStandingError(caught));
     } finally {
       setBusy(false);
     }
@@ -608,14 +621,16 @@ const AdminUserDetail = ({ userId }: Props) => {
         </FieldGrid>
       </Section>
 
-      <ConfirmDialog
-        {...userStandingConfirm(isSuspending)}
-        open={confirmOpen}
-        subject={member.full_name}
-        busy={busy}
-        onClose={() => (busy ? null : setConfirmOpen(false))}
-        onConfirm={handleConfirm}
-      />
+      {confirmOpen && (
+        <StepUpDialog
+          {...userStandingConfirm(isSuspending, member.full_name)}
+          open
+          busy={busy}
+          error={refusal}
+          onClose={closeDialog}
+          onConfirm={handleConfirm}
+        />
+      )}
     </div>
   );
 };

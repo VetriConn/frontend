@@ -83,14 +83,20 @@ export function AccessibilityProvider({ children }: { children: ReactNode }) {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
   }, [state, mounted]);
 
-  // Apply text-size to <html>.
+  // Apply text-size to <html>: the font size itself, and its name in
+  // data-text-size for the styles that have to know which size is in force
+  // (a stylesheet cannot read a font size). The pre-paint script in
+  // components/layout/RootShell.tsx sets the same two things from the same
+  // saved value, so a page is right before this has run.
   useEffect(() => {
     if (!mounted) return;
     const html = document.documentElement;
     if (state.textSize !== "normal") {
       html.style.fontSize = TEXT_SIZE_MAP[state.textSize];
+      html.dataset.textSize = state.textSize;
     } else {
       html.style.removeProperty("font-size");
+      delete html.dataset.textSize;
     }
   }, [state.textSize, mounted]);
 

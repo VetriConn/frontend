@@ -139,10 +139,14 @@ describe('Touch Target Compliance', () => {
       expect(button).toHaveClass('min-w-44');
     });
 
+    // The anchors in this file point at example.com, not at paths on this
+    // site. They are fixtures for class assertions, and a site path in a
+    // bare <a> is what the linter rightly reports as a page that should go
+    // through <Link>.
     it('should meet touch target requirements for mobile menu items', () => {
       const MobileMenuItem = () => (
         <a
-          href="/dashboard"
+          href="https://example.com/dashboard"
           className="flex items-center gap-3 px-4 py-3 min-h-44"
         >
           <HiOutlineBriefcase className="w-5 h-5" />
@@ -159,7 +163,7 @@ describe('Touch Target Compliance', () => {
     it('should meet touch target requirements for desktop nav links', () => {
       const NavLink = () => (
         <a
-          href="/dashboard"
+          href="https://example.com/dashboard"
           className="flex items-center gap-2 px-4 py-2 rounded-lg"
         >
           <HiOutlineBriefcase className="w-5 h-5" />
@@ -310,7 +314,7 @@ describe('Touch Target Compliance', () => {
     it('should meet touch target requirements for footer links', () => {
       const FooterLink = () => (
         <a
-          href="/privacy"
+          href="https://example.com/privacy"
           className="text-sm text-gray-500 hover:text-primary min-h-44 flex items-center"
         >
           Privacy Policy
@@ -407,8 +411,8 @@ describe('Touch Target Compliance', () => {
     it('should have adequate spacing in mobile menu items', () => {
       const MobileMenu = () => (
         <div className="space-y-0">
-          <a href="/link1" className="block px-4 py-3 min-h-44">Link 1</a>
-          <a href="/link2" className="block px-4 py-3 min-h-44">Link 2</a>
+          <a href="https://example.com/link1" className="block px-4 py-3 min-h-44">Link 1</a>
+          <a href="https://example.com/link2" className="block px-4 py-3 min-h-44">Link 2</a>
         </div>
       );
 

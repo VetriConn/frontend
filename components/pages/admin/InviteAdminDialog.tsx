@@ -1,12 +1,15 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import clsx from "clsx";
 import { useModalFocus } from "@/hooks/useModalFocus";
 import StepUpFields, {
   EMPTY_STEP_UP,
+  RefusalAlert,
+  refusalAbout,
   toStepUpCreds,
   type StepUpFieldsValue,
+  type StepUpRefusal,
 } from "./StepUpFields";
 import { HiOutlineUserPlus } from "react-icons/hi2";
 import {
@@ -22,6 +25,11 @@ interface InviteAdminDialogProps {
   busy: boolean;
   /** Only super admins may invite other super admins. */
   canInviteSuperAdmin: boolean;
+  /**
+   * Why the last attempt was refused. Shown under the name or the email
+   * when it is about one of them, and above the credentials otherwise.
+   */
+  error?: StepUpRefusal | null;
   onClose: () => void;
   onConfirm: (
     email: string,
@@ -37,6 +45,7 @@ const InviteAdminDialog = ({
   open,
   busy,
   canInviteSuperAdmin,
+  error,
   onClose,
   onConfirm,
 }: InviteAdminDialogProps) => {
@@ -44,6 +53,10 @@ const InviteAdminDialog = ({
   const [fullName, setFullName] = useState("");
   const [role, setRole] = useState<AdminMemberRole>("reviewer");
   const [creds, setCreds] = useState<StepUpFieldsValue>(EMPTY_STEP_UP);
+  const nameErrorId = useId();
+  const emailErrorId = useId();
+  const nameRef = useRef<HTMLInputElement>(null);
+  const emailRef = useRef<HTMLInputElement>(null);
 
   const panelRef = useModalFocus(open, onClose, { closeDisabled: busy });
 
@@ -56,12 +69,23 @@ const InviteAdminDialog = ({
     }
   }, [open]);
 
+  // The form is sent from the bottom of a body that scrolls, and the name and
+  // the email are at its top. Focus takes the admin to the one refused.
+  useEffect(() => {
+    if (error?.field === "full_name") nameRef.current?.focus();
+    else if (error?.field === "email") emailRef.current?.focus();
+  }, [error]);
+
   if (!open) return null;
 
   const valid =
     EMAIL_RE.test(email.trim()) &&
     fullName.trim().length > 0 &&
     creds.password.length > 0;
+  // A refusal about the name or the address is said under that input, by
+  // the request's own names for them, and the credentials are left alone.
+  const nameRefusal = refusalAbout(error, "full_name");
+  const emailRefusal = refusalAbout(error, "email");
 
   return (
     <div
@@ -89,29 +113,45 @@ const InviteAdminDialog = ({
         </div>
 
         <div className="px-5 py-4 space-y-4 max-h-[65vh] overflow-y-auto">
-          <label className="block">
-            <span className="text-xs font-semibold text-gray-700">
-              Full name
-            </span>
-            <input
-              type="text"
-              value={fullName}
-              onChange={(e) => setFullName(e.target.value)}
-              placeholder="Jordan Lee"
-              className="mt-1.5 w-full px-3.5 py-2.5 text-sm border border-gray-200 rounded-xl outline-none focus:border-primary focus:ring-2 focus:ring-primary/30"
-            />
-          </label>
+          <div className="space-y-1.5">
+            <label className="block">
+              <span className="text-xs font-semibold text-gray-700">
+                Full name
+              </span>
+              <input
+                ref={nameRef}
+                type="text"
+                value={fullName}
+                onChange={(e) => setFullName(e.target.value)}
+                placeholder="Jordan Lee"
+                aria-invalid={nameRefusal ? true : undefined}
+                aria-describedby={nameRefusal ? nameErrorId : undefined}
+                className="mt-1.5 w-full px-3.5 py-2.5 text-sm border border-gray-200 rounded-xl outline-none focus:border-primary focus:ring-2 focus:ring-primary/30"
+              />
+            </label>
+            {nameRefusal && (
+              <RefusalAlert id={nameErrorId} message={nameRefusal.message} />
+            )}
+          </div>
 
-          <label className="block">
-            <span className="text-xs font-semibold text-gray-700">Email</span>
-            <input
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="name@vetriconn.com"
-              className="mt-1.5 w-full px-3.5 py-2.5 text-sm border border-gray-200 rounded-xl outline-none focus:border-primary focus:ring-2 focus:ring-primary/30"
-            />
-          </label>
+          <div className="space-y-1.5">
+            <label className="block">
+              <span className="text-xs font-semibold text-gray-700">Email</span>
+              <input
+                ref={emailRef}
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="name@vetriconn.com"
+                aria-invalid={emailRefusal ? true : undefined}
+                aria-describedby={emailRefusal ? emailErrorId : undefined}
+                className="mt-1.5 w-full px-3.5 py-2.5 text-sm border border-gray-200 rounded-xl outline-none focus:border-primary focus:ring-2 focus:ring-primary/30"
+              />
+            </label>
+            {emailRefusal && (
+              <RefusalAlert id={emailErrorId} message={emailRefusal.message} />
+            )}
+          </div>
 
           <fieldset>
             <legend className="text-xs font-semibold text-gray-700">Role</legend>
@@ -136,8 +176,13 @@ const InviteAdminDialog = ({
             </div>
           </fieldset>
 
-          <div className="pt-4 border-t border-gray-100">
-            <StepUpFields value={creds} onChange={setCreds} note="Confirm it's you to send an admin invite." />
+          <div className="pt-4 border-t border-gray-100 space-y-3">
+            <StepUpFields
+              value={creds}
+              onChange={setCreds}
+              note="Confirm it's you to send an admin invite."
+              error={nameRefusal || emailRefusal ? null : error}
+            />
           </div>
         </div>
 

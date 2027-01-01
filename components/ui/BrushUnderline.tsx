@@ -11,6 +11,14 @@ import clsx from "clsx";
  *
  * `preserveAspectRatio="none"` lets one path stretch to any word length, so the
  * stroke stays proportional whether it underlines "cook" or "veterans".
+ *
+ * The phrase may wrap. It was held on one line, which is right for a word and
+ * wrong for a phrase: "federal departments" is 306px at the largest text
+ * size, wider than a 320px phone leaves it, and the page scrolled sideways.
+ * The French jobs headline, "poste qui vous convient", was cut off at the
+ * edge of its section for the same reason. A phrase too wide for its column
+ * now breaks onto a second line with the stroke under that line; one that
+ * fits is drawn exactly as before.
  */
 const BrushUnderline = ({
   children,
@@ -19,7 +27,7 @@ const BrushUnderline = ({
   children: React.ReactNode;
   className?: string;
 }) => (
-  <span className={clsx("relative inline-block whitespace-nowrap", className)}>
+  <span className={clsx("relative inline-block", className)}>
     <span className="relative z-10">{children}</span>
     <svg
       viewBox="0 0 200 18"

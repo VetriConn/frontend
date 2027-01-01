@@ -163,6 +163,53 @@ describe("PhoneField", () => {
     expect(container.querySelector("select")).toBeNull();
   });
 
+  it("should say a required field is required, in English unless told otherwise", () => {
+    render(
+      <PhoneField
+        label="Phone Number"
+        name="phone_number"
+        value=""
+        onChange={() => {}}
+        required
+      />,
+    );
+
+    // The asterisk is hidden from a screen reader and the word stands in.
+    expect(
+      screen.getByRole("textbox", { name: "Phone Number (required)" }),
+    ).toBeInTheDocument();
+  });
+
+  it("should take the required word and the picker's name from a translated form", () => {
+    // What the application form passes on /fr. Left to itself the field
+    // read "Numéro de téléphone (required)" and named its picker "Numéro de
+    // téléphone country".
+    render(
+      <PhoneField
+        label="Numéro de téléphone"
+        name="phone"
+        value=""
+        onChange={() => {}}
+        required
+        requiredLabel="(obligatoire)"
+        countryLabel="Pays du numéro de téléphone"
+      />,
+    );
+
+    expect(
+      screen.getByRole("textbox", {
+        name: "Numéro de téléphone (obligatoire)",
+      }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Pays du numéro de téléphone" }),
+    ).toHaveAttribute("aria-haspopup", "listbox");
+    expect(screen.queryByText(/required/)).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /country/ }),
+    ).not.toBeInTheDocument();
+  });
+
   it("should default the country picker to Canada", () => {
     render(
       <PhoneField

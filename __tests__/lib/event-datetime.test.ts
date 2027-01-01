@@ -12,6 +12,7 @@
  * a conversion that silently used the runtime's own zone would show up.
  */
 import {
+  eventRangeParts,
   formatEventDate,
   formatEventRange,
   formatEventTime,
@@ -23,6 +24,16 @@ import {
   zoneOffsetMinutes,
   zonedWallTimeToIso,
 } from "@/lib/event-datetime";
+import { createTranslator } from "next-intl";
+import en from "@/messages/en";
+import fr from "@/messages/fr";
+
+/*
+ * The Events translator each page hands the range helpers, over the real
+ * catalogues, so a line asserted below is the line a reader is shown.
+ */
+const EN = createTranslator({ locale: "en", messages: en, namespace: "Events" });
+const FR = createTranslator({ locale: "fr", messages: fr, namespace: "Events" });
 
 const TORONTO = "America/Toronto";
 const VANCOUVER = "America/Vancouver";
@@ -273,7 +284,7 @@ describe("display helpers", () => {
       SIX_PM_TORONTO,
       "2027-07-15T21:00:00-04:00",
       TORONTO,
-      "to",
+      EN,
       "en-CA",
     );
     expect(line).toBe("July 15, 2027, 6:00 p.m. to 9:00 p.m. EDT");
@@ -284,12 +295,215 @@ describe("display helpers", () => {
       SIX_PM_TORONTO,
       "2027-07-17T21:00:00-04:00",
       TORONTO,
-      "to",
+      EN,
       "en-CA",
     );
     expect(line).toContain("July 15, 2027");
     expect(line).toContain("July 17, 2027");
     expect(line).toContain(" to ");
+  });
+
+  /*
+   * The range rule, tested where it lives. The events list card used to
+   * build its own line from the start date and two clock times, so an event
+   * that ended on a later day lost its end date and read as zero-length.
+   * The card and the event's own page now both go through this.
+   */
+  describe("an event that ends on a later day", () => {
+    // The event from the pre-ship test: three days in Vancouver, stored in
+    // UTC, where both ends fall on the day AFTER the local one.
+    const THREE_DAYS = {
+      start: "2027-07-03T03:30:00.000Z",
+      end: "2027-07-06T03:30:00.000Z",
+    };
+    // An evening that runs past midnight: four hours, two calendar days.
+    const OVERNIGHT = {
+      start: "2027-07-15T22:00:00-04:00",
+      end: "2027-07-16T02:00:00-04:00",
+    };
+
+    it("spells out both dates for a multi-day event", () => {
+      const line = formatEventRange(
+        THREE_DAYS.start,
+        THREE_DAYS.end,
+        VANCOUVER,
+        EN,
+        "en-CA",
+      );
+      // In Vancouver the event runs from the evening of the 2nd to the
+      // evening of the 5th. Both days are named, each with its own time.
+      expect(line).toMatch(
+        /^Friday, July 2, 2027.* 8:30 p\.m\. to Monday, July 5, 2027.* 8:30 p\.m\. PDT$/,
+      );
+    });
+
+    it("spells out both dates for an event that only runs past midnight", () => {
+      const line = formatEventRange(
+        OVERNIGHT.start,
+        OVERNIGHT.end,
+        TORONTO,
+        EN,
+        "en-CA",
+      );
+      expect(line).toMatch(
+        /^Thursday, July 15, 2027.* 10:00 p\.m\. to Friday, July 16, 2027.* 2:00 a\.m\. EDT$/,
+      );
+    });
+
+    it("never prints the same clock time twice with one date", () => {
+      // The old card's line for the three-day event, word for word.
+      const line = formatEventRange(
+        THREE_DAYS.start,
+        THREE_DAYS.end,
+        VANCOUVER,
+        EN,
+        "en-CA",
+      );
+      expect(line).not.toBe("July 2, 2027, 8:30 p.m. to 8:30 p.m. PDT");
+      expect(line).toContain("July 5, 2027");
+    });
+
+    it("does the same in French, with the reader's month and clock", () => {
+      const line = formatEventRange(
+        THREE_DAYS.start,
+        THREE_DAYS.end,
+        VANCOUVER,
+        FR,
+        "fr-CA",
+      );
+      expect(line).toContain("2 juillet 2027");
+      expect(line).toContain("5 juillet 2027");
+      expect(line).toContain(" au ");
+    });
+
+    it("writes a French range as Du ... au ..., not with the word each end already holds", () => {
+      // Each French end reads "lundi 1 mars 2027 à 18 h 00". Joined by the
+      // time separator, which is also "à", the line carried that word three
+      // times with two meanings: "... à 18 h 00 à jeudi 4 mars 2027 à ...".
+      const line = formatEventRange(
+        "2027-03-01T23:00:00Z",
+        "2027-03-04T22:00:00Z",
+        TORONTO,
+        FR,
+        "fr-CA",
+      );
+
+      expect(line).toBe(
+        "Du lundi 1 mars 2027 à 18 h 00 au jeudi 4 mars 2027 à 17 h 00 HNE",
+      );
+    });
+
+    it("keeps the English range as it read", () => {
+      expect(
+        formatEventRange(
+          "2027-03-01T23:00:00Z",
+          "2027-03-04T22:00:00Z",
+          TORONTO,
+          EN,
+          "en-CA",
+        ),
+      ).toBe(
+        "Monday, March 1, 2027 at 6:00 p.m. to Thursday, March 4, 2027 at 5:00 p.m. EST",
+      );
+    });
+
+    it("still joins two times on one day with the time separator, in French", () => {
+      expect(
+        formatEventRange(
+          SIX_PM_TORONTO,
+          "2027-07-15T21:00:00-04:00",
+          TORONTO,
+          FR,
+          "fr-CA",
+        ),
+      ).toBe("15 juillet 2027, 18 h 00 à 21 h 00 HAE");
+    });
+  });
+
+  describe("eventRangeParts", () => {
+    it("leads with the date for a single-day event", () => {
+      expect(
+        eventRangeParts(
+          SIX_PM_TORONTO,
+          "2027-07-15T21:00:00-04:00",
+          TORONTO,
+          EN,
+          "en-CA",
+        ),
+      ).toEqual({
+        lead: "July 15, 2027",
+        rest: ", 6:00 p.m. to 9:00 p.m. EDT",
+      });
+    });
+
+    it("leads with the whole start for an event that ends on a later day", () => {
+      const parts = eventRangeParts(
+        "2027-07-15T22:00:00-04:00",
+        "2027-07-16T02:00:00-04:00",
+        TORONTO,
+        EN,
+        "en-CA",
+      );
+      expect(parts?.lead).toMatch(/^Thursday, July 15, 2027.* 10:00 p\.m\.$/);
+      expect(parts?.rest).toMatch(
+        /^ to Friday, July 16, 2027.* 2:00 a\.m\. EDT$/,
+      );
+    });
+
+    it("takes the word French sets in front of the start into the lead", () => {
+      // The card sets the lead in the heavier weight. "Du" belongs with the
+      // date it introduces, and a lead that began at the weekday would open
+      // the line with a lower-case word.
+      expect(
+        eventRangeParts(
+          "2027-07-15T22:00:00-04:00",
+          "2027-07-16T02:00:00-04:00",
+          TORONTO,
+          FR,
+          "fr-CA",
+        ),
+      ).toEqual({
+        lead: "Du jeudi 15 juillet 2027 à 22 h 00",
+        rest: " au vendredi 16 juillet 2027 à 2 h 00 HAE",
+      });
+    });
+
+    it("joins to exactly the line formatEventRange returns", () => {
+      // A card sets the two parts in different weights. Joined, they have to
+      // be the sentence the event's own page prints, or the two would drift.
+      const cases: Array<[string, string, string]> = [
+        [SIX_PM_TORONTO, "2027-07-15T21:00:00-04:00", TORONTO],
+        ["2027-07-03T03:30:00.000Z", "2027-07-06T03:30:00.000Z", VANCOUVER],
+        ["2027-07-15T22:00:00-04:00", "2027-07-16T02:00:00-04:00", TORONTO],
+      ];
+      for (const [locale, t] of [
+        ["en-CA", EN],
+        ["fr-CA", FR],
+      ] as const) {
+        for (const [start, end, zone] of cases) {
+          const parts = eventRangeParts(start, end, zone, t, locale);
+          expect(parts).not.toBeNull();
+          expect(`${parts?.lead}${parts?.rest}`).toBe(
+            formatEventRange(start, end, zone, t, locale),
+          );
+        }
+      }
+    });
+
+    it("returns null for an instant or a zone it cannot read", () => {
+      expect(
+        eventRangeParts(SIX_PM_TORONTO, "nope", TORONTO, EN, "en-CA"),
+      ).toBeNull();
+      expect(
+        eventRangeParts(
+          SIX_PM_TORONTO,
+          "2027-07-15T21:00:00-04:00",
+          "Mars/Olympus",
+          EN,
+          "en-CA",
+        ),
+      ).toBeNull();
+    });
   });
 
   it("decides same-day by the event's zone, not UTC", () => {
@@ -315,7 +529,7 @@ describe("display helpers", () => {
     expect(formatEventTime("nope", TORONTO)).toBe("");
     expect(formatEventDate(SIX_PM_TORONTO, "Mars/Olympus")).toBe("");
     expect(
-      formatEventRange(SIX_PM_TORONTO, "nope", TORONTO, "to", "en-CA"),
+      formatEventRange(SIX_PM_TORONTO, "nope", TORONTO, EN, "en-CA"),
     ).toBe("");
   });
 });

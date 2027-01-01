@@ -17,7 +17,10 @@
  * restyle is free to change the DOM as long as it stays answerable.
  */
 
-import { render, screen } from "@testing-library/react";
+// The field reads three things from the message catalogue: the word for the
+// asterisk, the placeholder, and yes and no. It is rendered under the real
+// provider with the real catalogues.
+import { renderWithIntl as render, screen } from "@/test-utils/renderWithIntl";
 import userEvent from "@testing-library/user-event";
 import "@testing-library/jest-dom";
 import { ScreeningQuestionField } from "@/components/pages/jobs/ScreeningQuestionField";
@@ -142,5 +145,71 @@ describe("ScreeningQuestionField", () => {
       // The input is visually hidden; the chip the finger lands on is its label.
       expect(radio.closest("label")?.className).toContain("min-h-[44px]");
     }
+  });
+
+  it("reads yes and no in French, and still answers with the stored codes", async () => {
+    const user = userEvent.setup();
+    const onChange = jest.fn();
+    render(
+      <ScreeningQuestionField
+        question={q({ question: "Avez-vous un permis valide?", required: true })}
+        value={[]}
+        onChange={onChange}
+      />,
+      { locale: "fr" },
+    );
+
+    // The group is named by the employer's question and our word for the
+    // asterisk, which is itself hidden from assistive technology.
+    expect(
+      screen.getByRole("group", {
+        name: "Avez-vous un permis valide? (obligatoire)",
+      }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("radio", { name: "yes" })).toBeNull();
+    expect(screen.queryByRole("radio", { name: "no" })).toBeNull();
+
+    // What the employer's side reads is the code, whichever word was shown.
+    await user.click(screen.getByRole("radio", { name: "oui" }));
+    expect(onChange).toHaveBeenCalledWith(["yes"]);
+    expect(screen.getByRole("radio", { name: "non" })).toHaveAttribute(
+      "value",
+      "no",
+    );
+  });
+
+  it("leaves an employer's own options as written, in French too", () => {
+    render(
+      <ScreeningQuestionField
+        question={q({
+          type: "single_choice",
+          question: "Quel quart préférez-vous?",
+          options: ["yes", "Matin", "Soir"],
+        })}
+        value={[]}
+        onChange={() => {}}
+      />,
+      { locale: "fr" },
+    );
+
+    // "yes" here is an option the employer typed, not the yes of a yes or
+    // no question, so it is not ours to translate.
+    expect(screen.getByRole("radio", { name: "yes" })).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: "Matin" })).toBeInTheDocument();
+  });
+
+  it("offers a French placeholder for a typed answer", () => {
+    render(
+      <ScreeningQuestionField
+        question={q({ type: "short_text", question: "Pourquoi ce poste?" })}
+        value={[]}
+        onChange={() => {}}
+      />,
+      { locale: "fr" },
+    );
+
+    expect(
+      screen.getByRole("textbox", { name: "Pourquoi ce poste?" }),
+    ).toHaveAttribute("placeholder", "Écrivez votre réponse...");
   });
 });

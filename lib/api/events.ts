@@ -151,21 +151,35 @@ export async function adminCreateEvent(
  * the stored value alone. `cancellation_reason` is refused unless `status` is
  * "cancelled" in the same body.
  *
+ * `expectedVersion` is the `__v` of the event as this admin loaded it, and it
+ * travels as `expected_version` on every update. It is what makes the next
+ * paragraph true: without it the API has nothing to compare, the second of
+ * two overlapping saves simply wins, and the first admin is never told. It is
+ * a required argument for that reason, so that no caller can leave it out by
+ * forgetting. It is typed to allow undefined only because EventRecord is
+ * shared with the public routes, which do not return a version; every admin
+ * route does.
+ *
  * Throws an ApiError with status 409 when another admin saved the same event
- * between this one loading it and saving it. The caller has to handle that
- * rather than treat it as a generic failure, or one of the two edits
- * disappears without either admin being told.
+ * between this one loading it and saving it, and nothing is changed. The
+ * caller has to handle that rather than treat it as a generic failure: reload
+ * the event, so the admin sees what the other save left and the next attempt
+ * quotes the new version.
+ *
+ * The record that comes back carries the new `__v`. Keep it, or the very next
+ * save from the same screen quotes a version this one has just used up.
  */
 export async function adminUpdateEvent(
   id: string,
   patch: UpdateEventInput,
+  expectedVersion: number | undefined,
 ): Promise<EventRecord> {
   const response = await apiFetch<ApiEnvelope<EventRecord>>(
     `${PUBLIC_EVENTS}/${id}`,
     {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(patch),
+      body: JSON.stringify({ ...patch, expected_version: expectedVersion }),
     },
   );
   return response.data;

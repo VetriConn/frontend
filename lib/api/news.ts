@@ -146,10 +146,10 @@ interface NewsScrapeResult {
  * tolerates a slow answer. A feed that failed still comes back inside a 200,
  * with `error` set, so the caller has to look rather than trust the status.
  *
- * Gated on scraper.manage, which the backend grants to super_admin and
- * reviewer. That is a different pair from the content.moderate this module's
- * other admin calls need, so see components/pages/admin/NewsManager.tsx for
- * who is actually offered the button.
+ * Gated on news.fetch, which the backend grants to super_admin, moderator and
+ * reviewer. That is wider than the content.moderate this module's other admin
+ * calls need, so see components/pages/admin/NewsManager.tsx for who is
+ * actually offered the button.
  */
 export async function triggerNewsScrape(): Promise<ScraperSourceSummary[]> {
   const response = await apiFetch<ApiEnvelope<NewsScrapeResult>>(

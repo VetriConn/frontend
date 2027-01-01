@@ -13,9 +13,10 @@
  * NEWS_VISIBILITY_CHANGED audit entry is the only record either direction
  * leaves, because the item itself is overwritten by the next feed run.
  *
- * The scrape button. It is gated on a different permission from the rest of
- * the screen, so it is offered to super_admins alone. A moderator seeing it
- * would be a button that answers 403 on their own page.
+ * The scrape button. It has its own permission, news.fetch, which both tiers
+ * this screen is for now hold, so a moderator is offered it as a super admin
+ * is. It used to be super admins alone, which left the people who moderate
+ * the headlines unable to ask for fresh ones.
  */
 
 import { render as rtlRender, screen, waitFor } from "@testing-library/react";
@@ -68,6 +69,8 @@ const item = (over: Record<string, unknown> = {}) => ({
 
 const superAdmin = { role: "admin", is_super_admin: true };
 const moderator = { role: "admin", admin_role: "moderator" };
+const reviewer = { role: "admin", admin_role: "reviewer" };
+const billing = { role: "admin", admin_role: "billing" };
 
 beforeEach(() => {
   adminListNews.mockReset();
@@ -175,22 +178,65 @@ describe("NewsManager", () => {
     );
   });
 
-  it("offers the scraper to a super admin and not to a moderator", async () => {
+  it.each([
+    ["a super admin", superAdmin],
+    ["a moderator", moderator],
+  ])("offers the scraper to %s", async (_who, tier) => {
+    profile = tier;
+    render();
+    await screen.findByText("Minister announces supports for veterans");
+    expect(
+      screen.getByRole("button", { name: /fetch headlines now/i }),
+    ).toBeInTheDocument();
+  });
+
+  it.each([
+    // Holds news.fetch, but this is not their screen: the layout never
+    // mounts it for them, and the component does not rely on that.
+    ["a reviewer", reviewer],
+    ["a billing admin", billing],
+  ])("does not offer the scraper to %s", async (_who, tier) => {
+    profile = tier;
     render();
     await screen.findByText("Minister announces supports for veterans");
     expect(
       screen.queryByRole("button", { name: /fetch headlines now/i }),
     ).not.toBeInTheDocument();
+  });
 
-    profile = superAdmin;
-    rtlRender(
-      <SWRConfig value={{ provider: () => new Map() }}>
-        <NewsManager />
-      </SWRConfig>,
+  it("runs the fetch when a moderator presses the button", async () => {
+    const user = userEvent.setup();
+    triggerNewsScrape.mockResolvedValue([]);
+    render();
+    await screen.findByText("Minister announces supports for veterans");
+
+    await user.click(
+      screen.getByRole("button", { name: /fetch headlines now/i }),
     );
-    expect(
-      await screen.findByRole("button", { name: /fetch headlines now/i }),
-    ).toBeInTheDocument();
+
+    await waitFor(() => expect(triggerNewsScrape).toHaveBeenCalledTimes(1));
+  });
+
+  it("holds a long headline to two lines and keeps the whole of it in the title attribute", async () => {
+    // No length limit on a scraped headline, and real ones pass 220.
+    const long =
+      "Government of Canada announces new funding to support veterans and their families through employment programs " +
+      "in communities across the country, including rural and remote regions, in partnership with provincial ministries";
+    adminListNews.mockResolvedValue({
+      news: [item({ title: long })],
+      pagination: undefined,
+    });
+    render();
+
+    const headline = await screen.findByText(long);
+    expect(headline).toHaveAttribute("title", long);
+    expect(headline).toHaveClass("line-clamp-2", "max-w-md");
+    // The same wrapping rule as the other three tables that share
+    // AdminClampedTitle: a long token breaks, an ordinary word does not.
+    expect(headline).toHaveClass("wrap-break-word");
+    expect(headline.className).not.toContain("anywhere");
+    // Still the link to the department's page, clamped or not.
+    expect(headline.closest("a")).toHaveAttribute("href", item().url);
   });
 
   it("folds the loading rows with the header, so neither has a column the other lacks", () => {

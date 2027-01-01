@@ -11,6 +11,7 @@ import {
   HiOutlineXCircle,
 } from "react-icons/hi2";
 import {
+  AdminClampedTitle,
   AdminEmptyState,
   AdminFilterTabs,
   AdminLoadError,
@@ -65,10 +66,8 @@ type Pending =
 const EventsManager = () => {
   const [tab, setTab] = useState<StatusTab>("all");
   const [page, setPage] = useState(1);
-  const { events, pagination, isLoading, isError, mutate } = useAdminEvents(
-    tab,
-    page,
-  );
+  const { events, pagination, isLoading, isError, refreshRow, reload } =
+    useAdminEvents(tab, page);
   const { showToast } = useToaster();
 
   const [editing, setEditing] = useState<EventRecord | null>(null);
@@ -107,22 +106,48 @@ const EventsManager = () => {
   ) => {
     setBusy(true);
     try {
-      await adminUpdateEvent(event._id, patch);
+      // The version this row was loaded with. If the event has been saved
+      // since, by an edit or by another admin's click on the same row, the
+      // API refuses with a 409 instead of applying this on top of something
+      // nobody here has seen.
+      const saved = await adminUpdateEvent(event._id, patch, event.__v);
       showToast({ type: "success", title: success, description: event.title });
-      await mutate();
-      setPending(null);
+      await refreshRow(saved);
+      setPending((current) =>
+        current?.event._id === event._id ? null : current,
+      );
     } catch (caught) {
-      // The same 409 the editor handles, from a one-click action. There is no
-      // typed-in work to protect here, so the honest thing is to say what
-      // happened and refresh, which shows whatever the other admin's change
-      // left behind.
+      // The same 409 the editor handles, from a one-click action. The honest
+      // thing is to say what happened and refresh, which shows whatever the
+      // other admin's change left behind and gives the row the version a
+      // second try has to quote.
       if (isApiStatus(caught, 409)) {
         showToast({
           type: "error",
           title: "Somebody else changed this event",
           description: "The table has been refreshed. Try again.",
         });
-        await mutate();
+        const reloaded = await reload();
+        // "Try again" has to work from where the admin is. A one-click
+        // action is retried from the refreshed row. Cancel event is retried
+        // from its dialog, which is still open with the reason typed into
+        // it, so the dialog moves on to the reloaded copy and the next
+        // confirm quotes the new version. It closes only when there is
+        // nothing left to cancel: the event is gone from this view, or is no
+        // longer published. Rows stay clickable while a request is out, so
+        // the dialog open now may be about another event: that one is left
+        // alone.
+        const row = reloaded?.events.find(
+          (candidate) => candidate._id === event._id,
+        );
+        setPending((current) => {
+          if (current?.kind !== "cancel" || current.event._id !== event._id) {
+            return current;
+          }
+          return row?.status === "published"
+            ? { kind: "cancel", event: row }
+            : null;
+        });
       } else {
         showToast({
           type: "error",
@@ -157,7 +182,7 @@ const EventsManager = () => {
         title: "Event deleted",
         description: pending.event.title,
       });
-      await mutate();
+      await reload();
       setPending(null);
     } catch (caught) {
       showToast({
@@ -322,9 +347,12 @@ const EventsManager = () => {
                   return (
                     <AdminTableRow key={event._id}>
                       <AdminTableTd className="font-semibold text-gray-900">
-                        {event.title}
+                        <AdminClampedTitle>{event.title}</AdminClampedTitle>
+                        {/* On its own line now. It used to trail the title
+                            inline, which a clamped title, being a block,
+                            no longer leaves room for. */}
                         {!isUpcoming(event.ends_at) && (
-                          <span className="ml-2 text-xs font-normal text-gray-500">
+                          <span className="block text-xs font-normal text-gray-500">
                             past
                           </span>
                         )}
@@ -358,7 +386,7 @@ const EventsManager = () => {
         </AdminTable>
 
         {!isLoading && isError && (
-          <AdminLoadError what="events" onRetry={() => mutate()} />
+          <AdminLoadError what="events" onRetry={() => reload()} />
         )}
         {!isLoading && !isError && events.length === 0 && (
           <AdminEmptyState
@@ -379,11 +407,17 @@ const EventsManager = () => {
         open={formOpen}
         event={editing}
         onClose={() => setFormOpen(false)}
-        onSaved={(message) => {
+        onSaved={(message, saved) => {
           showToast({ type: "success", title: message });
           setFormOpen(false);
-          mutate();
+          // An edit replaces its row at once, new version included. A new
+          // event has no row to replace and arrives with the revalidation.
+          refreshRow(saved);
         }}
+        // The dialog found a newer copy than the one this table handed it.
+        // Whatever the admin does next in the dialog, the row behind it
+        // should stop showing, and quoting, the old one.
+        onReloaded={refreshRow}
       />
 
       <ConfirmDialog

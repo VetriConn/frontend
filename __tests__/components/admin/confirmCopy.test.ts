@@ -21,6 +21,9 @@ import {
   userStandingConfirm,
 } from "@/components/pages/admin/confirmCopy";
 
+/** Whoever the member dialog is about. It names them, so it needs a name. */
+const MEMBER = "Jordan Tremblay";
+
 const ALL = [
   REJECT_JOB_CONFIRM,
   UNPUBLISH_JOB_CONFIRM,
@@ -28,8 +31,8 @@ const ALL = [
   REMOVE_POST_CONFIRM,
   HIDE_NEWS_CONFIRM,
   RESTORE_NEWS_CONFIRM,
-  userStandingConfirm(true),
-  userStandingConfirm(false),
+  userStandingConfirm(true, MEMBER),
+  userStandingConfirm(false, MEMBER),
 ];
 
 describe("confirm dialog copy", () => {
@@ -75,14 +78,22 @@ describe("confirm dialog copy", () => {
   it("says something different for suspend and reinstate", () => {
     // One boolean drove five parallel ternaries written out twice. If the two
     // branches ever collapse to the same text, the factory has lost its point.
-    const suspend = userStandingConfirm(true);
-    const reinstate = userStandingConfirm(false);
+    const suspend = userStandingConfirm(true, MEMBER);
+    const reinstate = userStandingConfirm(false, MEMBER);
     expect(suspend.title).not.toBe(reinstate.title);
     expect(suspend.confirmLabel).not.toBe(reinstate.confirmLabel);
   });
 
-  it("treats reinstating as non-destructive", () => {
-    expect(userStandingConfirm(false).tone).not.toBe("danger");
+  it("treats suspending as destructive and reinstating as not", () => {
+    expect(userStandingConfirm(true, MEMBER).danger).toBe(true);
+    expect(userStandingConfirm(false, MEMBER).danger).toBe(false);
+  });
+
+  it("names the member in both halves, since the prompt has no subject line", () => {
+    // Raised from a row in a table of twenty people. The name in the dialog
+    // is the only thing that says which row was pressed.
+    expect(userStandingConfirm(true, MEMBER).description).toContain(MEMBER);
+    expect(userStandingConfirm(false, MEMBER).description).toContain(MEMBER);
   });
 });
 
@@ -97,19 +108,21 @@ describe("confirm dialog copy", () => {
  */
 describe("reversals record a reason", () => {
   it("reinstating a user asks why, exactly as suspending does", () => {
-    const reinstate = userStandingConfirm(false);
-    expect(reinstate.reasonLabel).toBeTruthy();
-    expect(reinstate.reasonPlaceholder).toBeTruthy();
+    // The member dialog is a step-up prompt, whose reason field is switched
+    // on rather than labelled, so that switch is what has to stay on.
+    expect(userStandingConfirm(false, MEMBER).requireReason).toBe(true);
   });
 
   it("and both halves of the pair ask", () => {
     for (const suspending of [true, false]) {
-      expect(userStandingConfirm(suspending).reasonLabel).toBeTruthy();
+      expect(userStandingConfirm(suspending, MEMBER).requireReason).toBe(true);
     }
   });
 
   it("the reinstate copy tells the user the reason reaches them", () => {
-    expect(userStandingConfirm(false).description).toMatch(/data export/i);
+    expect(userStandingConfirm(false, MEMBER).description).toMatch(
+      /data export/i,
+    );
   });
 
   it("restoring a headline asks why, exactly as hiding does", () => {

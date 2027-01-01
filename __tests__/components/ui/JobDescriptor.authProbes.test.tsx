@@ -1,11 +1,20 @@
 /**
  * The public job page, end to end: an anonymous visitor must trigger ZERO
- * authenticated API calls. JobDescriptor is where all four probes lived —
+ * authenticated API calls. JobDescriptor is where all four probes lived,
  * saved jobs and my-companies via hooks, applications and application-draft
- * via effects — each of which used to 401 on every anonymous view (the
+ * via effects, each of which used to 401 on every anonymous view (the
  * draft one logging a console error besides).
+ *
+ * Rendered through renderWithIntl: the component reads every word it prints
+ * from the message catalogues, so it needs the provider above it, as it has
+ * on the site.
  */
-import { render, screen, waitFor, act } from "@testing-library/react";
+import {
+  renderWithIntl as render,
+  screen,
+  waitFor,
+  act,
+} from "@/test-utils/renderWithIntl";
 import { SWRConfig } from "swr";
 import JobDescriptor from "@/components/ui/JobDescriptor";
 import {

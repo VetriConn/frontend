@@ -20,6 +20,7 @@ import {
   getMyPosting,
   updatePosting,
 } from "@/lib/api";
+import { ApiError } from "@/lib/api/client";
 import type { PostedJobDetail } from "@/types/api";
 import type { CreateJobInput } from "@/lib/api/postings";
 import {
@@ -40,14 +41,21 @@ import {
   WIZARD_STEPS,
   LITE_STEPS,
   INITIAL_FORM_DATA,
+  FIELD_STEP,
+  applyFieldChange,
   asVocab,
   cleanScreeningQuestions,
   cleanFaqs,
   cleanStages,
   linesToList,
   listForUpdate,
+  serverFieldProblems,
+  stepProblems,
+  withVolunteerPayRule,
+  type BuilderMode,
   type JobFormData,
   type FormErrors,
+  type MarkedField,
 } from "./jobForm";
 import {
   StepJobDetails,
@@ -70,6 +78,18 @@ import { PANEL_SURFACE } from "@/components/ui/panelStyles";
  */
 
 /** ISO datetime (or plain date) → the YYYY-MM-DD an <input type="date"> shows. */
+/**
+ * Brings a form field into view and puts focus on it. Every field's id is
+ * its key in the form's errors, so the key is all this needs. A field that
+ * is not on screen is left alone.
+ */
+function focusField(id: string): void {
+  const field = document.getElementById(id);
+  if (!field) return;
+  field.scrollIntoView?.({ block: "center", behavior: "smooth" });
+  field.focus?.({ preventScroll: true });
+}
+
 function toDateInputValue(value: string | undefined): string {
   if (!value) return "";
   return value.slice(0, 10);
@@ -93,9 +113,12 @@ const CreateJobPosting = ({
   const [isDraftLoading, setIsDraftLoading] = useState(false);
   const [editingJobId, setEditingJobId] = useState<string>("");
 
-  // Empty means posting as the individual employer — the quick-post default,
-  // and the only thing available to an account with no approved Company Page.
-  const [postAsCompanyId, setPostAsCompanyId] = useState("");
+  // What the employer picked in "Post as": a company id, the empty string for
+  // "myself, as an individual", or null while nothing has been picked. Null
+  // and "" are kept apart on purpose. They were one value, so "has not
+  // chosen" could only be read as "chose individual", and quick post filed a
+  // company owner's posting under them personally without a word.
+  const [postAsChoice, setPostAsChoice] = useState<string | null>(null);
   const { approvedCompanies, pendingCompany, isLoading: companiesLoading } =
     useMyCompanies();
 
@@ -155,21 +178,34 @@ const CreateJobPosting = ({
    * column the job has and the payload submits all of them, so the fields this
    * mode doesn't show are sent back exactly as they were.
    */
-  const builderMode: "full" | "lite" =
+  const builderMode: BuilderMode =
     modeRequest === "full" && !hasCompany ? "lite" : modeRequest;
 
   /**
    * Who the posting will belong to, as against what has been picked.
    *
-   * In the full builder an unset selection does not mean "post as an
-   * individual" — that option isn't offered there — so it resolves to the
-   * first company. With one company there is no choice to make and the control
-   * merely states which; the picker earns its place from two.
+   * The default is the same in both modes: an account that can post for a
+   * company posts as that company until it says otherwise. Quick post used to
+   * default to the individual instead, so the same employer one tab apart
+   * produced a posting their teammates could not manage and their company's
+   * suspension could not take off the board, and nothing on screen said so.
+   *
+   * "As an individual" is a real choice only in quick post, where the control
+   * offers it. The full builder is the company surface and does not, so there
+   * the pick resolves to a company. A picked company that is no longer
+   * postable falls back to the first that is.
+   *
+   * With one company there is no choice to make in the full builder and the
+   * control merely states which; the picker earns its place from two.
    */
-  const effectiveCompanyId =
-    builderMode === "full" && !postAsCompanyId && hasCompany
-      ? postableCompanies[0]._id
-      : postAsCompanyId;
+  const effectiveCompanyId = useMemo(() => {
+    if (!hasCompany) return "";
+    if (postAsChoice === "" && builderMode === "lite") return "";
+    const picked = postableCompanies.find(
+      (company) => company._id === postAsChoice,
+    );
+    return (picked ?? postableCompanies[0])._id;
+  }, [hasCompany, postAsChoice, builderMode, postableCompanies]);
 
   const steps = builderMode === "lite" ? LITE_STEPS : WIZARD_STEPS;
   const totalSteps = steps.length;
@@ -184,11 +220,15 @@ const CreateJobPosting = ({
   const switchMode = useCallback(
     (next: "full" | "lite") => {
       if (next === "full" && !hasCompany) return;
-      // Full mode selects a company for you (below). Dropping back to quick
-      // post drops that with it, rather than filing the posting under a
-      // company the employer never picked — quick post still offers the
-      // choice to anyone who wants to make it deliberately.
-      if (next === "lite") setPostAsCompanyId("");
+      // The owner on screen carries across the switch. The full builder has
+      // no individual option, so entering it sets an individual pick aside,
+      // and the company it shows in its place is what quick post shows on the
+      // way back. Posting personally is then a choice made again in quick
+      // post, in view of the note under the control, never one inherited from
+      // a screen that no longer shows it.
+      if (next === "full") {
+        setPostAsChoice((prev) => (prev === "" ? null : prev));
+      }
       setModeRequest(next);
       setCurrentStep(1);
       setErrors({});
@@ -226,7 +266,7 @@ const CreateJobPosting = ({
   // scanning tags/qualifications/responsibilities against the dropdown option
   // lists — guesswork that misfiled values whenever two lists shared a slug.
   const mapJobToFormData = useCallback(
-    (job: PostedJobDetail): JobFormData => ({
+    (job: PostedJobDetail): JobFormData => withVolunteerPayRule({
       job_title: job.role || "",
       job_category: job.job_category ?? "",
       job_type: job.job_type ?? "",
@@ -303,11 +343,19 @@ const CreateJobPosting = ({
 
   const handleFieldChange = useCallback(
     (field: keyof JobFormData, value: string) => {
-      setFormData((prev) => ({ ...prev, [field]: value }));
-      if (errors[field]) {
+      setFormData((prev) => applyFieldChange(prev, field, value));
+      // An edit settles the error on its own field. Choosing the volunteer
+      // payment type settles the salary error as well: the boxes it was
+      // raised against have just been emptied and switched off, and an
+      // unpaid role owes no figure.
+      const settled: string[] =
+        field === "payment_type" && value === "volunteer"
+          ? [field, "salary_min"]
+          : [field];
+      if (settled.some((key) => errors[key])) {
         setErrors((prev) => {
           const next = { ...prev };
-          delete next[field];
+          settled.forEach((key) => delete next[key]);
           return next;
         });
       }
@@ -353,81 +401,69 @@ const CreateJobPosting = ({
         title: "Check the highlighted fields",
         description: Object.values(newErrors)[0],
       });
-      const first = document.getElementById(failed[0]);
-      if (first) {
-        first.scrollIntoView?.({ block: "center", behavior: "smooth" });
-        (first as HTMLElement).focus?.({ preventScroll: true });
-      }
+      focusField(failed[0]);
     },
     [showToast],
   );
 
+  /**
+   * A field the server refused, waiting for its step to be on screen.
+   *
+   * Publish is pressed on the last step, and the refused field is drawn on
+   * an earlier one, so it cannot be focused in the handler that learns of the
+   * refusal: it is not in the document yet. The button that had focus is gone
+   * the moment the step changes, which left a keyboard user on nothing at
+   * all. Focus moves once the step holding the field has rendered: marking
+   * the field and changing the step both draw again, and this runs after.
+   */
+  const refusedField = useRef<MarkedField | null>(null);
+  useEffect(() => {
+    if (!refusedField.current) return;
+    focusField(refusedField.current);
+    refusedField.current = null;
+  }, [errors, currentStep]);
+
+  // Which fields a step owes, and what each one says when it is missing, is
+  // decided in ./jobForm. This only puts the answer on screen.
   const validateStep = useCallback((): boolean => {
-    const newErrors: FormErrors = {};
-
-    const briefEmpty = !formData.description.replace(/<[^>]*>/g, "").trim();
-    const salaryValid = () => {
-      if (!formData.salary_min && !formData.salary_max) {
-        newErrors.salary_min = "Add a salary or range";
-      } else if (
-        formData.salary_min &&
-        formData.salary_max &&
-        Number(formData.salary_min) > Number(formData.salary_max)
-      ) {
-        newErrors.salary_min = "Minimum salary cannot exceed maximum";
-      }
-    };
-
-    // Lite: everything required lives on the single Essentials step.
-    if (builderMode === "lite") {
-      if (currentStep === 1) {
-        if (!formData.job_title.trim())
-          newErrors.job_title = "Job title is required";
-        if (!formData.job_category)
-          newErrors.job_category = "Category is required";
-        if (!formData.city.trim())
-          newErrors.city = "Location (city) is required";
-        salaryValid();
-        if (briefEmpty) newErrors.description = "A job brief is required";
-        if (!formData.responsibilities.trim())
-          newErrors.responsibilities = "Add at least one responsibility";
-      }
-      setErrors(newErrors);
-      announceErrors(newErrors);
-      return Object.keys(newErrors).length === 0;
-    }
-
-    if (currentStep === 1) {
-      if (!formData.job_title.trim()) {
-        newErrors.job_title = "Job title is required";
-      }
-      if (!formData.job_category) {
-        newErrors.job_category = "Category is required";
-      }
-    }
-
-    if (currentStep === 2) {
-      // The brief is HTML now, so an empty editor can still hold "<br>";
-      // require real text, not just tags.
-      if (briefEmpty) {
-        newErrors.description = "A job brief is required";
-      }
-      if (!formData.responsibilities.trim()) {
-        newErrors.responsibilities = "Add at least one responsibility";
-      }
-    }
-
-    if (currentStep === 4) {
-      if (!formData.city.trim()) {
-        newErrors.city = "Location (city) is required";
-      }
-      salaryValid();
-    }
-
+    const newErrors = stepProblems(builderMode, currentStep, formData);
     setErrors(newErrors);
     announceErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   }, [builderMode, currentStep, formData, announceErrors]);
+
+  /**
+   * A save the server refused, said in the server's own words.
+   *
+   * A validation refusal arrives as "Validation failed" plus a reason per
+   * field, and only the first half used to reach the toast, so the employer
+   * was told that something was wrong and never what. The reason is what is
+   * shown now. Where it names a field this form can mark, the field is marked
+   * and its step opened: Publish is pressed on the last step, where the field
+   * is not drawn, and "check the highlighted fields" is no help to someone
+   * who cannot see one.
+   */
+  const reportSaveFailure = useCallback(
+    (err: unknown, title: string, fallback: string) => {
+      const refused = err instanceof ApiError ? err.fieldErrors : [];
+      const marked = serverFieldProblems(refused);
+      const [firstMarked] = Object.keys(marked) as MarkedField[];
+      if (firstMarked) {
+        setErrors(marked);
+        setCurrentStep(FIELD_STEP[builderMode][firstMarked]);
+        refusedField.current = firstMarked;
+      }
+      showToast({
+        type: "error",
+        title,
+        description:
+          (firstMarked && marked[firstMarked]) ||
+          refused[0]?.message ||
+          (err instanceof Error ? err.message : fallback),
+      });
+    },
+    [builderMode, showToast],
+  );
 
   const handleContinue = useCallback(() => {
     if (!validateStep()) return;
@@ -579,17 +615,17 @@ const CreateJobPosting = ({
       await mutate("employer-jobs-manage");
       await mutate("employer-jobs-drafts");
     } catch (err) {
-      const message =
-        err instanceof Error ? err.message : "Failed to save draft";
-      showToast({
-        type: "error",
-        title: "Couldn't save draft",
-        description: message,
-      });
+      reportSaveFailure(err, "Couldn't save draft", "Failed to save draft");
     } finally {
       setIsSaving(false);
     }
-  }, [buildPayload, editingJobId, formData.job_title, showToast]);
+  }, [
+    buildPayload,
+    editingJobId,
+    formData.job_title,
+    reportSaveFailure,
+    showToast,
+  ]);
 
   const handlePublish = useCallback(async () => {
     if (!validateStep()) return;
@@ -634,16 +670,18 @@ const CreateJobPosting = ({
       }
       router.push("/dashboard/postings");
     } catch (err) {
-      const message = err instanceof Error ? err.message : "Failed to publish";
-      showToast({
-        type: "error",
-        title: "Publish failed",
-        description: message,
-      });
+      reportSaveFailure(err, "Publish failed", "Failed to publish");
     } finally {
       setIsSaving(false);
     }
-  }, [buildPayload, editingJobId, router, showToast, validateStep]);
+  }, [
+    buildPayload,
+    editingJobId,
+    reportSaveFailure,
+    router,
+    showToast,
+    validateStep,
+  ]);
 
   // ─── Render Current Step ─────────────────────────────────────────────────
 
@@ -897,17 +935,19 @@ const CreateJobPosting = ({
                 Hidden while editing, because ownership is fixed once a posting
                 exists: updateJobSchema doesn't accept company_id, so the control
                 was offering a choice the server discards.
-                In the full builder the individual option is gone — that mode is
-                the company surface — so with one company this states which, and
-                with several it picks. Quick post keeps the full choice for
-                anyone who wants to post personally. */}
+                In the full builder the individual option is gone, because
+                that mode is the company surface, so with one company this
+                states which, and with several it picks. Quick post keeps the
+                full choice for anyone who wants to post personally, and opens
+                on the company like the full builder does. The note under the
+                control says who will own the posting in either mode. */}
             {!editingJobId && postableCompanies.length > 0 && (
               <div className="mb-6 pb-6 border-b border-gray-100">
                 <SelectField
                   id="post_as"
                   label="Post as"
                   value={effectiveCompanyId}
-                  onChange={setPostAsCompanyId}
+                  onChange={setPostAsChoice}
                   placeholder={
                     builderMode === "full"
                       ? "Select a company"

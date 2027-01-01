@@ -37,11 +37,19 @@ export default async function Home({ params }: Props) {
   setRequestLocale(locale);
 
   return (
-    <main id="main-content" className="max-w-[1800px] min-w-80 mx-auto">
+    // No min-width on the wrapper. It carried min-w-80, which is 20rem and so
+    // only 320px at the default text size: with the site's own Large or
+    // Extra-large setting the floor rose to 358px and 400px, and the page
+    // scrolled sideways on a phone.
+    <div className="max-w-[1800px] mx-auto">
       <div className="sticky bg-white top-0 left-0 z-50">
         <Header />
       </div>
-      <div>
+      {/* The landmark holds the page and not the navigation above it. It
+          used to wrap the header as well, so "Skip to main content" landed
+          back on the first nav link and skipped nothing. scroll-mt keeps the
+          hero clear of the sticky header. */}
+      <main id="main-content" className="scroll-mt-24">
         {/* Identify, persuade, instruct, then ask for a favour.
             "Who it's for" used to sit after the benefits, so the page argued
             its case before the reader knew whether it was talking to them,
@@ -53,8 +61,8 @@ export default async function Home({ params }: Props) {
         <Advert />
         <FaqSection id="faq-section" />
         <ContactSection id="contact-section" />
-        <Footer />
-      </div>
-    </main>
+      </main>
+      <Footer />
+    </div>
   );
 }

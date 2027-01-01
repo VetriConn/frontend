@@ -31,6 +31,16 @@ type ApiFetchInit = RequestInit & {
 };
 
 /**
+ * One field the server refused, as its validation layer reports it. `field`
+ * is the request's own name for it ("salary_min", or a dotted path into a
+ * list), which is not always the name the form on screen uses.
+ */
+export interface ApiFieldError {
+  field: string;
+  message: string;
+}
+
+/**
  * A request the server answered, and refused.
  *
  * `message` is the server's own sentence, exactly as before, so every existing
@@ -45,11 +55,26 @@ type ApiFetchInit = RequestInit & {
  */
 export class ApiError extends Error {
   readonly status: number;
+  /**
+   * The fields the server refused, each with its own sentence. Empty unless
+   * the refusal was a validation failure.
+   *
+   * The API answers a bad body with the message "Validation failed" and the
+   * reasons in `errors`. Only the message used to survive, so a form could
+   * tell its user that something was wrong and never what: the one sentence
+   * that named the field was thrown away here.
+   */
+  readonly fieldErrors: readonly ApiFieldError[];
 
-  constructor(status: number, message: string) {
+  constructor(
+    status: number,
+    message: string,
+    fieldErrors: readonly ApiFieldError[] = [],
+  ) {
     super(message);
     this.name = "ApiError";
     this.status = status;
+    this.fieldErrors = fieldErrors;
   }
 }
 
@@ -109,6 +134,28 @@ function getErrorMessageFromPayload(payload: unknown): string | null {
   }
 
   return null;
+}
+
+/**
+ * The per-field reasons in a refusal, or none. Read defensively: this is a
+ * response body, and an entry that is not a field and a sentence is dropped
+ * rather than trusted.
+ */
+function getFieldErrorsFromPayload(payload: unknown): ApiFieldError[] {
+  if (!payload || typeof payload !== "object") return [];
+
+  const maybeErrors = (payload as { errors?: unknown }).errors;
+  if (!Array.isArray(maybeErrors)) return [];
+
+  return maybeErrors.flatMap((entry: unknown): ApiFieldError[] => {
+    if (!entry || typeof entry !== "object") return [];
+    const { field, message } = entry as { field?: unknown; message?: unknown };
+    return typeof field === "string" &&
+      typeof message === "string" &&
+      message.trim()
+      ? [{ field, message }]
+      : [];
+  });
 }
 
 export async function apiFetch<T>(
@@ -181,7 +228,11 @@ export async function apiFetch<T>(
         handleExpiredSession();
       }
 
-      throw new ApiError(response.status, message);
+      throw new ApiError(
+        response.status,
+        message,
+        getFieldErrorsFromPayload(payload),
+      );
     }
 
     return payload as T;

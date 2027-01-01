@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useTranslations } from "next-intl";
 import {
   HiOutlineShieldCheck,
   HiOutlineXMark,
@@ -24,6 +25,11 @@ const TwoFactorChallengeDialog = ({
   onClose,
   onVerified,
 }: TwoFactorChallengeDialogProps) => {
+  // Rendered from one place, the sign-in screen, which is a translated page:
+  // every word here comes from the Auth namespace. A message thrown by the
+  // API is the backend's own wording and is shown as it arrived, as the
+  // sign-in form does.
+  const t = useTranslations("Auth");
   const [code, setCode] = useState("");
   const [isRecovery, setIsRecovery] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -69,12 +75,12 @@ const TwoFactorChallengeDialog = ({
     const cleanCode = code.trim();
     if (isRecovery) {
       if (!/^[A-Z0-9-]{8,}$/i.test(cleanCode)) {
-        setError("Please enter a valid recovery code (minimum 8 characters).");
+        setError(t("twoFactorRecoveryInvalid"));
         return;
       }
     } else {
       if (!/^\d{6}$/.test(cleanCode)) {
-        setError("Please enter a valid 6-digit authentication code.");
+        setError(t("twoFactorCodeInvalid"));
         return;
       }
     }
@@ -95,11 +101,7 @@ const TwoFactorChallengeDialog = ({
       }
       onVerified();
     } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Verification failed. Please try again.",
-      );
+      setError(err instanceof Error ? err.message : t("twoFactorFailed"));
     } finally {
       setBusy(false);
     }
@@ -135,10 +137,12 @@ const TwoFactorChallengeDialog = ({
               id="2fa-challenge-title"
               className="text-lg font-bold text-gray-900 leading-snug"
             >
-              {isRecovery ? "Enter recovery code" : "Two-factor verification"}
+              {isRecovery ? t("twoFactorRecoveryTitle") : t("twoFactorTitle")}
             </h2>
             <p className="text-xs text-gray-500 mt-1 truncate">
-              {emailHint ? `Signing in as ${emailHint}` : "Secure account access"}
+              {emailHint
+                ? t("twoFactorSigningInAs", { email: emailHint })
+                : t("twoFactorSubtitle")}
             </p>
           </div>
           <button
@@ -146,7 +150,7 @@ const TwoFactorChallengeDialog = ({
             disabled={busy}
             onClick={onClose}
             className="shrink-0 p-1.5 rounded-lg text-gray-400 hover:bg-gray-50 hover:text-gray-700 transition-colors disabled:opacity-50"
-            aria-label="Close"
+            aria-label={t("twoFactorClose")}
           >
             <HiOutlineXMark className="w-5 h-5" />
           </button>
@@ -156,7 +160,7 @@ const TwoFactorChallengeDialog = ({
         <div className="px-6 py-6 space-y-5">
           <div className="space-y-2">
             <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider">
-              {isRecovery ? "Backup Recovery Code" : "Authentication Code"}
+              {isRecovery ? t("twoFactorRecoveryLabel") : t("twoFactorCodeLabel")}
             </label>
             
             {isRecovery ? (
@@ -191,14 +195,28 @@ const TwoFactorChallengeDialog = ({
           )}
 
           <p className="text-xs text-gray-500 leading-relaxed">
-            {isRecovery
-              ? "Enter one of the 10 backup codes generated during 2FA setup. Each recovery code can only be used once."
-              : "Open the authenticator app on your mobile device to view your temporary 6-digit verification code."}
+            {isRecovery ? t("twoFactorRecoveryHelp") : t("twoFactorCodeHelp")}
           </p>
         </div>
 
-        {/* Footer & Toggles */}
-        <div className="px-6 py-4 bg-gray-50/50 border-t border-gray-50 flex items-center justify-between gap-3 shrink-0">
+        {/* Footer & Toggles
+
+            flex-wrap, so the toggle and the two buttons never have to fit
+            side by side. As one row that could not wrap, its narrowest was
+            the longest word of the toggle plus both buttons, and the panel
+            clips what runs past it: in French ("Utiliser l'application
+            d'authentification") that cut into Verify on a phone, and at the
+            larger text sizes in English too. Where the row fits it is laid
+            out exactly as before.
+
+            When it wraps, the buttons take the line below and ml-auto keeps
+            them on the right, where justify-between would have left a lone
+            group on the left. The pair wraps in turn, for the narrowest
+            phone at the largest text while "Verifying..." is showing. */}
+        <div className="px-6 py-4 bg-gray-50/50 border-t border-gray-50 flex flex-wrap items-center justify-between gap-3 shrink-0">
+          {/* text-left: on a line of its own the label may run to two lines,
+              and a button centres its text. shrink-0 on the icons: a
+              wrapping label squeezes an icon that is allowed to shrink. */}
           <button
             type="button"
             disabled={busy}
@@ -206,35 +224,35 @@ const TwoFactorChallengeDialog = ({
               setIsRecovery(!isRecovery);
               setError("");
             }}
-            className="text-xs font-semibold text-red-600 hover:text-red-700 transition-colors flex items-center gap-1.5"
+            className="text-xs font-semibold text-red-600 hover:text-red-700 transition-colors flex items-center gap-1.5 text-left"
           >
             {isRecovery ? (
               <>
-                <HiOutlineDevicePhoneMobile className="w-4 h-4" />
-                Use authenticator app
+                <HiOutlineDevicePhoneMobile className="w-4 h-4 shrink-0" />
+                {t("twoFactorUseApp")}
               </>
             ) : (
               <>
-                <HiOutlineKey className="w-4 h-4" />
-                Use a recovery code
+                <HiOutlineKey className="w-4 h-4 shrink-0" />
+                {t("twoFactorUseRecovery")}
               </>
             )}
           </button>
 
-          <div className="flex gap-2">
+          <div className="flex flex-wrap justify-end gap-2 ml-auto">
             <button
               onClick={onClose}
               disabled={busy}
               className="px-4 py-2 border border-gray-200 bg-white hover:bg-gray-50 rounded-xl text-sm font-semibold text-gray-700 transition-colors disabled:opacity-50"
             >
-              Cancel
+              {t("twoFactorCancel")}
             </button>
             <button
               onClick={handleVerify}
               disabled={busy || code.length === 0}
               className="inline-flex items-center justify-center bg-red-600 hover:bg-red-700 active:bg-red-800 text-white px-5 py-2 rounded-xl text-sm font-semibold shadow-sm transition-all disabled:opacity-50 disabled:cursor-not-allowed disabled:bg-gray-300 disabled:shadow-none"
             >
-              {busy ? "Verifying…" : "Verify"}
+              {busy ? t("twoFactorVerifying") : t("twoFactorVerify")}
             </button>
           </div>
         </div>

@@ -2,21 +2,14 @@
 
 import {
   FieldLabel,
-  FieldError,
   HelperText,
   SelectField,
   ChipGroup,
   LocationFields,
   inputClasses,
 } from "@/components/ui/formKit";
-import { StepHeading, SalaryAmountField, type StepProps } from "./stepKit";
-import {
-  PAYMENT_TYPES,
-  CURRENCIES,
-  WORK_SCHEDULES,
-  BENEFITS,
-  type JobFormData,
-} from "../jobForm";
+import { StepHeading, PayFields, type StepProps } from "./stepKit";
+import { WORK_SCHEDULES, BENEFITS, type JobFormData } from "../jobForm";
 
 /**
  * A date field with a way back out of it.
@@ -80,43 +73,14 @@ export function StepSalaryLocation({
       </StepHeading>
 
       <div className="space-y-4 md:space-y-6">
-        {/* Minimum / Maximum */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6">
-          <SalaryAmountField
-            id="salary_min"
-            label="Minimum"
-            value={formData.salary_min}
-            onChange={onChange}
-            hasError={Boolean(errors.salary_min)}
-          />
-          <SalaryAmountField
-            id="salary_max"
-            label="Maximum"
-            value={formData.salary_max}
-            onChange={onChange}
-          />
-        </div>
-        {errors.salary_min && <FieldError message={errors.salary_min} />}
-
-        {/* Payment Type & Currency — side by side */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6">
-          <SelectField
-            id="payment_type"
-            label="Payment Type"
-            value={formData.payment_type}
-            onChange={(v) => onChange("payment_type", v)}
-            options={PAYMENT_TYPES}
-            placeholder="Select payment type"
-          />
-          <SelectField
-            id="currency"
-            label="Currency"
-            value={formData.currency}
-            onChange={(v) => onChange("currency", v)}
-            options={CURRENCIES}
-            placeholder="Currency"
-          />
-        </div>
+        {/* Payment type, currency, then the salary bounds it governs */}
+        <PayFields
+          formData={formData}
+          errors={errors}
+          onChange={onChange}
+          minLabel="Minimum"
+          maxLabel="Maximum"
+        />
 
         {/* Country → Province/State → City */}
         <LocationFields

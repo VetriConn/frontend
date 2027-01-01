@@ -67,6 +67,13 @@ export interface EventRecord {
   image_url?: string;
   createdAt?: string;
   updatedAt?: string;
+  /**
+   * How many times the event has been saved, on the ADMIN routes only: the
+   * public ones project it out. An admin's update quotes the value it loaded
+   * as `expected_version`, and the API answers 409 if the event has been
+   * saved since. See adminUpdateEvent in lib/api/events.ts.
+   */
+  __v?: number;
 }
 
 /** The filters GET /api/v1/events accepts. */

@@ -108,7 +108,7 @@ export const CreateAccountStep = ({
           />
           {emailStatus === "checking" && (
             <p className="-mt-2 text-xs text-gray-400">
-              Checking availability…
+              {t("emailChecking")}
             </p>
           )}
           {emailTaken && (
@@ -117,7 +117,9 @@ export const CreateAccountStep = ({
                 href="/signin"
                 className="font-medium text-primary hover:underline"
               >
-                Sign in instead →
+                {/* The arrow is decorative and sits outside the translated
+                    string, so a translator cannot lose it. */}
+                {t("signInInstead")} <span aria-hidden="true">&rarr;</span>
               </Link>
             </p>
           )}

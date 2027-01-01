@@ -169,8 +169,11 @@ export const SignIn = () => {
         <DottedBox7 className="absolute bottom-80 left-15 w-32 h-auto z-0 opacity-60" />
       </div>
 
-      {/* Form side - Desktop */}
-      <div className="flex-1 items-center justify-center p-16 bg-white relative flex">
+      {/* Form side. The padding steps up with the screen: this column is the
+          whole page on a phone, and the desktop value (4rem a side) left the
+          form 192px of a 320px screen, less once the reader's text size
+          scaled the rem. The page then scrolled sideways. */}
+      <div className="flex-1 items-center justify-center px-5 py-10 sm:p-10 md:p-16 bg-white relative flex">
         <DottedBox4 className="absolute top-8 left-15 h-auto z-0 opacity-60" />
         <div className="w-full max-w-lg">
           {/* Logo */}
@@ -301,8 +304,10 @@ export const SignIn = () => {
             </p>
           </div>
 
-          {/* Trust badges */}
-          <div className="flex items-center justify-center gap-6 pt-6 border-t border-gray-200">
+          {/* Trust badges. Free to wrap: side by side they are wider than a
+              phone at larger text sizes, and in French at the default one,
+              and a row that cannot wrap sets the width of the whole page. */}
+          <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2 pt-6 border-t border-gray-200">
             <div className="flex items-center gap-2 text-gray-500 text-sm">
               <svg
                 className="w-5 h-5"

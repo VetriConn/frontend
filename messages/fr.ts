@@ -70,6 +70,126 @@ const fr: Messages = {
     YT: "Yukon",
   },
 
+  /*
+    The job vocabularies. The words are the ones Job Bank (Guichet-Emplois)
+    and the federal government use, because those are the ones a Canadian job
+    seeker has already met on every other posting: "temps plein" and not
+    "plein temps", "télétravail" and not "à distance" for a work arrangement,
+    "fin de semaine" and not "week-end", "baccalauréat" for a bachelor's
+    degree, "cote de fiabilité" and "Très secret" for the federal clearances.
+
+    Sentence case throughout, which is the French convention for a label: the
+    English "Skilled Trades" is "Métiers spécialisés".
+
+    Where the English uses " - " or " / " to join two halves of a label, the
+    French takes a colon, "ou" or "et", as the conventions at the top of this
+    file say.
+
+    Two sections are adjectives and so carry a gender. The physical demands
+    agree with "exigences physiques" and "Non requise" with "cote de
+    sécurité", both feminine, so a label that names either field on a page
+    has to use that noun or another feminine one.
+  */
+  JobFields: {
+    jobType: {
+      "full-time": "Temps plein",
+      "part-time": "Temps partiel",
+      contract: "Contrat",
+      temporary: "Temporaire",
+      internship: "Stage",
+      casual: "Occasionnel",
+      seasonal: "Saisonnier",
+    },
+    workArrangement: {
+      onsite: "Sur place",
+      remote: "Télétravail",
+      hybrid: "Hybride",
+    },
+    experienceLevel: {
+      entry: "Niveau débutant",
+      mid: "Niveau intermédiaire",
+      senior: "Niveau supérieur",
+      lead: "Chef d'équipe",
+      executive: "Cadre de direction",
+    },
+    physicalDemands: {
+      none: "Aucune exigence physique",
+      light: "Légères : surtout en position assise ou debout",
+      moderate: "Modérées : levage ou déplacements occasionnels",
+      heavy: "Élevées : activité physique régulière",
+    },
+    workSchedule: {
+      "standard-hours": "Heures normales de bureau",
+      flexible: "Horaire flexible",
+      "shift-based": "Travail par quarts",
+      weekdays: "En semaine",
+      weekends: "Fin de semaine",
+    },
+    securityClearance: {
+      none: "Non requise",
+      reliability: "Cote de fiabilité",
+      secret: "Secret (niveau II)",
+      "top-secret": "Très secret (niveau III)",
+    },
+    minQualification: {
+      none: "Aucun diplôme exigé",
+      "high-school": "Études secondaires",
+      apprenticeship: "Apprentissage enregistré ou certificat de métier",
+      college: "Diplôme d'un collège ou d'un cégep",
+      bachelor: "Baccalauréat",
+      postgrad: "Maîtrise ou doctorat",
+    },
+    language: {
+      english: "Anglais",
+      french: "Français",
+      spanish: "Espagnol",
+      mandarin: "Mandarin",
+      cantonese: "Cantonais",
+      punjabi: "Pendjabi",
+      arabic: "Arabe",
+      tagalog: "Tagalog",
+      other: "Autre",
+    },
+    industry: {
+      "skilled-trades": "Métiers spécialisés",
+      healthcare: "Soins de santé",
+      "driving-logistics": "Transport et logistique",
+      retail: "Commerce de détail",
+      "food-service": "Restauration",
+      security: "Sécurité",
+      administration: "Administration",
+      education: "Éducation",
+      hospitality: "Hôtellerie",
+      "cleaning-maintenance": "Nettoyage et entretien",
+      agriculture: "Agriculture",
+      manufacturing: "Fabrication",
+      technology: "Technologie",
+      finance: "Finance",
+      construction: "Construction",
+      "customer-service": "Service à la clientèle",
+      childcare: "Garde d'enfants",
+      "creative-design": "Création et design",
+    },
+    benefit: {
+      health: "Soins de santé",
+      dental: "Soins dentaires",
+      vision: "Soins de la vue",
+      "life-insurance": "Assurance vie",
+      disability: "Assurance invalidité",
+      pension: "REER ou régime de retraite avec cotisation de l'employeur",
+      vacation: "Vacances payées",
+      "sick-leave": "Congés de maladie payés",
+      "paid-overtime": "Heures supplémentaires payées",
+      bonus: "Prime de rendement",
+      "flexible-hours": "Horaire flexible",
+      travel: "Frais de déplacement et kilométrage",
+      discount: "Rabais pour le personnel",
+      wellness: "Mieux-être et conditionnement physique",
+      training: "Formation et perfectionnement",
+      relocation: "Aide à la réinstallation",
+    },
+  },
+
   Nav: {
     homeAriaLabel: "Accueil Vetriconn",
     toggleMenu: "Afficher ou masquer le menu",
@@ -501,6 +621,23 @@ const fr: Messages = {
     payFilterPaid: "Postes rémunérés",
     payFilterVolunteer: "Bénévolat",
     volunteerBadge: "Bénévolat, non rémunéré",
+    /*
+      The dollar sign follows the figure in French, after a space that must
+      not break across lines, hence the \u00a0. "45 k$" is the abbreviation
+      the Office québécois de la langue française gives for thousands of
+      dollars.
+    */
+    pay: {
+      amount: "{value}\u00a0$",
+      amountThousands: "{value}\u00a0k$",
+      amountWithCurrency: "{value}\u00a0$ {currency}",
+      range: "{min} à {max}",
+      from: "À partir de {amount}",
+      upTo: "Jusqu'à {amount}",
+      perHour: "{pay} l'heure",
+      perYear: "{pay} par année",
+      hourly: "{pay} l'heure",
+    },
     searchingMore:
       "Nous consultons d'autres sources pour cette recherche. Les nouvelles offres apparaîtront quand vous actualiserez la page, ou relancez la recherche dans un moment.",
 
@@ -539,6 +676,358 @@ const fr: Messages = {
     metaNotFoundTitle: "Emploi introuvable",
     metaNotFoundDescription:
       "L'emploi que vous cherchez n'existe pas ou a été retiré.",
+
+    /*
+      The body of the page, components/ui/JobDescriptor.tsx.
+
+      "Poste" for the role and "offre" for the listing, as on the board.
+      "Exigences physiques" and "Cote de sécurité" are feminine on purpose:
+      the values printed under them come from JobFields and agree with those
+      two nouns ("Légères", "Non requise"). Renaming either label to a
+      masculine noun breaks the agreement on every job that states one.
+    */
+    breadcrumbLabel: "Fil d'Ariane",
+    breadcrumbJobs: "Emplois",
+    categoryFallback: "Général",
+
+    /*
+      Not "Offre provenant de {source}": the name is whatever the board calls
+      itself, and "de" before a vowel would need an elision the catalogue
+      cannot make. A colon takes any name.
+    */
+    listedVia: "Source : {source}",
+    listedViaExternal: "Offre provenant d'un site d'emploi externe",
+    trustedEmployer: "Employeur de confiance",
+    /*
+      "Publiée" pour l'offre d'un employeur, "Affichée" pour une offre reprise
+      d'un autre site : la date est alors celle où elle est apparue ici, pas
+      celle de sa publication d'origine. Au féminin, comme "l'offre".
+    */
+    postedOn: "Publiée le {date}",
+    listedOn: "Affichée le {date}",
+
+    aboutHeading: "À propos de ce poste",
+    responsibilitiesHeading: "Ce que vous ferez",
+    requirementsHeading: "Ce que nous recherchons",
+    experienceRequirement: "Expérience : {level}",
+    benefitsHeading: "Avantages sociaux",
+    hiringProcessHeading: "Processus d'embauche",
+    screeningNote:
+      "{count, plural, one {Ce poste comporte # courte question de présélection à laquelle vous répondrez au moment de postuler.} other {Ce poste comporte # courtes questions de présélection auxquelles vous répondrez au moment de postuler.}}",
+    faqHeading: "Foire aux questions",
+
+    fitHeading: "Cet emploi est-il fait pour vous?",
+    fitMet: "Répond à ce critère",
+    fitNotStated: "Non précisé pour cet emploi",
+    fitVeteranTitle: "Ouvert aux vétérans",
+    fitVeteranBody:
+      "Cet employeur accueille et valorise l'expérience militaire dans son recrutement.",
+    fitReturnersTitle: "Ouvert au retour au travail",
+    fitReturnersBody:
+      "Un bon choix si vous revenez sur le marché du travail après une interruption de carrière.",
+    fitAccessibleTitle: "Accessible et adapté",
+    fitAccessibleBody:
+      "Offre des mesures d'adaptation et un milieu de travail physiquement accessible.",
+    fitBenefitsTitle: "Avantages offerts",
+    fitBenefitsBody:
+      "Comprend des avantages sociaux en plus de la rémunération de base.",
+
+    summaryHeading: "Sommaire du poste",
+    summaryTitle: "Titre du poste",
+    summaryCompany: "Entreprise",
+    summaryLocation: "Lieu",
+    summaryJobType: "Type d'emploi",
+    summaryWorkArrangement: "Mode de travail",
+    summaryWorkSchedule: "Horaire de travail",
+    summaryPhysicalDemands: "Exigences physiques",
+    summaryMinEducation: "Scolarité minimale",
+    summarySecurityClearance: "Cote de sécurité",
+    summaryLanguages: "Langues",
+    summaryDriversLicence: "Permis de conduire",
+    driversLicenceRequired: "Requis",
+    summaryOpenings: "Postes à pourvoir",
+    summaryDeadline: "Date limite de candidature",
+    summaryStartDate: "Entrée en fonction prévue",
+    /*
+      "Salaire", as Guichet-Emplois labels it, which reads correctly over a
+      range, a single figure and an hourly rate alike. An unpaid role is not a
+      salary, so its row takes the wider word.
+    */
+    summaryPayRange: "Salaire",
+    summaryPay: "Rémunération",
+
+    externalApplyNote:
+      "Vous terminerez votre candidature sur le site Web de l'employeur.",
+    /*
+      Kept short on purpose. The buttons in the summary card have about 240px
+      for their words and an arrow, and a longer sentence wraps onto a second
+      line there. "Se connecter" is also what the header's own button says.
+    */
+    signInToApply: "Se connecter pour postuler",
+    ownListing: "Vous avez publié cette offre",
+    applyNow: "Postuler maintenant",
+    alreadyApplied: "Candidature déjà envoyée",
+    continueDraft: "Reprendre le brouillon",
+    applyForJob: "Postuler à cet emploi",
+    saving: "Enregistrement...",
+    jobSaved: "Offre enregistrée",
+    saveJob: "Enregistrer l'offre",
+    saveFailedTitle: "Impossible d'enregistrer cette offre",
+    saveFailedBody: "Veuillez réessayer dans un moment.",
+    /* Turned to avoid "embauché", which would force a gender on the reader. */
+    profileTip:
+      "Remplissez votre profil pour augmenter vos chances de décrocher un emploi",
+  },
+
+  JobApply: {
+    redirectingToSignIn: "Redirection vers la page de connexion...",
+    externalHeading: "Postulez sur le site Web de l'employeur",
+    externalBody:
+      "Ce poste passe par le processus de candidature de l'employeur. Nous vous y conduisons pour terminer votre candidature.",
+    externalContinue: "Poursuivre la candidature",
+    backToJob: "Retour aux détails de l'offre",
+    unavailableHeading: "Cette offre n'est plus disponible",
+    unavailableBody:
+      "Le poste a été pourvu ou l'offre a été retirée. Si vous aviez un brouillon ici, nous l'avons supprimé.",
+  },
+
+  /*
+    Le formulaire de candidature.
+
+    Words kept from the rest of this file: "candidature" for the application,
+    "curriculum vitae" for the resume (as Home and Privacy have it, never
+    "CV" or "résumé", which in French is a summary), "brouillon" for a draft,
+    "téléverser" for uploading, "courriel", "poste" for the role, "questions
+    de présélection" as on the job page. The cover letter is "lettre de
+    présentation", the term the Office québécois de la langue française gives
+    and the one Canadian job boards use; "lettre de motivation" is France.
+
+    Headings are in sentence case: French does not capitalise every word of a
+    title the way the English form does.
+  */
+  JobApplyForm: {
+    heading: "Envoyez votre candidature",
+    intro:
+      "Prenez le temps de remplir chaque section. Nous avons déjà inscrit certains renseignements de votre profil pour vous faire gagner du temps.",
+
+    contactTitle: "Renseignements personnels",
+    contactSubtitle: "Veuillez vérifier que vos coordonnées sont exactes.",
+    fullNameLabel: "Nom complet",
+    fullNameHelp:
+      "Tel qu'il figure sur votre pièce d'identité, pour que l'employeur puisse le faire correspondre à vos références.",
+    fullNamePlaceholder: "Votre nom complet",
+    emailLabel: "Adresse courriel",
+    emailHelp: "C'est là que l'employeur vous répondra. Vérifiez-la bien.",
+    emailPlaceholder: "votrenom@exemple.com",
+    phoneLabel: "Numéro de téléphone",
+    phoneHelp:
+      "Nous l'utilisons seulement pour vous joindre au sujet de cette candidature.",
+    phoneCountryLabel: "Pays du numéro de téléphone",
+    websiteLabel: "Site Web personnel",
+    websiteHelp:
+      "Votre page d'accueil, votre blogue ou le site de votre entreprise.",
+    websitePlaceholder: "exemple.com",
+    portfolioLabel: "Adresse du portfolio",
+    portfolioHelp: "Transmise uniquement à cet employeur.",
+    portfolioPlaceholder: "dribbble.com/votrenom",
+    /*
+      Drawn beside "Nom complet" and beside "Adresse courriel", a masculine
+      label and a feminine one, so it is worded without a participle that
+      would have to agree with one of them.
+    */
+    fromProfile: "Depuis votre profil",
+    /* The same word after "le champ" and after "la question". */
+    requiredMark: "(obligatoire)",
+
+    experienceTitle: "Expérience de travail et compétences",
+    experienceSubtitle:
+      "Parlez-nous de votre expérience et de vos compétences pertinentes.",
+    experienceLabel: "Décrivez votre expérience pertinente",
+    experiencePlaceholder: "Décrivez votre expérience en lien avec ce poste...",
+    experienceHelp:
+      "Ce que vous avez fait, et où. La lettre ci-dessous sert à dire pourquoi ce poste vous intéresse.",
+    /*
+      "J'ai de 3 à 5 ans d'expérience comme ...". "Comme" takes the job title
+      with no article, so a title of either gender, or one typed in English,
+      still reads as a sentence. The last span is "plus de 20 ans" in lower
+      case, which is why the spans are spelled out here and not borrowed from
+      the sign-up dropdown.
+    */
+    experienceOpener:
+      "J'ai {span, select, experience0to2 {de 0 à 2 ans} experience3to5 {de 3 à 5 ans} experience6to10 {de 6 à 10 ans} experience11to15 {de 11 à 15 ans} experience16to20 {de 16 à 20 ans} experience20plus {plus de 20 ans} other {{years}}} d'expérience comme {role}.",
+    coverLetterLabel: "Lettre de présentation",
+    coverLetterPlaceholder: "Pourquoi ce poste, et pourquoi vous…",
+    /* Feminine, agreeing with "la lettre". */
+    coverLetterHelp:
+      "Facultative, et c'est ce que la plupart des employeurs lisent en premier. Un court paragraphe suffit.",
+    skillsLabel: "Sélectionnez vos compétences",
+    skillsHintEmployer:
+      "Voici les compétences indiquées par l'employeur : choisissez celles que vous possédez.",
+    skillsHintGeneric: "Choisissez les compétences qui s'appliquent à vous.",
+    addSkillLabel: "Ajouter une compétence qui ne figure pas dans la liste",
+    /*
+      Much shorter than the label above on purpose. A placeholder does not
+      wrap, and on a phone with the text size turned up the box is down to
+      its 13rem minimum, which leaves about 11.4rem for the words once the
+      padding is out. "Ajoutez une autre compétence" needs 12.5rem in the
+      site's font and lost its last letters there. This needs 7.5rem. The
+      label keeps the full sentence for a screen reader.
+    */
+    addSkillPlaceholder: "Autre compétence",
+    addSkillButton: "Ajouter",
+
+    availabilityTitle: "Disponibilité et préférences",
+    availabilitySubtitle:
+      "Indiquez-nous quand vous pouvez commencer et l'horaire que vous préférez.",
+    /* "Entrée en fonction", as the job page says for its expected start. */
+    startDateLabel: "Date d'entrée en fonction au plus tôt",
+    startDateHint: "À partir de quand pourriez-vous commencer à travailler?",
+    startDatePlaceholder: "Sélectionnez une date...",
+    scheduleLabel: "Horaire souhaité",
+    /* "Mode de travail", as the job page calls on-site, remote and hybrid. */
+    workLocationLabel: "Mode de travail souhaité",
+    noPreferenceSelected: "Sélectionnez votre préférence...",
+
+    resumeTitle: "Téléversez votre curriculum vitae",
+    resumeSubtitle:
+      "Joignez votre curriculum vitae pour nous aider à mieux connaître votre parcours.",
+    resumeFromProfile: "Utiliser un curriculum vitae de votre profil",
+    resumeAdded: "Ajouté le {date}",
+    resumeUploadInstead: "Téléverser plutôt un autre fichier",
+    resumeRemove: "Retirer le fichier",
+    resumeChooseDifferent: "Choisir un autre fichier",
+    resumeDropTitle: "Glissez et déposez votre curriculum vitae ici",
+    resumeDropBrowse: "ou cliquez pour parcourir vos fichiers",
+    /* "Mo", mégaoctet, with a space before the unit as French sets it. */
+    resumeMaxSize: "Maximum {megabytes, number} Mo",
+    resumeWrongType:
+      "Veuillez téléverser un document PDF ou Word (.pdf, .doc, .docx)",
+    resumeTooLarge: "Le fichier doit faire moins de {megabytes, number} Mo",
+    /* Octets: "o", "ko" and "Mo" are the symbols the OQLF gives. */
+    fileSizeBytes: "{size} o",
+    fileSizeKilobytes: "{size} ko",
+    fileSizeMegabytes: "{size} Mo",
+
+    screeningTitle: "Questions de présélection",
+    screeningSubtitle: "Quelques courtes questions de l'employeur.",
+    screeningAnswerPlaceholder: "Écrivez votre réponse...",
+    screeningYes: "oui",
+    screeningNo: "non",
+
+    extraTitle: "Renseignements supplémentaires",
+    extraSubtitle:
+      "Facultatif : ajoutez tout ce que vous aimeriez nous faire savoir.",
+    extraLabel: "Souhaitez-vous nous faire part d'autre chose?",
+    extraPlaceholder: "Écrivez votre réponse ici...",
+    extraHint:
+      "Par exemple des contraintes de disponibilité, des besoins d'adaptation ou des qualifications supplémentaires.",
+
+    reviewNoticeTitle: "Veuillez vérifier vos renseignements",
+    reviewNoticeBody:
+      "Avant d'envoyer votre candidature, prenez un moment pour relire vos réponses. Une fois qu'elle est envoyée, vous ne pourrez peut-être plus la modifier.",
+    reviewAndSubmit: "Vérifier et envoyer",
+    submitting: "Envoi en cours...",
+    submit: "Envoyer la candidature",
+    backToEditing: "Retour à la modification",
+    saveDraft: "Enregistrer et terminer plus tard",
+
+    applyingForRole: "Vous postulez à ce poste.",
+    progressHeading: "Progression de la candidature",
+    /*
+      Counted on {completed}, not on {total} as in English: it is the
+      completed sections the participle agrees with, and French treats zero
+      as singular ("0 section sur 4 terminée").
+    */
+    progressCount:
+      "{completed, plural, one {# section sur {total, number} terminée} other {# sections sur {total, number} terminées}}",
+
+    reviewContactTitle: "Renseignements personnels",
+    reviewExperienceTitle: "Expérience et compétences",
+    reviewAvailabilityTitle: "Disponibilité",
+    reviewResumeTitle: "Curriculum vitae",
+    reviewScreeningTitle: "Questions de présélection",
+    reviewExtraTitle: "Renseignements supplémentaires",
+    reviewFullName: "Nom complet",
+    reviewEmail: "Adresse courriel",
+    reviewPhone: "Numéro de téléphone",
+    reviewWebsite: "Site Web personnel",
+    reviewPortfolio: "Adresse du portfolio",
+    reviewExperience: "Expérience pertinente",
+    reviewCoverLetter: "Lettre de présentation",
+    reviewSkills: "Compétences",
+    reviewStartDate: "Entrée en fonction au plus tôt",
+    reviewSchedule: "Horaire souhaité",
+    reviewWorkLocation: "Mode de travail",
+    reviewAttached: "Fichier joint",
+    reviewExtra: "Autre chose à ajouter",
+    reviewNoAnswer: "Aucune réponse",
+    reviewEdit: "Modifier<hidden> la section {section}</hidden>",
+
+    toastScreeningTitle: "Répondez aux questions obligatoires",
+    toastScreeningBody:
+      "Vous devez répondre à certaines questions de présélection avant de postuler.",
+    toastContactTitle: "Ajoutez vos coordonnées",
+    toastContactBody:
+      "Votre nom, votre courriel et votre numéro de téléphone sont nécessaires pour que l'employeur puisse vous joindre.",
+    toastSubmitFailedTitle: "Votre candidature n'a pas été envoyée",
+    toastSubmitFailedBody: "Une erreur est survenue. Veuillez réessayer.",
+    toastDraftSavedTitle: "Brouillon enregistré",
+    toastDraftSavedBody: "Vous pourrez reprendre cette candidature plus tard.",
+    toastDraftFailedTitle: "Échec de l'enregistrement",
+    toastDraftFailedBody:
+      "Impossible d'enregistrer le brouillon. Veuillez réessayer.",
+
+    /*
+      "Votre candidature pour le poste", then the title on its own line, then
+      "chez ...". No "de" before the title: it would need an elision in front
+      of a vowel, and the catalogue cannot make one.
+    */
+    successHeading: "Candidature envoyée",
+    successFor: "Votre candidature pour le poste",
+    successAtCompany: "chez {company}",
+    /* "transmise" and "l'examinera" both refer to "la candidature". */
+    successBody:
+      "Nous l'avons transmise à l'employeur. Il l'examinera et communiquera avec vous si votre profil correspond. Cela prend habituellement de 3 à 5 jours ouvrables.",
+    successBrowse: "Voir d'autres emplois",
+    successApplied: "Voir mes candidatures",
+    successTip:
+      "<b>Conseil :</b> vérifiez votre boîte de réception pour y trouver une confirmation. Pensez aussi à regarder dans votre dossier de courrier indésirable.",
+
+    /* The first two are the words JobFields.jobType uses for the same thing. */
+    schedule: {
+      "full-time": "Temps plein",
+      "part-time": "Temps partiel",
+      flexible: "Horaire flexible",
+      "shift-work": "Travail par quarts",
+      weekdays: "En semaine seulement",
+      weekends: "Disponible la fin de semaine",
+    },
+    /* As JobFields.workArrangement names them. */
+    workLocation: {
+      "on-site": "Sur place",
+      remote: "Télétravail",
+      hybrid: "Hybride",
+      "no-preference": "Aucune préférence",
+    },
+    /*
+      "Microsoft Office" is a product name and "Leadership" is the word used
+      in Canadian French too, so both are listed as shared by design in
+      __tests__/copy/messageCatalogues.test.ts.
+    */
+    fallbackSkills: {
+      customerService: "Service à la clientèle",
+      phoneCommunication: "Communication téléphonique",
+      problemSolving: "Résolution de problèmes",
+      dataEntry: "Saisie de données",
+      microsoftOffice: "Microsoft Office",
+      teamCollaboration: "Travail d'équipe",
+      leadership: "Leadership",
+      projectManagement: "Gestion de projet",
+      timeManagement: "Gestion du temps",
+      technicalWriting: "Rédaction technique",
+      publicSpeaking: "Prise de parole en public",
+      analyticalThinking: "Esprit d'analyse",
+    },
   },
 
   /*
@@ -577,6 +1066,8 @@ const fr: Messages = {
     cityPlaceholder: "Chercher par ville",
     cityAriaLabel: "Chercher des activités par ville",
     searchSubmit: "Chercher",
+    filtersNeedScript:
+      "Les filtres nécessitent JavaScript, qui est désactivé dans votre navigateur. La recherche par ville fonctionne quand même.",
 
     whenUpcoming: "Prochainement",
     whenPast: "Passées",
@@ -599,6 +1090,13 @@ const fr: Messages = {
       Jamais un tiret, qu'un lecteur d'écran annonce comme un silence.
     */
     timeSeparator: "à",
+    /*
+      Une activité qui se termine un autre jour. {start} et {end} contiennent
+      déjà "à" entre la date et l'heure ("lundi 1 mars 2027 à 18 h 00"); les
+      relier par un troisième "à" donnait le même mot trois fois avec deux
+      sens. D'où "Du ... au ...".
+    */
+    dateRange: "Du {start} au {end}",
 
     emptyNone: "Aucune activité au calendrier pour l'instant",
     emptyNoneBody:
@@ -782,6 +1280,28 @@ const fr: Messages = {
     createFreeAccountNote: "Quelques minutes suffisent pour commencer",
     trustSecure: "Connexion sécurisée",
     trustPrivacy: "Confidentialité protégée",
+
+    twoFactorTitle: "Vérification en deux étapes",
+    twoFactorRecoveryTitle: "Entrez un code de récupération",
+    twoFactorSigningInAs: "Connexion en tant que {email}",
+    twoFactorSubtitle: "Accès sécurisé au compte",
+    twoFactorClose: "Fermer",
+    twoFactorCodeLabel: "Code d'authentification",
+    twoFactorRecoveryLabel: "Code de récupération",
+    twoFactorCodeHelp:
+      "Ouvrez l'application d'authentification sur votre appareil mobile pour voir votre code de vérification temporaire à 6 chiffres.",
+    twoFactorRecoveryHelp:
+      "Entrez l'un des 10 codes de récupération générés lors de la configuration de la vérification en deux étapes. Chaque code ne peut servir qu'une seule fois.",
+    twoFactorCodeInvalid:
+      "Veuillez entrer un code d'authentification valide à 6 chiffres.",
+    twoFactorRecoveryInvalid:
+      "Veuillez entrer un code de récupération valide (8 caractères au minimum).",
+    twoFactorFailed: "La vérification a échoué. Veuillez réessayer.",
+    twoFactorUseApp: "Utiliser l'application d'authentification",
+    twoFactorUseRecovery: "Utiliser un code de récupération",
+    twoFactorCancel: "Annuler",
+    twoFactorVerifying: "Vérification...",
+    twoFactorVerify: "Vérifier",
     checkDetailsTitle: "Vérifiez vos renseignements",
     checkDetailsBody: "Veuillez corriger les erreurs et réessayer",
     loginFailedTitle: "La connexion a échoué",
@@ -832,6 +1352,13 @@ const fr: Messages = {
     pwNeedsLower: "Le mot de passe doit contenir une minuscule",
     pwNeedsNumber: "Le mot de passe doit contenir un chiffre",
     pwMismatch: "Les mots de passe ne correspondent pas",
+
+    pwRuleLength: "Au moins 8 caractères",
+    pwRuleUpper: "Au moins une majuscule",
+    pwRuleLower: "Au moins une minuscule",
+    pwRuleNumber: "Au moins un chiffre",
+    pwShow: "Afficher le mot de passe",
+    pwHide: "Masquer le mot de passe",
   },
 
   Signup: {
@@ -852,6 +1379,8 @@ const fr: Messages = {
     emailAddress: "Adresse courriel",
     emailAddressPlaceholder: "Entrez votre adresse courriel",
     emailTaken: "Un compte existe déjà avec ce courriel",
+    emailChecking: "Vérification de la disponibilité...",
+    signInInstead: "Se connecter plutôt",
     password: "Mot de passe",
     passwordPlaceholder: "Créez un mot de passe",
     confirmPassword: "Confirmer le mot de passe",
@@ -885,6 +1414,27 @@ const fr: Messages = {
     industryHelper: "Dans quel domaine avez-vous le plus d'expérience?",
     yearsOfExperience: "Années d'expérience",
     yearsOfExperiencePlaceholder: "Sélectionnez votre niveau d'expérience",
+    industryGovernment: "Gouvernement et administration publique",
+    industryDefence: "Défense et forces armées",
+    industryHealthcare: "Soins de santé et services médicaux",
+    industryInformationTechnology: "Technologies de l'information",
+    industryEngineering: "Génie",
+    industryLogistics: "Logistique et chaîne d'approvisionnement",
+    industryEducation: "Éducation et formation",
+    industryConstruction: "Construction et métiers",
+    industryFinance: "Finances et comptabilité",
+    industryLawEnforcement: "Application de la loi et sécurité",
+    industryTransportation: "Transport",
+    industryTelecommunications: "Télécommunications",
+    industryManufacturing: "Fabrication",
+    industryNonProfit: "Organismes sans but lucratif et communautaires",
+    industryOther: "Autre",
+    experience0to2: "0 à 2 ans",
+    experience3to5: "3 à 5 ans",
+    experience6to10: "6 à 10 ans",
+    experience11to15: "11 à 15 ans",
+    experience16to20: "16 à 20 ans",
+    experience20plus: "Plus de 20 ans",
 
     createFailedTitle: "Impossible de créer votre compte",
     createFailedBody:

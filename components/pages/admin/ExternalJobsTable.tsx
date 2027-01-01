@@ -24,13 +24,14 @@ import {
   AdminTableTd,
   AdminRowSkeleton,
   AdminEmptyState,
+  AdminClampedTitle,
   StatusPill,
   AdminPagination,
   AdminLoadError,
 } from "./AdminTablePanel";
 import ConfirmDialog from "./ConfirmDialog";
 import { formatDate } from "@/lib/date-utils";
-import { formatJobSalary } from "@/lib/job-display";
+import { formatJobPay } from "@/lib/job-display";
 
 /**
  * The scraped board, which nothing else in the console shows.
@@ -134,15 +135,17 @@ const ExternalJobsTable = () => {
               : jobs.map((job) => (
                   <AdminTableRow key={job._id}>
                     <AdminTableTd className="font-semibold text-gray-900">
-                      {job.role}
+                      <AdminClampedTitle>{job.role}</AdminClampedTitle>
                     </AdminTableTd>
                     <AdminTableTd>{job.company_name || "Not set"}</AdminTableTd>
                     <AdminTableTd>{job.location || "Not set"}</AdminTableTd>
                     <AdminTableTd>
-                      {formatJobSalary(
-                        { compensation: job.compensation },
-                        "full",
-                      ) ?? "Not set"}
+                      {/* formatJobPay, not formatJobSalary: an unpaid role
+                          has no figure, and "Not set" beside it would tell an
+                          admin the pay was unknown when it is known to be
+                          nothing. */}
+                      {formatJobPay({ compensation: job.compensation }, "full") ??
+                        "Not set"}
                     </AdminTableTd>
                     <AdminTableTd>
                       {job.last_scraped_at ? (

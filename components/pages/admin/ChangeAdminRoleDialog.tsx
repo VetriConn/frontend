@@ -7,6 +7,7 @@ import StepUpFields, {
   EMPTY_STEP_UP,
   toStepUpCreds,
   type StepUpFieldsValue,
+  type StepUpRefusal,
 } from "./StepUpFields";
 import { HiOutlineAdjustmentsHorizontal } from "react-icons/hi2";
 import {
@@ -25,6 +26,8 @@ interface ChangeAdminRoleDialogProps {
   /** Roles the caller isn't allowed to move this member to (e.g. demoting the
    *  last super admin). Rendered disabled. */
   lockedRoles?: AdminMemberRole[];
+  /** Why the last attempt was refused, shown above the credentials. */
+  error?: StepUpRefusal | null;
   onClose: () => void;
   onConfirm: (role: AdminMemberRole, creds: AdminStepUp) => void;
 }
@@ -40,6 +43,7 @@ const ChangeAdminRoleDialog = ({
   memberName,
   currentRole,
   lockedRoles = [],
+  error,
   onClose,
   onConfirm,
 }: ChangeAdminRoleDialogProps) => {
@@ -119,11 +123,12 @@ const ChangeAdminRoleDialog = ({
             </div>
           </fieldset>
 
-          <div className="pt-4 border-t border-gray-100">
+          <div className="pt-4 border-t border-gray-100 space-y-3">
             <StepUpFields
               value={creds}
               onChange={setCreds}
               note="Confirm it's you to change access."
+              error={error}
             />
           </div>
         </div>

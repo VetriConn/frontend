@@ -95,6 +95,23 @@ export interface Job {
   hiring_stages?: string[];
   /** The account that published it. Used to stop you applying to your own. */
   poster_id?: string;
+  /**
+   * When the listing's record was created on Vetriconn, as an ISO instant:
+   * the API's `createdAt`. It is the only date both public job responses
+   * carry, and what it marks depends on where the listing came from.
+   *
+   * For an employer's posting it is when the posting was first saved. A
+   * posting saved as a draft, or held for review, was created before it
+   * went public; the approval time is not in the public payload.
+   *
+   * For an aggregated listing it is when the scraper first stored it. That
+   * is not the day the source board published it: the scraper reads the
+   * source's own date and does not keep it. So the page says "Listed" for
+   * these and "Posted" only for an employer's own posting.
+   *
+   * Absent when the API sent none. Nothing downstream invents one.
+   */
+  created_at?: string;
 }
 
 // Re-export Tag for backward compatibility

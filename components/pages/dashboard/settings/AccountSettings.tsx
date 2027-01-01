@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import Link from "next/link";
 import { useTour } from "@/components/tour/TourProvider";
 import {
   HiOutlineKey,
@@ -406,13 +407,13 @@ export default function AccountSettings() {
 
               {/* Link to profile */}
               <div className="pt-2">
-                <a
+                <Link
                   href="/dashboard/profile"
                   className="inline-flex items-center gap-2 text-sm font-medium text-primary hover:text-red-700 transition-colors"
                 >
                   Edit Public Profile
                   <HiOutlineArrowTopRightOnSquare className="w-4 h-4" />
-                </a>
+                </Link>
               </div>
             </div>
           )}

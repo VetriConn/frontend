@@ -26,6 +26,27 @@ export interface EventFilterValues {
 }
 
 /**
+ * The filters that narrow the list, as the query parameters that say so, in
+ * the order the address carries them.
+ *
+ * One list, read twice: by the script that rewrites the address, and by the
+ * hidden fields that carry the same filters through the city search when
+ * there is no script to do it.
+ */
+function filterParams(values: EventFilterValues): [string, string][] {
+  const params: [string, string][] = [
+    // "upcoming" is the API's default, so leaving it out keeps the first view
+    // on a clean URL and makes it the canonical one.
+    ["when", values.when === "upcoming" ? "" : values.when],
+    ["category", values.category],
+    ["format", values.format],
+    ["province", values.province],
+    ["city", values.city.trim()],
+  ];
+  return params.filter(([, value]) => Boolean(value));
+}
+
+/**
  * The filter row above the events list.
  *
  * The list itself is server-rendered and every filter is a URL parameter, so
@@ -40,6 +61,9 @@ export interface EventFilterValues {
  * reason the city field is a real form with its own submit: a visitor without
  * JavaScript still gets the full upcoming list, can search a city, and can
  * page through it, which is everything a crawler and a text browser need.
+ * What that visitor does not get is any sign that the dropdowns, and on a
+ * phone the Filters button, are inert: they look operable. So the bar says
+ * so, in a <noscript> that nobody else is ever shown.
  *
  * On a phone the four dropdowns sit behind one "Filters" control. Stacked in
  * the open they are four labelled fields tall, and they pushed the first
@@ -68,16 +92,9 @@ const EventFilterBar = ({ values }: { values: EventFilterValues }) => {
    * page 4 of another and landing on an empty page reads as "no events".
    */
   const apply = (changed: Partial<EventFilterValues>) => {
-    const next = { ...values, ...changed };
-    const params = new URLSearchParams();
-    // "upcoming" is the API's default, so leaving it out keeps the first view
-    // on a clean URL and makes it the canonical one.
-    if (next.when && next.when !== "upcoming") params.set("when", next.when);
-    if (next.category) params.set("category", next.category);
-    if (next.format) params.set("format", next.format);
-    if (next.province) params.set("province", next.province);
-    if (next.city.trim()) params.set("city", next.city.trim());
-    const query = params.toString();
+    const query = new URLSearchParams(
+      filterParams({ ...values, ...changed }),
+    ).toString();
     router.push(query ? `/events?${query}` : "/events");
   };
 
@@ -106,6 +123,18 @@ const EventFilterBar = ({ values }: { values: EventFilterValues }) => {
         role="search"
         className="flex gap-3 mobile:flex-col"
       >
+        {/* Without a script this form submits itself, and a GET form replaces
+            the whole query with its own fields. A visitor who arrived on a
+            filtered address (a shared link to this month's job fairs) and
+            searched a city was sent back to every event in that city, the
+            filters silently gone. The filters in force ride along as hidden
+            fields, as the job board's search does with its pay filter. The
+            city is the visible field and is not repeated. */}
+        {filterParams(values)
+          .filter(([name]) => name !== "city")
+          .map(([name, value]) => (
+            <input key={name} type="hidden" name={name} value={value} />
+          ))}
         <div className="relative flex-1">
           <HiOutlineMagnifyingGlass
             className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400"
@@ -163,6 +192,20 @@ const EventFilterBar = ({ values }: { values: EventFilterValues }) => {
           </button>
         </div>
       </form>
+
+      {/*
+        Only for a reader with scripts off, and placed between the search,
+        which still works for them, and the filters, which do not.
+
+        `block` because a <noscript> is an inline box where it renders at
+        all, and the row spacing this bar gives its children only applies to
+        a block. Where scripts run the browser hides the element outright,
+        whatever class it carries. React leaves its contents alone on the
+        client, so the note is in the server's HTML and costs nothing after.
+      */}
+      <noscript className="block">
+        <p className="text-sm text-gray-600">{t("filtersNeedScript")}</p>
+      </noscript>
 
       {/*
         Four columns at desktop, two at tablet, one on a phone, where the

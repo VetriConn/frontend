@@ -20,7 +20,8 @@ import {
 } from "@/lib/api/companies";
 import { StatusPill } from "./AdminTablePanel";
 import StepUpDialog, { type StepUpCreds } from "./StepUpDialog";
-import { applyCompanyStanding } from "./companyStanding";
+import type { StepUpRefusal } from "./StepUpFields";
+import { applyCompanyStanding, companyStandingError } from "./companyStanding";
 import ConfirmDialog from "./ConfirmDialog";
 import { REJECT_COMPANY_CONFIRM } from "./confirmCopy";
 import { useToaster } from "@/components/ui/Toaster";
@@ -84,6 +85,10 @@ const CompanyDetail = ({
   const [rejectBusy, setRejectBusy] = useState(false);
   const [stepUp, setStepUp] = useState<"suspend" | "reinstate" | null>(null);
   const [stepUpBusy, setStepUpBusy] = useState(false);
+  /** Why the last attempt in the open dialog was refused, shown inside it. */
+  const [stepUpRefusal, setStepUpRefusal] = useState<StepUpRefusal | null>(
+    null,
+  );
 
   if (isLoading) {
     return (
@@ -143,9 +148,16 @@ const CompanyDetail = ({
     }
   };
 
+  const closeStepUp = () => {
+    if (stepUpBusy) return;
+    setStepUp(null);
+    setStepUpRefusal(null);
+  };
+
   const handleStepUp = async (creds: StepUpCreds) => {
     if (!stepUp) return;
     setStepUpBusy(true);
+    setStepUpRefusal(null);
     try {
       await applyCompanyStanding(company._id, stepUp, creds);
       showToast({
@@ -155,12 +167,11 @@ const CompanyDetail = ({
       setStepUp(null);
       await mutate();
       onChanged?.();
-    } catch (err) {
-      showToast({
-        type: "error",
-        title: "Action failed",
-        description: err instanceof Error ? err.message : undefined,
-      });
+    } catch (caught) {
+      // In the dialog, beside the fields, and the dialog stays open: the
+      // usual cause is a mistyped password or a code that was already used,
+      // and the admin's reason is still typed.
+      setStepUpRefusal(companyStandingError(caught));
     } finally {
       setStepUpBusy(false);
     }
@@ -359,7 +370,8 @@ const CompanyDetail = ({
           requireReason
           danger={stepUp === "suspend"}
           busy={stepUpBusy}
-          onClose={() => (stepUpBusy ? null : setStepUp(null))}
+          error={stepUpRefusal}
+          onClose={closeStepUp}
           onConfirm={handleStepUp}
         />
       )}

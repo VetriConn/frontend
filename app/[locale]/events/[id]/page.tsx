@@ -20,6 +20,7 @@ import { PANEL_SURFACE } from "@/components/ui/panelStyles";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { buildEventMetadata, generateEventSchema } from "@/lib/seo";
 import { getEventById } from "@/lib/api/events";
+import { lookUpListing, type ListingLookup } from "@/lib/listing-lookup";
 import type { EventRecord } from "@/types/event";
 import { EVENT_CATEGORY_KEYS, EVENT_FORMAT_KEYS } from "@/lib/event-fields";
 import { JOB_TAG_CLASS } from "@/lib/job-display";
@@ -38,31 +39,48 @@ interface EventDetailPageProps {
 /**
  * One fetch per render pass. generateMetadata and the page body both need the
  * event, and React.cache means they share the single request rather than
- * asking the API twice for every view and every crawl.
+ * asking the API twice for every view and every crawl. A failed fetch says
+ * whether the event is missing or the API could not be asked (see
+ * lib/listing-lookup.ts).
  */
-const getEvent = cache(async (id: string): Promise<EventRecord | null> => {
-  try {
-    return await getEventById(id);
-  } catch {
-    return null;
-  }
-});
+const getEvent = cache(
+  (id: string): Promise<ListingLookup<EventRecord>> =>
+    lookUpListing(() => getEventById(id)),
+);
 
 export async function generateMetadata({
   params,
 }: EventDetailPageProps): Promise<Metadata> {
   const { id } = await params;
   const locale = await resolveLocale(params);
-  const event = await getEvent(id);
+  const lookup = await getEvent(id);
+
+  if (lookup.state === "unavailable") {
+    /*
+      The API could not be asked, which says nothing about the event. The
+      page says nothing of its own and takes the events list's metadata from
+      the layout, with no noindex: a crawler that came by during a short
+      outage would be told to drop an event that is still on.
+    */
+    return {};
+  }
+
   const t = await getTranslations({ locale, namespace: "EventDetail" });
 
-  if (!event) {
+  if (lookup.state === "missing") {
+    /*
+      A missing event is served as a 200 with the in-page panel, for the
+      reason given in the page body below, so the status code cannot keep it
+      out of a search index. This does, as on the job detail page. `follow`
+      stays on: the panel links back to the events list.
+    */
     return {
       title: t("metaNotFoundTitle"),
       description: t("metaNotFoundDescription"),
+      robots: { index: false, follow: true },
     };
   }
-  return buildEventMetadata(event, locale);
+  return buildEventMetadata(lookup.value, locale);
 }
 
 /**
@@ -162,7 +180,7 @@ export default async function EventDetailPage({
   const tEvents = await getTranslations("Events");
   const tNav = await getTranslations("Nav");
   const tProvince = await getTranslations("Provinces");
-  const event = await getEvent(id);
+  const lookup = await getEvent(id);
 
   /*
     No notFound() here, deliberately, and for a reason specific to events.
@@ -172,7 +190,7 @@ export default async function EventDetailPage({
     in-page panel, matching the job detail page, so one shape covers both and
     the header and footer stay around the message either way.
   */
-  if (!event) {
+  if (lookup.state !== "found") {
     return (
       <Shell>
         <main
@@ -201,12 +219,13 @@ export default async function EventDetailPage({
     );
   }
 
+  const event = lookup.value;
   const tag = localeTags[locale];
   const when = formatEventRange(
     event.starts_at,
     event.ends_at,
     event.timezone,
-    tEvents("timeSeparator"),
+    tEvents,
     tag,
   );
   const zone = timeZoneAbbreviation(event.starts_at, event.timezone, tag);

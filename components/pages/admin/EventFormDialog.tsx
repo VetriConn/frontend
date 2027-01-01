@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import clsx from "clsx";
 import { HiOutlineExclamationTriangle } from "react-icons/hi2";
 import { EditDialog } from "@/components/ui/EditDialog";
@@ -17,7 +17,11 @@ import {
   fieldBorder,
 } from "@/components/ui/fieldStyles";
 import { isApiStatus } from "@/lib/api/client";
-import { adminCreateEvent, adminUpdateEvent } from "@/lib/api/events";
+import {
+  adminCreateEvent,
+  adminGetEvent,
+  adminUpdateEvent,
+} from "@/lib/api/events";
 import {
   EVENT_CATEGORIES,
   EVENT_FORMATS,
@@ -115,6 +119,30 @@ function seed(event: EventRecord): EventFormState {
 }
 
 /**
+ * An admin's unsaved edits, carried onto a newer copy of the event.
+ *
+ * Used when a save is refused because the event changed underneath the
+ * dialog. `loaded` is the form as it was seeded and `latest` is the form the
+ * newer copy would seed. A field the admin changed keeps what they typed; a
+ * field they left alone takes the newer value. That is the only merge that
+ * loses nothing: keeping the whole form would quietly put back every field
+ * the other admin had just changed, and reseeding the whole form would throw
+ * away what this one had typed.
+ */
+function rebase(
+  form: EventFormState,
+  loaded: EventFormState,
+  latest: EventFormState,
+): EventFormState {
+  const next = { ...latest };
+  const keep = <K extends keyof EventFormState>(key: K) => {
+    if (form[key] !== loaded[key]) next[key] = form[key];
+  };
+  (Object.keys(form) as (keyof EventFormState)[]).forEach(keep);
+  return next;
+}
+
+/**
  * One optional field's place in a PATCH.
  *
  * The three states on the wire are genuinely distinct and the form has to mean
@@ -178,12 +206,19 @@ const EventFormDialog = ({
   event,
   onClose,
   onSaved,
+  onReloaded,
 }: {
   open: boolean;
   /** null creates; an event edits it. */
   event: EventRecord | null;
   onClose: () => void;
-  onSaved: (message: string) => void;
+  /** The save went through. `saved` is the record as the API now holds it. */
+  onSaved: (message: string, saved: EventRecord) => void;
+  /**
+   * The event had changed since `event` was loaded, and this is its newest
+   * copy. The dialog carries on from it; the caller should too.
+   */
+  onReloaded: (latest: EventRecord) => void;
 }) => {
   /*
     Seeded once, on mount.
@@ -198,9 +233,31 @@ const EventFormDialog = ({
   const [form, setForm] = useState<EventFormState>(() =>
     event ? seed(event) : EMPTY,
   );
+  /*
+    The event as the API last showed it to this dialog: what a save is
+    compared against to find what changed, and whose version the save quotes.
+
+    It starts as the `event` prop and is replaced when a save is refused as a
+    conflict, by the copy fetched in answer. Held here rather than read from
+    the prop because the prop is the row the table had when the dialog opened,
+    and after a conflict that row is exactly what is out of date.
+  */
+  const [stored, setStored] = useState<EventRecord | null>(event);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [conflict, setConflict] = useState(false);
+
+  /*
+    Bring a refused save's explanation into view.
+
+    Both notices sit at the top of a form that is taller than the dialog, and
+    Save is pressed from the bottom of it. Without this the dialog simply did
+    not close, and the reason was a screen's scroll away.
+  */
+  const noticeRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (conflict || error) noticeRef.current?.scrollIntoView({ block: "nearest" });
+  }, [conflict, error]);
 
   /*
     When a field's problem is shown.
@@ -283,6 +340,27 @@ const EventFormDialog = ({
     : "";
   const virtual = form.format === "virtual";
 
+  /**
+   * A save was refused because the event changed underneath this dialog.
+   * Fetch it as it stands now and carry on from that copy.
+   */
+  const reloadAfterConflict = async (loaded: EventRecord) => {
+    try {
+      const latest = await adminGetEvent(loaded._id);
+      setForm((current) => rebase(current, seed(loaded), seed(latest)));
+      setStored(latest);
+      setConflict(true);
+      onReloaded(latest);
+    } catch {
+      // The newer copy could not be fetched: the event may have been deleted,
+      // or the request failed. Either way there is nothing to carry on from,
+      // and saving again would only be refused again, so say that plainly.
+      setError(
+        "Somebody else changed this event while you were editing it, and its latest version could not be loaded. Nothing you typed has been lost, but it cannot be saved from here. Close this dialog and open the event again.",
+      );
+    }
+  };
+
   const handleSubmit = async () => {
     if (!valid || !startsAt || !endsAt) {
       setAttempted(true);
@@ -302,8 +380,8 @@ const EventFormDialog = ({
     setConflict(false);
 
     try {
-      if (!event) {
-        await adminCreateEvent({
+      if (!stored) {
+        const created = await adminCreateEvent({
           title: form.title.trim(),
           description: form.description.trim(),
           category: form.category,
@@ -327,6 +405,7 @@ const EventFormDialog = ({
         });
         onSaved(
           form.publishNow ? "Event created and published" : "Draft event created",
+          created,
         );
         return;
       }
@@ -340,13 +419,13 @@ const EventFormDialog = ({
         rewrites every field with whatever its own form held.
       */
       const patch: UpdateEventInput = {};
-      if (form.title.trim() !== event.title) patch.title = form.title.trim();
-      if (form.description.trim() !== event.description)
+      if (form.title.trim() !== stored.title) patch.title = form.title.trim();
+      if (form.description.trim() !== stored.description)
         patch.description = form.description.trim();
-      if (form.category !== event.category) patch.category = form.category;
-      if (form.format !== event.format) patch.format = form.format;
-      if (form.timezone !== event.timezone) patch.timezone = form.timezone;
-      if (form.organizer_name.trim() !== event.organizer_name)
+      if (form.category !== stored.category) patch.category = form.category;
+      if (form.format !== stored.format) patch.format = form.format;
+      if (form.timezone !== stored.timezone) patch.timezone = form.timezone;
+      if (form.organizer_name.trim() !== stored.organizer_name)
         patch.organizer_name = form.organizer_name.trim();
       /*
         Compared as INSTANTS, by Date.parse, never as strings.
@@ -359,30 +438,30 @@ const EventFormDialog = ({
         zone still resends both: the same clock face in another zone is a
         different moment.
       */
-      if (Date.parse(startsAt) !== Date.parse(event.starts_at))
+      if (Date.parse(startsAt) !== Date.parse(stored.starts_at))
         patch.starts_at = startsAt;
-      if (Date.parse(endsAt) !== Date.parse(event.ends_at))
+      if (Date.parse(endsAt) !== Date.parse(stored.ends_at))
         patch.ends_at = endsAt;
 
-      const venue = optionalPatch(form.venue_name, event.venue_name);
+      const venue = optionalPatch(form.venue_name, stored.venue_name);
       if (venue !== undefined) patch.venue_name = venue;
-      const address = optionalPatch(form.address, event.address);
+      const address = optionalPatch(form.address, stored.address);
       if (address !== undefined) patch.address = address;
-      const city = optionalPatch(form.city, event.city);
+      const city = optionalPatch(form.city, stored.city);
       if (city !== undefined) patch.city = city;
       const province = optionalPatch(
         form.state_province,
-        event.state_province,
+        stored.state_province,
       );
       if (province !== undefined) patch.state_province = province;
-      const online = optionalPatch(form.online_url, event.online_url);
+      const online = optionalPatch(form.online_url, stored.online_url);
       if (online !== undefined) patch.online_url = online;
       const registration = optionalPatch(
         form.registration_url,
-        event.registration_url,
+        stored.registration_url,
       );
       if (registration !== undefined) patch.registration_url = registration;
-      const image = optionalPatch(form.image_url, event.image_url);
+      const image = optionalPatch(form.image_url, stored.image_url);
       if (image !== undefined) patch.image_url = image;
 
       // The API refuses an empty body ("Send at least one field to change"),
@@ -393,20 +472,29 @@ const EventFormDialog = ({
         return;
       }
 
-      await adminUpdateEvent(event._id, patch);
-      onSaved("Event updated");
+      // The version this dialog last saw, so the API can refuse the save if
+      // the event has been saved since instead of writing over that.
+      const saved = await adminUpdateEvent(stored._id, patch, stored.__v);
+      onSaved("Event updated", saved);
     } catch (caught) {
       /*
-        409: another admin saved this event in the moment between this request
-        loading it and writing it.
+        409: another admin saved this event between this dialog loading it and
+        writing it. The API changed nothing.
 
-        The dialog stays open with every field as the admin left it, which is
-        the point. Treating this as a generic failure, or closing on it, is how
-        somebody retypes a description they had already written, or walks away
-        believing a change landed when it did not.
+        The dialog stays open, which is the point. Treating this as a generic
+        failure, or closing on it, is how somebody retypes a description they
+        had already written, or walks away believing a change landed when it
+        did not.
+
+        It also fetches the event as it stands now and carries on from that:
+        the fields this admin changed keep what they typed, and the rest take
+        the newer values (see rebase). Saving again then quotes the new
+        version and sends only this admin's own changes, so it goes through
+        without undoing the other save. Retrying with the old version would
+        be refused for ever.
       */
-      if (isApiStatus(caught, 409)) {
-        setConflict(true);
+      if (stored && isApiStatus(caught, 409)) {
+        await reloadAfterConflict(stored);
       } else {
         setError(
           caught instanceof Error ? caught.message : "Couldn't save the event",
@@ -472,36 +560,39 @@ const EventFormDialog = ({
         </>
       }
     >
-      {conflict && (
-        <div
-          className="mb-5 rounded-xl border border-amber-200 bg-amber-50 p-4 flex items-start gap-3"
-          role="alert"
-        >
-          <HiOutlineExclamationTriangle
-            className="w-5 h-5 text-amber-600 shrink-0 mt-0.5"
-            aria-hidden="true"
-          />
-          <div className="text-sm text-amber-900">
-            <p className="font-semibold">
-              Somebody else saved this event at the same moment
-            </p>
-            <p className="mt-1">
-              Nothing you typed has been lost. Saving again will go through and
-              will overwrite whatever the other change set. Close this dialog
-              and reopen the event if you would rather see their version first.
-            </p>
+      <div ref={noticeRef}>
+        {conflict && (
+          <div
+            className="mb-5 rounded-xl border border-amber-200 bg-amber-50 p-4 flex items-start gap-3"
+            role="alert"
+          >
+            <HiOutlineExclamationTriangle
+              className="w-5 h-5 text-amber-600 shrink-0 mt-0.5"
+              aria-hidden="true"
+            />
+            <div className="text-sm text-amber-900">
+              <p className="font-semibold">
+                Somebody else changed this event while you were editing it
+              </p>
+              <p className="mt-1">
+                Your changes were not saved, and nothing you typed has been
+                lost. The fields you changed are as you left them. Every other
+                field now shows the latest saved version. Check the event over,
+                then save again.
+              </p>
+            </div>
           </div>
-        </div>
-      )}
+        )}
 
-      {error && (
-        <div
-          className="mb-5 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-900"
-          role="alert"
-        >
-          {error}
-        </div>
-      )}
+        {error && (
+          <div
+            className="mb-5 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-900"
+            role="alert"
+          >
+            {error}
+          </div>
+        )}
+      </div>
 
       {/* What it is and who is behind it, then the detail. Blur is caught on
           a wrapper because FormField takes no onBlur of its own, and React's

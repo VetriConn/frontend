@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useTranslations } from "next-intl";
 import {
   FIELD_BASE,
   FIELD_DISABLED,
@@ -21,34 +22,18 @@ interface PasswordFieldProps {
   disabled?: boolean;
 }
 
-interface PasswordRequirement {
-  key: string;
-  label: string;
-  test: (password: string) => boolean;
-}
-
-const PASSWORD_REQUIREMENTS: PasswordRequirement[] = [
-  {
-    key: "minLength",
-    label: "At least 8 characters",
-    test: (password) => password.length >= 8,
-  },
-  {
-    key: "uppercase",
-    label: "At least one uppercase letter",
-    test: (password) => /[A-Z]/.test(password),
-  },
-  {
-    key: "lowercase",
-    label: "At least one lowercase letter",
-    test: (password) => /[a-z]/.test(password),
-  },
-  {
-    key: "number",
-    label: "At least one number",
-    test: (password) => /[0-9]/.test(password),
-  },
-];
+/**
+ * The rules a new password has to meet. Each one's wording is copy and lives
+ * in the Auth namespace of the message catalogues, under the key named here:
+ * this field is drawn only on the sign-in, sign-up and reset-password pages,
+ * which are published in both languages.
+ */
+const PASSWORD_REQUIREMENTS = [
+  { labelKey: "pwRuleLength", test: (password: string) => password.length >= 8 },
+  { labelKey: "pwRuleUpper", test: (password: string) => /[A-Z]/.test(password) },
+  { labelKey: "pwRuleLower", test: (password: string) => /[a-z]/.test(password) },
+  { labelKey: "pwRuleNumber", test: (password: string) => /[0-9]/.test(password) },
+] as const;
 
 /**
  * Whether a password satisfies every requirement the checklist shows. Exported
@@ -69,6 +54,7 @@ export const PasswordField = ({
   showRequirements = false,
   disabled = false,
 }: PasswordFieldProps) => {
+  const t = useTranslations("Auth");
   const [isVisible, setIsVisible] = useState(false);
 
   const inputId = `field-${name}`;
@@ -120,7 +106,7 @@ export const PasswordField = ({
           type="button"
           onClick={toggleVisibility}
           className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-700 focus:outline-none"
-          aria-label={isVisible ? "Hide password" : "Show password"}
+          aria-label={isVisible ? t("pwHide") : t("pwShow")}
           tabIndex={-1}
         >
           {isVisible ? (
@@ -154,7 +140,7 @@ export const PasswordField = ({
             const isMet = req.test(value);
             return (
               <div
-                key={req.key}
+                key={req.labelKey}
                 className={clsx(
                   "flex items-center gap-2 text-xs transition-colors",
                   isMet ? "text-gray-700" : "text-gray-400"
@@ -170,7 +156,7 @@ export const PasswordField = ({
                 >
                   ✓
                 </span>
-                <span>{req.label}</span>
+                <span>{t(req.labelKey)}</span>
               </div>
             );
           })}

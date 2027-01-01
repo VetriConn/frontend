@@ -504,6 +504,16 @@ export interface PhoneFieldProps {
   optional?: boolean;
   disabled?: boolean;
   placeholder?: string;
+  /**
+   * The word read to a screen reader after the label of a required field,
+   * and the accessible name of the country picker. Both are English unless
+   * given, which is right for the dashboard. A form on a translated page
+   * passes them from its own catalogue, as the application form does, or a
+   * French label is followed by "(required)" and the picker is named
+   * "Numéro de téléphone country".
+   */
+  requiredLabel?: string;
+  countryLabel?: string;
 }
 
 export const PhoneField = ({
@@ -518,6 +528,8 @@ export const PhoneField = ({
   optional = false,
   disabled = false,
   placeholder,
+  requiredLabel,
+  countryLabel,
 }: PhoneFieldProps) => {
   const inputId = `field-${name}`;
   const helperId = helperText ? `${inputId}-helper` : undefined;
@@ -533,7 +545,7 @@ export const PhoneField = ({
         {optional && (
           <span className="text-gray-400 font-normal ml-1">(optional)</span>
         )}
-        {required && <RequiredMark />}
+        {required && <RequiredMark label={requiredLabel} />}
       </label>
 
       <PhoneInputControl
@@ -546,7 +558,7 @@ export const PhoneField = ({
         placeholder={placeholder}
         invalid={!!error}
         describedBy={[helperId, errorId].filter(Boolean).join(" ") || undefined}
-        countryLabel={`${label} country`}
+        countryLabel={countryLabel ?? `${label} country`}
       />
 
       {helperText && !error && (

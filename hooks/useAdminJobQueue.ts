@@ -7,7 +7,7 @@ import {
   type AdminJobRaw,
   adminJobCounts,
 } from "@/lib/api/jobs";
-import { formatJobSalary } from "@/lib/job-display";
+import { formatJobPay } from "@/lib/job-display";
 import {
   fieldLabel,
   JOB_TYPE_LABELS,
@@ -131,7 +131,9 @@ export function toAdminJob(j: AdminJobRaw): AdminJob {
       fieldLabel(JOB_TYPE_LABELS, j.job_type) ?? (j.job_type || "-"),
     // No cast needed now that pay is one object with one shape everywhere —
     // this used to assemble four loose fields and assert the result matched.
-    pay: formatJobSalary({ compensation: j.compensation }, "full") ?? undefined,
+    // formatJobPay, so a volunteer role reaches the reviewer as "Volunteer,
+    // unpaid" and not as a posting with no pay line at all.
+    pay: formatJobPay({ compensation: j.compensation }, "full") ?? undefined,
     description: j.description || "",
     responsibilities: j.responsibilities ?? [],
     requirements: j.qualifications ?? [],

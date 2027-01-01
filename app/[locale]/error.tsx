@@ -27,7 +27,10 @@ export default function RouteError({
   }, [error]);
 
   return (
-    <main className="min-h-[60vh] flex items-center justify-center px-4 bg-white">
+    <main
+      id="main-content"
+      className="min-h-[60vh] flex items-center justify-center px-4 bg-white"
+    >
       <div className="max-w-md text-center">
         <h1 className="text-2xl font-bold text-gray-900 mb-3">
           {t("errorHeading")}

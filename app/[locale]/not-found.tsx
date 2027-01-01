@@ -12,12 +12,21 @@ export default function NotFound() {
       {/* Signup Header */}
       <AuthHeader />
 
-      {/* 404 Content */}
-      <div className="flex-1 flex items-center justify-center">
+      {/* 404 content, in the landmark the skip link points at. */}
+      <main
+        id="main-content"
+        className="flex-1 flex items-center justify-center"
+      >
         <div className="text-center px-6">
           {/* The numeral is the same in both languages, so it stays here
-              rather than going through the catalogue. */}
-          <h1 className="text-9xl font-bold text-primary mb-4">404</h1>
+              rather than going through the catalogue.
+
+              A step smaller below sm. At text-9xl the three digits are
+              wider than a 320px phone once the reader has chosen the
+              site's extra-large text, and the page scrolled sideways. */}
+          <h1 className="text-8xl sm:text-9xl font-bold text-primary mb-4">
+            404
+          </h1>
 
           <h2 className="text-3xl font-semibold text-gray-800 mb-4">
             {t("notFoundHeading")}
@@ -44,7 +53,7 @@ export default function NotFound() {
             </button>
           </div>
         </div>
-      </div>
+      </main>
     </div>
   );
 }

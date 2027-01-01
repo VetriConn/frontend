@@ -2,7 +2,7 @@
 import React from "react";
 import Link from "next/link";
 import useSWR from "swr";
-import { formatJobSalary } from "@/lib/job-display";
+import { formatJobPay } from "@/lib/job-display";
 import {
   HiOutlineArrowRight,
   HiOutlineBriefcase,
@@ -127,9 +127,11 @@ export const RecommendedJobs: React.FC = () => {
   );
 
   const jobs: RecommendedJobCardProps[] = (data || []).map((job) => {
-    // "Competitive" only when we genuinely have no figure — a scraped listing
-    // usually does, just as free text ("$18.50 hourly") rather than a number.
-    const salaryRange = formatJobSalary(job) ?? "Competitive";
+    // "Competitive" only when the listing states nothing about pay. A scraped
+    // listing usually does, as free text ("$18.50 hourly") and not a number,
+    // and an unpaid volunteer role says so: formatJobPay answers both, so the
+    // fallback is left with the one case it is true for.
+    const salaryRange = formatJobPay(job) ?? "Competitive";
 
     return {
       id: job.id || job._id,

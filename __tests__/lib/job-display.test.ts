@@ -6,15 +6,23 @@
  * pay rendered as "$0K/year".
  */
 
+import { createFormatter, createTranslator } from "next-intl";
 import {
   isAggregatedJob,
-  getSourceLabel,
   getExternalApplyUrl,
   formatJobSalary,
+  formatJobPay,
+  localizedJobSalary,
+  isVolunteerRole,
+  VOLUNTEER_UNPAID_LABEL,
   getPayBasis,
   hasComparableSalary,
   jobPreviewParts,
+  type JobPayTranslator,
 } from "@/lib/job-display";
+import en from "@/messages/en";
+import fr from "@/messages/fr";
+import type { PaymentType } from "@/lib/job-fields";
 
 /**
  * Pay, as the API now ships it: one object. `currency` is always present;
@@ -24,7 +32,7 @@ import {
 const pay = (fields: {
   min?: number;
   max?: number;
-  basis?: "hourly" | "salary" | "commission";
+  basis?: PaymentType;
   text?: string;
 }) => ({ compensation: { currency: "CAD", ...fields } });
 
@@ -42,24 +50,6 @@ describe("isAggregatedJob", () => {
 
   it("should be false when source is absent, as on older rows", () => {
     expect(isAggregatedJob({})).toBe(false);
-  });
-});
-
-describe("getSourceLabel", () => {
-  it("should name the board a listing came from", () => {
-    expect(
-      getSourceLabel({ source: "scraped", source_name: "Job Bank" }),
-    ).toBe("Job Bank");
-  });
-
-  it("should fall back to generic wording when the board is unnamed", () => {
-    expect(getSourceLabel({ source: "scraped" })).toBe(
-      "an external job board",
-    );
-  });
-
-  it("should return null for employer-posted listings", () => {
-    expect(getSourceLabel({ source: "user", source_name: "ignored" })).toBeNull();
   });
 });
 
@@ -279,6 +269,77 @@ describe("formatJobSalary", () => {
     });
   });
 
+  describe("money precision", () => {
+    it("should show a non-hourly figure in whole dollars, never one decimal", () => {
+      // The bug: toLocaleString() printed what was typed, so this pair read
+      // "$12,345,678.9 CAD to $98,765,432.1 CAD".
+      expect(
+        formatJobSalary(pay({ min: 12345678.9, max: 98765432.1 }), "full"),
+      ).toBe("$12,345,679 CAD to $98,765,432 CAD");
+    });
+
+    it("should round an annual salary with cents to the dollar", () => {
+      expect(
+        formatJobSalary(
+          pay({ basis: "salary", min: 45000.49, max: 45000.49 }),
+          "full",
+        ),
+      ).toBe("$45,000 CAD");
+      expect(
+        formatJobSalary(pay({ basis: "salary", min: 61999.5 }), "full"),
+      ).toBe("From $62,000 CAD");
+    });
+
+    it("should treat a stipend and a commission figure as whole dollars too", () => {
+      expect(
+        formatJobSalary(
+          pay({ basis: "stipend", min: 1500.75, max: 1500.75 }),
+          "full",
+        ),
+      ).toBe("$1,501 CAD");
+      expect(
+        formatJobSalary(pay({ basis: "commission", max: 2500.2 }), "full"),
+      ).toBe("Up to $2,500 CAD");
+    });
+
+    it("should keep cents on an hourly rate in the full variant, only when present", () => {
+      expect(
+        formatJobSalary(
+          pay({ basis: "hourly", min: 18.5, max: 24.75 }),
+          "full",
+        ),
+      ).toBe("$18.50 CAD to $24.75 CAD hourly");
+      expect(
+        formatJobSalary(pay({ basis: "hourly", min: 22, max: 26 }), "full"),
+      ).toBe("$22 CAD to $26 CAD hourly");
+    });
+  });
+
+  describe("volunteer roles", () => {
+    it("should have no salary line, in either variant", () => {
+      expect(formatJobSalary(pay({ basis: "volunteer" }))).toBeNull();
+      expect(formatJobSalary(pay({ basis: "volunteer" }), "full")).toBeNull();
+    });
+
+    it("should never print a figure beside an unpaid role", () => {
+      // The board showed "$52,000 CAD to $61,000 CAD" and "Volunteer, unpaid"
+      // on one card. The server refuses the pair now; this is the same rule
+      // on the way out, for a row that somehow carries both.
+      expect(
+        formatJobSalary(pay({ basis: "volunteer", min: 52000, max: 61000 })),
+      ).toBeNull();
+      expect(
+        formatJobSalary(
+          pay({ basis: "volunteer", min: 52000, max: 61000 }),
+          "full",
+        ),
+      ).toBeNull();
+      expect(
+        formatJobSalary(pay({ basis: "volunteer", text: "$20 hourly" })),
+      ).toBeNull();
+    });
+  });
+
   describe("partial ranges", () => {
     it('renders a min-only range as "From"', () => {
       expect(
@@ -297,6 +358,217 @@ describe("formatJobSalary", () => {
         formatJobSalary(pay({ min: 0, max: 0 })),
       ).toBeNull();
     });
+  });
+});
+
+describe("isVolunteerRole", () => {
+  it("should be true only for the volunteer basis", () => {
+    expect(isVolunteerRole(pay({ basis: "volunteer" }))).toBe(true);
+    for (const basis of ["salary", "hourly", "commission", "stipend"] as const) {
+      expect(isVolunteerRole(pay({ basis }))).toBe(false);
+    }
+  });
+
+  it("should be false when the listing states no basis or no pay at all", () => {
+    expect(isVolunteerRole(pay({ min: 45000 }))).toBe(false);
+    expect(isVolunteerRole(pay({}))).toBe(false);
+    expect(isVolunteerRole(noPay)).toBe(false);
+  });
+});
+
+/**
+ * The pay line the English-only surfaces print.
+ *
+ * The dashboard's cards each wrote `formatJobSalary(job) ?? "Competitive"`.
+ * A volunteer role has no figure, so it took the fallback, and an unpaid
+ * role was advertised to a retiree as paying "Competitive".
+ */
+describe("formatJobPay", () => {
+  it("should say an unpaid role is unpaid", () => {
+    expect(formatJobPay(pay({ basis: "volunteer" }))).toBe("Volunteer, unpaid");
+    expect(formatJobPay(pay({ basis: "volunteer" }), "full")).toBe(
+      VOLUNTEER_UNPAID_LABEL,
+    );
+  });
+
+  it("should not fall through to a caller's fallback for an unpaid role", () => {
+    // The exact expression the dashboard cards use.
+    expect(formatJobPay(pay({ basis: "volunteer" })) ?? "Competitive").toBe(
+      "Volunteer, unpaid",
+    );
+  });
+
+  it("should say unpaid, not the figure, when a volunteer row carries one", () => {
+    expect(
+      formatJobPay(pay({ basis: "volunteer", min: 52000, max: 61000 }), "full"),
+    ).toBe("Volunteer, unpaid");
+  });
+
+  it("should format a paid role exactly as formatJobSalary does", () => {
+    expect(formatJobPay(pay({ min: 45000, max: 60000 }))).toBe(
+      "$45K to $60K/year",
+    );
+    expect(formatJobPay(pay({ basis: "hourly", min: 22, max: 26 }), "full")).toBe(
+      "$22 CAD to $26 CAD hourly",
+    );
+    expect(formatJobPay(pay({ text: "$18.50 hourly" }))).toBe("$18.50 hourly");
+  });
+
+  it("should stay null when the listing states nothing about pay", () => {
+    // Null is the one case a caller may fill with its own wording.
+    expect(formatJobPay(pay({}))).toBeNull();
+    expect(formatJobPay(noPay)).toBeNull();
+  });
+
+  it("should word the English label as the public board's catalogue does", () => {
+    // Two sources for one phrase: the dashboard is English only and reads
+    // the constant, the board is bilingual and reads the catalogue. This is
+    // what keeps them from drifting.
+    expect(VOLUNTEER_UNPAID_LABEL).toBe(en.Jobs.volunteerBadge);
+  });
+});
+
+/**
+ * The pay line the public pages print, in the reader's language.
+ *
+ * formatJobSalary used to serve these pages too, so the French board and the
+ * French job page read "Salaire : $22 to $26/hour". The translators and the
+ * number formatters here are next-intl's own over the shipped catalogues,
+ * with an onError that throws, so a missing phrase cannot pass as its key.
+ */
+describe("localizedJobSalary", () => {
+  const onError = (error: Error) => {
+    throw error;
+  };
+  const tEn: JobPayTranslator = createTranslator({
+    locale: "en",
+    messages: en,
+    namespace: "Jobs",
+    onError,
+  });
+  const tFr: JobPayTranslator = createTranslator({
+    locale: "fr",
+    messages: fr,
+    namespace: "Jobs",
+    onError,
+  });
+  const numberEn = createFormatter({ locale: "en", onError }).number;
+  const numberFr = createFormatter({ locale: "fr", onError }).number;
+
+  /**
+   * French groups thousands with a narrow no-break space and the catalogue
+   * puts a no-break space before the dollar sign. Both read as a space, and
+   * an expectation is easier to check written with ordinary ones.
+   */
+  const plain = (line: string | null) => line?.replace(/[\u00a0\u202f]/g, " ");
+
+  const french = (job: Parameters<typeof localizedJobSalary>[2], variant?: "compact" | "full") =>
+    plain(localizedJobSalary(tFr, numberFr, job, variant));
+
+  /** Every shape a figure takes, in every basis the wording depends on. */
+  const SHAPES = [
+    pay({ min: 45000, max: 60000 }),
+    pay({ min: 45000, max: 45000 }),
+    pay({ min: 45000 }),
+    pay({ max: 60000 }),
+    pay({ basis: "salary", min: 61999.5, max: 80000 }),
+    pay({ basis: "hourly", min: 22, max: 26 }),
+    pay({ basis: "hourly", min: 18.5, max: 18.5 }),
+    pay({ basis: "hourly", min: 18.5 }),
+    pay({ basis: "hourly", max: 30 }),
+    pay({ basis: "stipend", min: 1500 }),
+    pay({ basis: "commission", max: 2500.2 }),
+    pay({ min: 12345678.9, max: 98765432.1 }),
+    { compensation: { currency: "", min: 45000, max: 60000 } },
+    { compensation: { currency: "", basis: "hourly" as const, min: 22 } },
+    pay({ text: "$18.50 hourly" }),
+    pay({ min: 2, text: "Salary: $25.00 hourly" }),
+    pay({ basis: "volunteer" }),
+    pay({ basis: "volunteer", min: 52000, max: 61000 }),
+    pay({}),
+    noPay,
+  ];
+
+  it("should say in English exactly what formatJobSalary says", () => {
+    // Two sources for one wording: the dashboard reads the function's own
+    // English, the public pages read Jobs.pay. This is what keeps an English
+    // reader from seeing a different line on each side of the sign-in.
+    for (const job of SHAPES) {
+      for (const variant of ["compact", "full"] as const) {
+        expect(localizedJobSalary(tEn, numberEn, job, variant)).toBe(
+          formatJobSalary(job, variant),
+        );
+      }
+    }
+  });
+
+  it("should write a range in French, with the dollar sign after the figure", () => {
+    expect(french(pay({ basis: "hourly", min: 22, max: 26 }))).toBe(
+      "22 $ à 26 $ l'heure",
+    );
+    expect(french(pay({ min: 45000, max: 60000 }))).toBe(
+      "45 k$ à 60 k$ par année",
+    );
+    expect(french(pay({ min: 45000, max: 60000 }), "full")).toBe(
+      "45 000 $ CAD à 60 000 $ CAD",
+    );
+    expect(french(pay({ basis: "hourly", min: 22, max: 26 }), "full")).toBe(
+      "22 $ CAD à 26 $ CAD l'heure",
+    );
+  });
+
+  it("should use the French decimal comma for an hourly rate with cents", () => {
+    expect(french(pay({ basis: "hourly", min: 18.5, max: 18.5 }))).toBe(
+      "18,50 $ l'heure",
+    );
+  });
+
+  it("should state a lone bound as a bound in French", () => {
+    expect(french(pay({ min: 45000 }))).toBe("À partir de 45 k$ par année");
+    expect(french(pay({ basis: "hourly", max: 30 }), "full")).toBe(
+      "Jusqu'à 30 $ CAD l'heure",
+    );
+  });
+
+  it("should leave no English connecting word in a French line", () => {
+    for (const job of SHAPES) {
+      for (const variant of ["compact", "full"] as const) {
+        // A source's own wording is printed as it arrived, so it is left out
+        // here: "$18.50 hourly" is the board's text, not ours.
+        if (job.compensation?.text) continue;
+        const line = localizedJobSalary(tFr, numberFr, job, variant);
+        if (line === null) continue;
+        expect(line).not.toMatch(/\b(to|from|up to|hour|hourly|year)\b/i);
+        expect(line).not.toMatch(/^\$/);
+      }
+    }
+  });
+
+  it("should keep the figure and its dollar sign on one line in French", () => {
+    // A no-break space, so "22" and "$" cannot be split by a line wrap.
+    expect(localizedJobSalary(tFr, numberFr, pay({ basis: "hourly", min: 22 }))).toBe(
+      "À partir de 22\u00a0$ l'heure",
+    );
+  });
+
+  it("should print a source's own wording untranslated", () => {
+    expect(french(pay({ text: "$18.50 hourly" }))).toBe("$18.50 hourly");
+    expect(french(pay({ min: 2, text: "Salary: $25.00 hourly" }))).toBe(
+      "$25.00 hourly",
+    );
+  });
+
+  it("should have no line for a volunteer role or an unstated salary", () => {
+    for (const job of [
+      pay({ basis: "volunteer" }),
+      pay({ basis: "volunteer", min: 52000, max: 61000 }),
+      pay({ basis: "volunteer", text: "$20 hourly" }),
+      pay({}),
+      noPay,
+    ]) {
+      expect(localizedJobSalary(tFr, numberFr, job)).toBeNull();
+      expect(localizedJobSalary(tEn, numberEn, job, "full")).toBeNull();
+    }
   });
 });
 

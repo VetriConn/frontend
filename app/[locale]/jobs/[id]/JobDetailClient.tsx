@@ -59,10 +59,14 @@ export default function JobDetailClient({
   // The branded header (Vetriconn logo + auth-aware nav) and footer wrap every
   // state, so a job — including one opened from a shared link — is recognisably
   // Vetriconn at a glance, matching the /jobs browse page.
+  //
+  // The landmark holds the job and nothing else. It is what "Skip to main
+  // content" points at, and this screen had none in any of its states, so on
+  // the most visited page of the site the link did nothing.
   return (
     <>
       <Header />
-      {content}
+      <main id="main-content">{content}</main>
       <Footer />
     </>
   );

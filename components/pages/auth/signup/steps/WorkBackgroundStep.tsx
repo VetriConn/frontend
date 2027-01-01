@@ -5,7 +5,10 @@ import { useTranslations } from "next-intl";
 import { StepProps } from "@/types/signup";
 import { FormField } from "@/components/ui/FormField";
 import { CustomDropdown } from "@/components/ui/CustomDropdown";
-import { EXPERIENCE_LEVELS, INDUSTRY_OPTIONS } from "@/lib/profile-options";
+import {
+  localizedExperienceLevels,
+  localizedIndustryOptions,
+} from "@/lib/profile-options";
 import { WizardNav } from "../WizardNav";
 import { StepHeader } from "../StepHeader";
 
@@ -53,7 +56,9 @@ export const WorkBackgroundStep = ({
           helperText={t("industryHelper")}
           value={formData.industry}
           onChange={(value) => onFieldChange("industry", value)}
-          options={INDUSTRY_OPTIONS}
+          // The stored values are the shared list and are untouched; only
+          // the names are translated, and they come from the catalogue.
+          options={localizedIndustryOptions(t)}
           error={errors.industry}
         />
 
@@ -63,7 +68,7 @@ export const WorkBackgroundStep = ({
           placeholder={t("yearsOfExperiencePlaceholder")}
           value={formData.years_of_experience}
           onChange={(value) => onFieldChange("years_of_experience", value)}
-          options={EXPERIENCE_LEVELS}
+          options={localizedExperienceLevels(t)}
           error={errors.years_of_experience}
         />
       </div>

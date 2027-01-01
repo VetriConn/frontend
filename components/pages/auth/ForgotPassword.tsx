@@ -45,9 +45,7 @@ export function ForgotPassword() {
         showToast({
           type: "error",
           title: t("forgotToastTitle"),
-          description:
-            response.message ||
-            "If an account exists with this email, a reset link is on its way.",
+          description: response.message || t("forgotToastBody"),
         });
       }
     } catch {
@@ -155,7 +153,7 @@ export function ForgotPassword() {
                     className="inline-flex items-center gap-1.5 text-sm text-gray-600 hover:text-primary transition-colors no-underline"
                   >
                     <HiOutlineArrowLeft className="w-4 h-4" />
-                    Back to Sign In
+                    {t("backToSignIn")}
                   </Link>
                 </div>
               </div>

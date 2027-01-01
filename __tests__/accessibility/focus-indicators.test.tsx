@@ -175,9 +175,12 @@ describe('Focus Indicators - All Breakpoints', () => {
 
   describe('Link Elements', () => {
     it('should have focus indicators on navigation links', () => {
+      // example.com, not a path on this site: the anchor is a fixture for
+      // the class assertions below, and a site path in a bare <a> is what
+      // the linter rightly reports as a page that should go through <Link>.
       const { container } = render(
         <a
-          href="/test"
+          href="https://example.com/test"
           className="flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-colors hover:bg-gray-50"
         >
           Test Link

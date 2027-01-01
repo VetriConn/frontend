@@ -563,6 +563,61 @@ export const AdminNotFound = ({
 );
 
 /**
+ * A console screen this admin's tier cannot use.
+ *
+ * Drawn by the admin layout in place of the page, never by a page itself, so
+ * the decision is made once from the same map the sidebar reads
+ * (lib/admin-permissions.ts) and no screen can forget it. The alternative was
+ * what every screen did before: render its whole shell, action buttons and
+ * stat tiles included, then say it could not load, with a row of zeros that
+ * read as facts.
+ *
+ * The same card as AdminNotFound, for the same reason: nothing here can be
+ * retried, so the only useful offer is the way back.
+ */
+export const AdminAccessDenied = () => (
+  <AdminNotFound
+    title="You do not have access to this screen"
+    description="Your admin role does not include it. A super admin can change your role if you need it."
+    backHref="/admin"
+    backLabel="Back to dashboard"
+  />
+);
+
+/**
+ * A record's title in a table cell, held to two lines.
+ *
+ * Titles here are other people's text: a job role and an event title may run
+ * to 200 characters, and a scraped headline has no limit at all. Left alone,
+ * one of them makes its row five or more lines tall and pushes the rest of
+ * the page off the screen. The whole text stays one hover away in `title`,
+ * and one click away on the record itself.
+ *
+ * The width cap is what gives the clamp something to clamp against: a table
+ * sizes a cell to its content, so without it a long title would simply widen
+ * its column. overflow-wrap covers a title with no spaces in it, which
+ * otherwise never wraps and is cut off mid-line with no ellipsis.
+ *
+ * break-word, and not anywhere. Both break a token that is longer than the
+ * line, but only `anywhere` also counts those break points when the cell
+ * works out the narrowest it may be. In a table that is the whole
+ * difference: with `anywhere` the narrowest this column could be was one
+ * character, so once the other columns had used the panel (the two job
+ * tables at tablet and small laptop widths) a role was drawn five or six
+ * characters to a line and the clamp then hid most of it. With break-word
+ * the column is never narrower than its longest word, as it was before the
+ * clamp, and the table scrolls sideways inside AdminTablePanel when that
+ * does not fit. A token with no spaces still cannot widen the table past
+ * the cap: the cap bounds what this box asks of its column, and the token
+ * breaks there.
+ */
+export const AdminClampedTitle = ({ children }: { children: string }) => (
+  <span title={children} className="line-clamp-2 max-w-md wrap-break-word">
+    {children}
+  </span>
+);
+
+/**
  * One labelled fact in a detail page's dl.
  *
  * The name is long on purpose. Both detail routes carried this as a local

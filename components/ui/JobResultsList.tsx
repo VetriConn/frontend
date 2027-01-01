@@ -2,7 +2,7 @@
 
 import React from "react";
 import { Job } from "@/types/job";
-import { formatJobSalary } from "@/lib/job-display";
+import { formatJobPay } from "@/lib/job-display";
 import { fieldLabel, JOB_TYPE_LABELS } from "@/lib/job-fields";
 import { JobResultCard } from "./JobResultCard";
 import { useUserProfile } from "@/hooks/useUserProfile";
@@ -105,10 +105,12 @@ const ErrorState = ({
   </div>
 );
 
-// Salary rules live in lib/job-display so the list, the detail page and the
-// recommendations panel can't drift apart again. Returns "" rather than null
+// Pay rules live in lib/job-display so the list, the detail page and the
+// recommendations panel can't drift apart again. An unpaid volunteer role
+// reads "Volunteer, unpaid" here: left blank, it was indistinguishable from a
+// listing that simply does not state its pay. Returns "" rather than null
 // because JobResultCard hides the row on an empty string.
-const formatSalary = (job: Job): string => formatJobSalary(job, "full") ?? "";
+const formatSalary = (job: Job): string => formatJobPay(job, "full") ?? "";
 
 /**
  * The employment type a listing actually states, or null — straight from the

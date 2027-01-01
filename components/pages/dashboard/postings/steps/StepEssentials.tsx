@@ -1,24 +1,15 @@
 "use client";
 
-import {
-  FieldError,
-  SelectField,
-  LocationFields,
-} from "@/components/ui/formKit";
+import { SelectField, LocationFields } from "@/components/ui/formKit";
 import {
   StepHeading,
   JobTitleField,
-  SalaryAmountField,
+  PayFields,
   JobBriefField,
   ResponsibilitiesField,
   type StepProps,
 } from "./stepKit";
-import {
-  JOB_CATEGORIES,
-  JOB_TYPES,
-  WORK_ARRANGEMENTS,
-  CURRENCIES,
-} from "../jobForm";
+import { JOB_CATEGORIES, JOB_TYPES, WORK_ARRANGEMENTS } from "../jobForm";
 
 export function StepEssentials({ formData, errors, onChange }: StepProps) {
   return (
@@ -77,32 +68,16 @@ export function StepEssentials({ formData, errors, onChange }: StepProps) {
           cityError={errors.city}
         />
 
-        {/* Salary */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 md:gap-6">
-          <SalaryAmountField
-            id="salary_min"
-            label="Salary (min)"
-            value={formData.salary_min}
-            onChange={onChange}
-            required
-            hasError={Boolean(errors.salary_min)}
-          />
-          <SalaryAmountField
-            id="salary_max"
-            label="Salary (max)"
-            value={formData.salary_max}
-            onChange={onChange}
-          />
-          <SelectField
-            id="currency"
-            label="Currency"
-            value={formData.currency}
-            onChange={(v) => onChange("currency", v)}
-            options={CURRENCIES}
-            placeholder="Currency"
-          />
-        </div>
-        <FieldError message={errors.salary_min} />
+        {/* Pay: the same block the full builder uses, so quick post states a
+            payment type too and an unpaid role can be posted from here. */}
+        <PayFields
+          formData={formData}
+          errors={errors}
+          onChange={onChange}
+          minLabel="Salary (min)"
+          maxLabel="Salary (max)"
+          markRequired
+        />
 
         {/* Brief */}
         <div>

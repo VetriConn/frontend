@@ -1,12 +1,14 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import AdminSidebar from "@/components/pages/admin/AdminSidebar";
 import AdminTopBar from "@/components/pages/admin/AdminTopBar";
+import { AdminAccessDenied } from "@/components/pages/admin/AdminTablePanel";
 import { useUserProfile } from "@/hooks/useUserProfile";
 import { DashboardSkeleton } from "@/components/ui/Skeleton";
 import AdminPasswordNotice from "@/components/pages/admin/AdminPasswordNotice";
+import { canSeeAdminSurface } from "@/lib/admin-permissions";
 
 export default function AdminLayout({
   children,
@@ -14,6 +16,7 @@ export default function AdminLayout({
   children: React.ReactNode;
 }) {
   const router = useRouter();
+  const pathname = usePathname();
   const { userProfile, isLoading, isError } = useUserProfile();
   const [isMobileNavOpen, setIsMobileNavOpen] = useState(false);
 
@@ -50,7 +53,24 @@ export default function AdminLayout({
           <AdminPasswordNotice
             show={Boolean(userProfile.must_change_password)}
           />
-          {children}
+          {/*
+            One guard for every screen in the console.
+
+            The sidebar already hides what a tier cannot use, but a URL typed
+            or bookmarked walks straight past a sidebar. Each screen used to
+            answer that by drawing its whole shell, "New event" and "Run
+            scraper now" included, and then admitting it could not load, over
+            stat tiles reading 0. Deciding it here, from the same map, means
+            the page for a refused route is never mounted: no action buttons,
+            no requests the API is going to refuse, and no zeros. The API
+            remains the real boundary; this is what the admin sees instead of
+            its 403s.
+          */}
+          {canSeeAdminSurface(userProfile, pathname) ? (
+            children
+          ) : (
+            <AdminAccessDenied />
+          )}
         </main>
       </div>
     </div>

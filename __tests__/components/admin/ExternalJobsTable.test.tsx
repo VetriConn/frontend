@@ -61,6 +61,44 @@ describe("ExternalJobsTable", () => {
     expect(screen.getByText("Calgary (AB)")).toBeInTheDocument();
   });
 
+  it("holds a long role to two lines and keeps the whole of it in the title attribute", async () => {
+    // Scraped roles are whatever the source typed, up to the 200 the schema
+    // allows.
+    const long =
+      "food service supervisor and shift lead for the evening and weekend rota at a busy downtown counter, " +
+      "including opening and closing duties, cash reconciliation and the training of new part time staff";
+    listExternalJobs.mockResolvedValue({
+      jobs: [job({ role: long })],
+      pagination: undefined,
+    });
+    render(<ExternalJobsTable />);
+
+    const role = await screen.findByText(long);
+    expect(role).toHaveAttribute("title", long);
+    expect(role).toHaveClass("line-clamp-2", "max-w-md");
+    // The column this was found on: six columns, and the role is plain text
+    // here, so a role squeezed to a few characters a line had nothing to
+    // press for the rest of it. break-word keeps the column at least as wide
+    // as its longest word (see AdminClampedTitle).
+    expect(role).toHaveClass("wrap-break-word");
+    expect(role.className).not.toContain("anywhere");
+  });
+
+  it("says an unpaid listing is unpaid, not that its pay is not set", async () => {
+    listExternalJobs.mockResolvedValue({
+      jobs: [
+        job({ compensation: { currency: "CAD", basis: "volunteer" } }),
+        job({ _id: "job-2", role: "line cook", compensation: undefined }),
+      ],
+      pagination: undefined,
+    });
+    render(<ExternalJobsTable />);
+
+    // Two different facts, and the column used to print "Not set" for both.
+    expect(await screen.findByText("Volunteer, unpaid")).toBeInTheDocument();
+    expect(screen.getAllByText("Not set")).toHaveLength(1);
+  });
+
   it("links each row back to the source, safely", async () => {
     render(<ExternalJobsTable />);
 

@@ -7,12 +7,16 @@
  * a hard-coded string, so these pass under any TZ/locale.
  */
 
+import { createFormatter } from "next-intl";
+import type { Locale } from "@/i18n/routing";
 import {
   formatRelativeTime,
   formatTime,
   formatFullDateTime,
   formatDate,
   formatMonthYear,
+  localizedCalendarDay,
+  localizedDay,
 } from "@/lib/date-utils";
 
 const NOW = new Date("2026-05-11T12:00:00.000Z");
@@ -170,6 +174,78 @@ describe("date-utils", () => {
 
     it("should format month and year only", () => {
       expect(formatMonthYear("2026-05-11T15:45:00.000Z")).toBe("May 2026");
+    });
+  });
+});
+
+/**
+ * The two a translated page reads. They take next-intl's own date formatter,
+ * so these are given the real one, bound to a language and a zone the way
+ * the provider binds it.
+ */
+describe("the localized day helpers", () => {
+  const onError = (error: Error) => {
+    throw error;
+  };
+  const formatterIn = (locale: Locale, timeZone: string) =>
+    createFormatter({ locale, timeZone, onError }).dateTime;
+  const torontoEn = formatterIn("en", "America/Toronto");
+  const torontoFr = formatterIn("fr", "America/Toronto");
+
+  describe("localizedDay", () => {
+    it("writes an instant as a day in the reader's language", () => {
+      expect(localizedDay(torontoEn, "2027-01-02T15:00:00.000Z")).toBe(
+        "Jan 2, 2027",
+      );
+      expect(localizedDay(torontoFr, "2027-01-02T15:00:00.000Z")).toBe(
+        "2 janv. 2027",
+      );
+      expect(localizedDay(torontoFr, new Date("2027-08-14T15:00:00.000Z"))).toBe(
+        "14 août 2027",
+      );
+    });
+
+    it("reads the day in the formatter's zone, not in UTC", () => {
+      // Two in the morning UTC on the 3rd is still the evening of the 2nd
+      // in Toronto, which is where the site's readers are.
+      expect(localizedDay(torontoEn, "2027-01-03T02:00:00.000Z")).toBe(
+        "Jan 2, 2027",
+      );
+    });
+
+    it("is empty for nothing and for what is not a date, so the row can be left out", () => {
+      expect(localizedDay(torontoEn, undefined)).toBe("");
+      expect(localizedDay(torontoEn, null)).toBe("");
+      expect(localizedDay(torontoEn, "")).toBe("");
+      expect(localizedDay(torontoEn, "not a date")).toBe("");
+    });
+  });
+
+  describe("localizedCalendarDay", () => {
+    it("writes a stored calendar date in the reader's language", () => {
+      expect(localizedCalendarDay(torontoEn, "2027-03-05")).toBe("Mar 5, 2027");
+      expect(localizedCalendarDay(torontoFr, "2027-03-05")).toBe("5 mars 2027");
+    });
+
+    it("prints the day that was picked, whatever zone the reader is in", () => {
+      // A calendar date has no time. Read as midnight and printed in a zone
+      // west of UTC it would come out as the day before.
+      for (const zone of [
+        "America/Halifax",
+        "America/Vancouver",
+        "Pacific/Auckland",
+        "Pacific/Honolulu",
+      ]) {
+        expect(localizedCalendarDay(formatterIn("en", zone), "2027-01-05")).toBe(
+          "Jan 5, 2027",
+        );
+      }
+    });
+
+    it("is empty for anything that is not a calendar date", () => {
+      expect(localizedCalendarDay(torontoEn, "")).toBe("");
+      expect(localizedCalendarDay(torontoEn, "2027-01-05T12:00:00.000Z")).toBe("");
+      expect(localizedCalendarDay(torontoEn, "5 January 2027")).toBe("");
     });
   });
 });

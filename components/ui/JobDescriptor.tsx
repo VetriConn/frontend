@@ -1,7 +1,13 @@
 "use client";
 import React, { useEffect, useState } from "react";
-import Link from "next/link";
+// next/link is kept for the one destination outside the locale segment, the
+// company profile in the dashboard: a locale-aware link would put /fr in front
+// of a URL that has no French form. Every other link and the router come from
+// @/i18n/navigation, so a French reader stays on the French site.
+import NextLink from "next/link";
 import Image from "next/image";
+import { useFormatter, useTranslations } from "next-intl";
+import { Link, useRouter } from "@/i18n/navigation";
 import cloudinaryLoader from "@/lib/cloudinary-loader";
 import clsx from "clsx";
 import {
@@ -32,41 +38,40 @@ import { hasApplicationDraft } from "@/lib/applicationDrafts";
 import { useUserProfile } from "@/hooks/useUserProfile";
 import { useMyCompanies } from "@/hooks/useCompanies";
 import { withReturnUrl } from "@/lib/auth-redirect";
-import { useRouter } from "next/navigation";
 import { useToaster } from "@/components/ui/Toaster";
 
-import {
-  fieldLabel,
-  JOB_TYPE_LABELS,
-  INDUSTRY_LABELS,
-  EXPERIENCE_LEVEL_LABELS,
-  WORK_ARRANGEMENT_LABELS,
-  WORK_SCHEDULE_LABELS,
-  PHYSICAL_DEMAND_LABELS,
-  MIN_QUALIFICATION_LABELS,
-  SECURITY_CLEARANCE_LABELS,
-  LANGUAGE_LABELS,
-  BENEFIT_LABELS,
-} from "@/lib/job-fields";
-import { formatDate } from "@/lib/date-utils";
+import { localizedFieldLabel } from "@/lib/job-fields";
+import { localizedJobChipLabels, localizedTagLabel } from "@/lib/job-chips";
 import {
   JOB_TAG_CLASS,
-  jobChipLabels,
-  formatTagLabel,
-  formatJobSalary,
   getExternalApplyUrl,
-  getSourceLabel,
   isAggregatedJob,
+  isVolunteerRole,
+  localizedJobSalary,
   splitDescriptionParts,
 } from "@/lib/job-display";
+import { localizedDay } from "@/lib/date-utils";
 import { PANEL_SURFACE } from "./panelStyles";
 
 type JobDescriptorProps = Job;
 
+/*
+  Every word on this page that Vetriconn wrote comes from the message
+  catalogues, in the reader's language: the JobDetail namespace for the page's
+  own copy, JobFields for the names of the job vocabularies, and Jobs for the
+  two strings the board already owns (the unpaid statement and the location
+  fallback). The employer's own words, the title, the description, the
+  responsibilities, the FAQ, stay exactly as written.
+
+  The hooks need NextIntlClientProvider above them. components/layout/RootShell
+  mounts it for both root layouts, and this component is rendered from one
+  place, app/[locale]/jobs/[id]/JobDetailClient.tsx. A test that renders it
+  has to bring the provider itself, with test-utils/renderWithIntl.
+*/
 
 /**
  * Two kinds of description reach this page. Jobs posted through the builder
- * carry a rich-text Brief as HTML — the server already stripped it down to a
+ * carry a rich-text Brief as HTML. The server already stripped it down to a
  * safe formatting subset on write, so it's safe to render directly. Scraped
  * descriptions arrive as bullet fragments joined with " | ", which rendered as
  * one run-on paragraph full of pipes; those get split back into the list the
@@ -144,7 +149,12 @@ const JobDescriptor: React.FC<JobDescriptorProps> = ({
   screening_questions,
   faqs,
   hiring_stages,
+  created_at,
 }) => {
+  const t = useTranslations("JobDetail");
+  const tJobs = useTranslations("Jobs");
+  const tField = useTranslations("JobFields");
+  const format = useFormatter();
   const [hasApplied, setHasApplied] = useState(false);
   const [hasDraft, setHasDraft] = useState(false);
   const { isSaved, isMutating, toggleSaved } = useSavedJobs();
@@ -153,24 +163,24 @@ const JobDescriptor: React.FC<JobDescriptorProps> = ({
   const { showToast } = useToaster();
 
   // Applying is where an anonymous visitor becomes a member, so every route to
-  // it is gated — including the redirect out to an external board, which would
+  // it is gated, including the redirect out to an external board, which would
   // otherwise send the visitor away before we ever knew who they were.
   const isSignedIn = Boolean(userProfile);
   // Sign in, not sign up: most people hitting this already have an account,
   // and the sign-in page carries the return URL through to sign-up for the
-  // ones who do not — so the job survives either route.
+  // ones who do not, so the job survives either route.
   const signInToApplyHref = withReturnUrl("/signin", `/jobs/${id}/apply`);
   const { companies } = useMyCompanies();
 
   // You cannot apply to a job you posted, or one posted by a company you are
   // on the hiring team of. This replaces a check that disabled Apply for the
-  // whole employer role — which no longer exists, and was always the wrong
+  // whole employer role, which no longer exists, and was always the wrong
   // question: the same person applies to other people's jobs all the time.
   const isOwnListing =
     (!!poster_id && poster_id === userProfile?.id) ||
     (!!company_id && companies.some((company) => company._id === company_id));
 
-  // Both lookups answer "has THIS account already applied / drafted?" — a
+  // Both lookups answer "has THIS account already applied / drafted?", a
   // question that has no answer without an account. They used to fire
   // unconditionally, so every anonymous view of a job page paid two
   // guaranteed-401 requests (and logged a console error for the draft one).
@@ -248,20 +258,19 @@ const JobDescriptor: React.FC<JobDescriptorProps> = ({
       await toggleSaved(id);
     } catch (err) {
       // This used to swallow every failure, so a save that did not work looked
-      // exactly like one that did — which is how a real bug went unnoticed:
+      // exactly like one that did, which is how a real bug went unnoticed:
       // the button did nothing and said nothing.
+      //
+      // A message thrown by the API is the backend's own wording and is
+      // English only. It is shown rather than swallowed, as on the sign-in
+      // page; the title and our own fallback are translated.
       showToast({
         type: "error",
-        title: "Couldn't save this job",
-        description:
-          err instanceof Error ? err.message : "Please try again in a moment.",
+        title: t("saveFailedTitle"),
+        description: err instanceof Error ? err.message : t("saveFailedBody"),
       });
     }
   };
-
-  // Aggregated listings carry the source's own salary wording, which is the
-  // only form that can express hourly pay correctly.
-  const getSalaryDisplay = () => formatJobSalary({ compensation });
 
   const externalApplyUrl = getExternalApplyUrl({
     source,
@@ -269,19 +278,48 @@ const JobDescriptor: React.FC<JobDescriptorProps> = ({
     external_url,
     applicationLink,
   });
-  const sourceLabel = getSourceLabel({ source, source_name });
   const isAggregated = isAggregatedJob({ source });
+  // Attribution for an aggregated listing. The board's name is a proper noun
+  // and is printed as it arrived; a listing that names no board gets a
+  // sentence of its own, because "an external job board" cannot be dropped
+  // into a French sentence the way a name can.
+  const sourceName = source_name?.trim();
+  const sourceLine = sourceName
+    ? t("listedVia", { source: sourceName })
+    : t("listedViaExternal");
 
   // Straight column reads. This used to scan tags against a hardcoded list
-  // and default to "Full-Time" — inventing a fact for any listing that
+  // and default to "Full-Time", inventing a fact for any listing that
   // didn't state one. Absent renders as nothing.
-  const jobTypeLabel = fieldLabel(JOB_TYPE_LABELS, job_type);
+  const jobTypeLabel = localizedFieldLabel(tField, "jobType", job_type);
+  // The breadcrumb's middle step: the industry, else the first tag, else a
+  // general heading. `||` and not `??`, so a tag that is blank falls through
+  // to the fallback instead of leaving an empty step between two chevrons.
   const category =
-    fieldLabel(INDUSTRY_LABELS, job_category) ??
-    (tags.length > 0 ? formatTagLabel(tags[0].name) : "General");
+    localizedFieldLabel(tField, "industry", job_category) ||
+    (tags.length > 0 ? localizedTagLabel(tField, tags[0].name) : "") ||
+    t("categoryFallback");
+  const locationLabel = location || tJobs("locationFallback");
 
-  const salaryDisplay = getSalaryDisplay();
+  // What the role pays, where the pay goes. Three answers: unpaid, a figure,
+  // or nothing stated. An unpaid role says so in words, in the header and in
+  // the summary, because a reader who arrives from a shared link has no board
+  // badge to tell them, and "no pay row" reads as "pay not stated". A figure
+  // is written out in the reader's language by localizedJobSalary, which
+  // returns null for a volunteer role; a source's own wording is printed as
+  // it arrived.
+  const isVolunteer = isVolunteerRole({ compensation });
+  const payDisplay = isVolunteer
+    ? tJobs("volunteerBadge")
+    : localizedJobSalary(tJobs, format.number, { compensation });
   const companyInitials = getInitials(company_name, "CO");
+
+  // A deadline, a start date or the day the listing went up, in the reader's
+  // language. Formatted through next-intl so the server and the browser use
+  // the one time zone the provider carries, and agree on the day. The rule is
+  // localizedDay's, which the application form prints its dates with too.
+  const formatDay = (value: string | undefined): string =>
+    localizedDay(format.dateTime, value);
 
   // Skills arrive as one free-text field; each entry gets its own line.
   const skillItems = (skills ?? "")
@@ -289,17 +327,33 @@ const JobDescriptor: React.FC<JobDescriptorProps> = ({
     .map((item) => item.trim())
     .filter(Boolean);
 
-  const experienceRequirement = experience_level
-    ? `${fieldLabel(EXPERIENCE_LEVEL_LABELS, experience_level)} experience`
+  const experienceLevelLabel = localizedFieldLabel(
+    tField,
+    "experienceLevel",
+    experience_level,
+  );
+  const experienceRequirement = experienceLevelLabel
+    ? t("experienceRequirement", { level: experienceLevelLabel })
     : null;
 
-  // Structured multi-value fields from the job builder.
-  const languageLabels = (languages ?? [])
-    .map((code) => LANGUAGE_LABELS[code])
-    .filter(Boolean);
-  const benefitLabels = (benefits ?? [])
-    .map((code) => BENEFIT_LABELS[code])
-    .filter(Boolean);
+  // Structured multi-value fields from the job builder. A code the
+  // vocabulary does not know is de-slugged by localizedFieldLabel rather
+  // than dropped, and the Set keeps one name from rendering twice.
+  const isLabel = (label: string | null): label is string => Boolean(label);
+  const languageLabels = [
+    ...new Set(
+      (languages ?? [])
+        .map((code) => localizedFieldLabel(tField, "language", code))
+        .filter(isLabel),
+    ),
+  ];
+  const benefitLabels = [
+    ...new Set(
+      (benefits ?? [])
+        .map((code) => localizedFieldLabel(tField, "benefit", code))
+        .filter(isLabel),
+    ),
+  ];
   const certificationItems = (certifications ?? []).filter(Boolean);
 
   // Phase-2 public content.
@@ -309,57 +363,70 @@ const JobDescriptor: React.FC<JobDescriptorProps> = ({
 
   // The "Is this job right for you?" cards. Each maps to a real attribute the
   // employer set, so the heart only lights up when the job genuinely meets that
-  // criterion — no invented promises.
+  // criterion, with no invented promises.
   const fitCards = [
     {
-      title: "Veteran-Friendly",
-      description:
-        "This employer welcomes and values military experience in their hiring.",
+      title: t("fitVeteranTitle"),
+      description: t("fitVeteranBody"),
       lit: Boolean(veteran_friendly),
     },
     {
-      title: "Open to Returners",
-      description:
-        "A good fit if you're re-entering the workforce after a career break.",
+      title: t("fitReturnersTitle"),
+      description: t("fitReturnersBody"),
       lit: Boolean(open_to_returners),
     },
     {
-      title: "Accessible & Accommodating",
-      description:
-        "Offers workplace accommodations and a physically accessible workplace.",
+      title: t("fitAccessibleTitle"),
+      description: t("fitAccessibleBody"),
       lit: Boolean(accommodations_offered) || Boolean(physically_accessible),
     },
     {
-      title: "Benefits Package",
-      description: "Comes with benefits and perks beyond the base pay.",
+      title: t("fitBenefitsTitle"),
+      description: t("fitBenefitsBody"),
       lit: (benefits?.length ?? 0) > 0,
     },
   ];
 
+  // See Job.created_at for what this date marks on each kind of listing.
+  const listedDay = formatDay(created_at);
   const metaItems = [
-    { icon: HiOutlineMapPin, label: location || "Canada" },
+    { icon: HiOutlineMapPin, label: locationLabel },
     ...(jobTypeLabel ? [{ icon: HiOutlineBriefcase, label: jobTypeLabel }] : []),
-    ...(salaryDisplay
-      ? [{ icon: HiOutlineBanknotes, label: salaryDisplay }]
+    ...(payDisplay ? [{ icon: HiOutlineBanknotes, label: payDisplay }] : []),
+    // The listing's own date, or no chip at all. This was the constant
+    // "Posted recently" on every listing, a year-old one included. Absolute,
+    // not "3 days ago": the page is cached, so a relative age goes stale
+    // and can differ between the server's render and the browser's.
+    ...(listedDay
+      ? [
+          {
+            icon: HiOutlineCalendarDays,
+            label: t(isAggregated ? "listedOn" : "postedOn", {
+              date: listedDay,
+            }),
+          },
+        ]
       : []),
-    { icon: HiOutlineCalendarDays, label: "Posted recently" },
   ];
 
   return (
     <div className="min-h-screen bg-gray-50">
       <div className="max-w-7xl mx-auto px-4 py-6 md:px-6 md:py-8">
-        {/* Breadcrumb — sticks to the top so it stays while the details scroll.
+        {/* Breadcrumb. Sticks to the top so it stays while the details scroll.
             Its background matches the page, so content slides seamlessly under. */}
-        <nav className="sticky top-0 z-20 flex items-center gap-1.5 text-sm text-gray-500 bg-gray-50 py-3 -mx-4 px-4 md:-mx-6 md:px-6 mb-4">
+        <nav
+          aria-label={t("breadcrumbLabel")}
+          className="sticky top-0 z-20 flex items-center gap-1.5 text-sm text-gray-500 bg-gray-50 py-3 -mx-4 px-4 md:-mx-6 md:px-6 mb-4"
+        >
           <Link
             href="/jobs"
             className="hover:text-gray-700 transition-colors no-underline text-gray-500"
           >
-            Jobs
+            {t("breadcrumbJobs")}
           </Link>
-          <HiOutlineChevronRight className="w-3 h-3 md:w-4 md:h-4 text-gray-400" />
+          <HiOutlineChevronRight className="w-3 h-3 md:w-4 md:h-4 shrink-0 text-gray-400" />
           <span className="text-gray-400">{category}</span>
-          <HiOutlineChevronRight className="w-3 h-3 md:w-4 md:h-4 text-gray-400" />
+          <HiOutlineChevronRight className="w-3 h-3 md:w-4 md:h-4 shrink-0 text-gray-400" />
           <span className="text-gray-700 font-medium truncate max-w-50">
             {role}
           </span>
@@ -382,13 +449,16 @@ const JobDescriptor: React.FC<JobDescriptorProps> = ({
           <div className="flex-1 min-w-0">
             {/* Tags */}
             <div className="flex flex-wrap gap-2 mb-5">
-              {jobChipLabels({ tags, job_category, job_type, work_arrangement }).map(
-                (chip) => (
-                  <span key={chip} className={JOB_TAG_CLASS}>
-                    {chip}
-                  </span>
-                ),
-              )}
+              {localizedJobChipLabels(tField, {
+                tags,
+                job_category,
+                job_type,
+                work_arrangement,
+              }).map((chip) => (
+                <span key={chip} className={JOB_TAG_CLASS}>
+                  {chip}
+                </span>
+              ))}
             </div>
 
             {/* Title */}
@@ -428,12 +498,12 @@ const JobDescriptor: React.FC<JobDescriptorProps> = ({
                     redirect back here, so they land on the profile once they
                     are in rather than on a dead end. */}
                 {posted_as === "company" && company_id ? (
-                  <Link
+                  <NextLink
                     href={`/dashboard/companies/${company_id}/profile`}
                     className="text-base font-semibold text-gray-900 hover:text-primary no-underline"
                   >
                     {company_name}
-                  </Link>
+                  </NextLink>
                 ) : (
                   <p className="text-base font-semibold text-gray-900">
                     {company_name}
@@ -444,29 +514,33 @@ const JobDescriptor: React.FC<JobDescriptorProps> = ({
                     vouch for a company we've never dealt with. External ones
                     get their source attributed instead. */}
                 {isAggregated ? (
-                  sourceLabel && (
-                    <p className="text-xs text-gray-400 flex items-center gap-1">
-                      <HiOutlineGlobeAlt className="w-4 h-4 md:w-5 md:h-5 text-gray-400" />
-                      Listed via {sourceLabel}
-                    </p>
-                  )
+                  <p className="text-xs text-gray-400 flex items-center gap-1">
+                    <HiOutlineGlobeAlt className="w-4 h-4 md:w-5 md:h-5 text-gray-400 shrink-0" />
+                    {sourceLine}
+                  </p>
                 ) : (
                   <p className="text-xs text-gray-400 flex items-center gap-1">
-                    <HiOutlineShieldCheck className="w-4 h-4 md:w-5 md:h-5 text-emerald-500" />
-                    Trusted employer
+                    <HiOutlineShieldCheck className="w-4 h-4 md:w-5 md:h-5 text-emerald-500 shrink-0" />
+                    {t("trustedEmployer")}
                   </p>
                 )}
               </div>
             </div>
 
-            {/* Metadata row */}
+            {/* Metadata row
+
+                shrink-0 on the icon, here and on every icon below that sits
+                beside a label: the label can run to two lines (a French
+                benefit, "Se connecter pour postuler" at the largest text
+                size), and a flex row takes the width it is short of from
+                whatever is allowed to give, the icon included. */}
             <div className="flex flex-wrap gap-3 mb-8 pb-8 border-b border-gray-200">
               {metaItems.map((item, i) => (
                 <div
                   key={i}
                   className="flex items-center gap-2 bg-white border border-gray-200 rounded-lg px-3.5 py-2"
                 >
-                  <item.icon className="w-4 h-4 md:w-5 md:h-5 text-gray-400" />
+                  <item.icon className="w-4 h-4 md:w-5 md:h-5 text-gray-400 shrink-0" />
                   <span className="text-sm text-gray-700">{item.label}</span>
                 </div>
               ))}
@@ -476,7 +550,7 @@ const JobDescriptor: React.FC<JobDescriptorProps> = ({
             {description && (
               <section className="mb-8">
                 <h2 className="text-xl md:text-3xl font-bold text-gray-900 mb-3">
-                  About This Role
+                  {t("aboutHeading")}
                 </h2>
                 <DescriptionBody text={description} />
               </section>
@@ -486,7 +560,7 @@ const JobDescriptor: React.FC<JobDescriptorProps> = ({
             {responsibilities.length > 0 && (
               <section className="mb-8">
                 <h2 className="text-xl md:text-3xl font-bold text-gray-900 mb-4">
-                  What You&apos;ll Do
+                  {t("responsibilitiesHeading")}
                 </h2>
                 <ul className="space-y-3">
                   {responsibilities.map((item, i) => (
@@ -501,7 +575,7 @@ const JobDescriptor: React.FC<JobDescriptorProps> = ({
               </section>
             )}
 
-            {/* What We're Looking For — the structured requirements, plus
+            {/* What We're Looking For: the structured requirements, plus
                 any free-form qualification bullets. Experience and skills
                 used to be smuggled into qualifications[] as raw slugs, so
                 this section opened with a bullet reading "mid". */}
@@ -511,7 +585,7 @@ const JobDescriptor: React.FC<JobDescriptorProps> = ({
               certificationItems.length > 0) && (
               <section className="mb-8">
                 <h2 className="text-xl md:text-3xl font-bold text-gray-900 mb-4">
-                  What We&apos;re Looking For
+                  {t("requirementsHeading")}
                 </h2>
                 <ul className="space-y-3">
                   {experienceRequirement && (
@@ -540,7 +614,7 @@ const JobDescriptor: React.FC<JobDescriptorProps> = ({
             {benefitLabels.length > 0 && (
               <section className="mb-8">
                 <h2 className="text-xl md:text-3xl font-bold text-gray-900 mb-4">
-                  Benefits &amp; Perks
+                  {t("benefitsHeading")}
                 </h2>
                 <div className="flex flex-wrap gap-2">
                   {benefitLabels.map((label) => (
@@ -548,7 +622,7 @@ const JobDescriptor: React.FC<JobDescriptorProps> = ({
                       key={label}
                       className="inline-flex items-center gap-1.5 rounded-full bg-red-50 border border-primary/20 px-3 py-1.5 text-sm font-medium text-primary"
                     >
-                      <HiOutlineSparkles className="w-4 h-4" />
+                      <HiOutlineSparkles className="w-4 h-4 shrink-0" />
                       {label}
                     </span>
                   ))}
@@ -560,7 +634,7 @@ const JobDescriptor: React.FC<JobDescriptorProps> = ({
             {hiringStages.length > 0 && (
               <section className="mb-8">
                 <h2 className="text-xl md:text-3xl font-bold text-gray-900 mb-4">
-                  Hiring Process
+                  {t("hiringProcessHeading")}
                 </h2>
                 <ol className="space-y-3">
                   {hiringStages.map((stage, i) => (
@@ -575,15 +649,15 @@ const JobDescriptor: React.FC<JobDescriptorProps> = ({
               </section>
             )}
 
-            {/* Screening note — the questions themselves are answered at apply
-                time, so here we just set the expectation. */}
+            {/* Screening note. The questions themselves are answered at apply
+                time, so here we just set the expectation. One plural message
+                per language, because French agrees the adjective and the
+                relative pronoun with the number as well as the noun. */}
             {screeningCount > 0 && (
               <div className={`${PANEL_SURFACE} mb-8 flex items-start gap-2.5 p-4`}>
                 <HiOutlineCheckCircle className="w-5 h-5 text-primary shrink-0 mt-0.5" />
                 <p className="text-sm text-gray-600 leading-relaxed">
-                  This role has {screeningCount} quick screening{" "}
-                  {screeningCount === 1 ? "question" : "questions"} you&apos;ll
-                  answer when you apply.
+                  {t("screeningNote", { count: screeningCount })}
                 </p>
               </div>
             )}
@@ -592,14 +666,14 @@ const JobDescriptor: React.FC<JobDescriptorProps> = ({
             {faqItems.length > 0 && (
               <section className="mb-8">
                 <h2 className="text-xl md:text-3xl font-bold text-gray-900 mb-4">
-                  Frequently Asked Questions
+                  {t("faqHeading")}
                 </h2>
                 <div className="space-y-3">
                   {faqItems.map((faq, i) => (
                     <details key={i} className={`${PANEL_SURFACE} group p-4`}>
                       <summary className="flex cursor-pointer items-center justify-between gap-3 text-sm font-medium text-gray-900 list-none">
                         {faq.question}
-                        <HiOutlineChevronRight className="w-4 h-4 text-gray-400 transition-transform group-open:rotate-90" />
+                        <HiOutlineChevronRight className="w-4 h-4 shrink-0 text-gray-400 transition-transform group-open:rotate-90" />
                       </summary>
                       <p className="mt-2 text-sm text-gray-600 leading-relaxed whitespace-pre-line">
                         {faq.answer}
@@ -613,7 +687,7 @@ const JobDescriptor: React.FC<JobDescriptorProps> = ({
             {/* Is This Job Right for You? */}
             <section className="mb-8">
               <h2 className="text-xl md:text-3xl font-bold text-gray-900 mb-4">
-                Is This Job Right for You?
+                {t("fitHeading")}
               </h2>
               {/* Two columns from lg:, not md:. Between md: and lg: the
                   details column is 368px to 623px wide, because the sidebar
@@ -638,13 +712,28 @@ const JobDescriptor: React.FC<JobDescriptorProps> = ({
                         card.lit ? "bg-red-50" : "bg-gray-100"
                       }`}
                     >
+                      {/* The filled heart used to carry this as an aria-label,
+                          which no screen reader ever read: the icon set
+                          renders every icon with aria-hidden="true", and a
+                          hidden element has no name to announce. The icon
+                          stays decorative and the words sit beside it.
+
+                          An unlit card gets its own words. A sighted reader
+                          sees it greyed out; without them a screen reader
+                          read its title and its promise exactly as it read a
+                          lit one, so "Veteran-Friendly: this employer
+                          welcomes military experience" was announced for a
+                          job whose employer never said so. */}
                       {card.lit ? (
-                        <HiHeart
-                          className="w-5 h-5 md:w-6 md:h-6 text-primary"
-                          aria-label="Meets this criterion"
-                        />
+                        <>
+                          <HiHeart className="w-5 h-5 md:w-6 md:h-6 text-primary" />
+                          <span className="sr-only">{t("fitMet")}</span>
+                        </>
                       ) : (
-                        <HiOutlineHeart className="w-5 h-5 md:w-6 md:h-6 text-gray-300" />
+                        <>
+                          <HiOutlineHeart className="w-5 h-5 md:w-6 md:h-6 text-gray-300" />
+                          <span className="sr-only">{t("fitNotStated")}</span>
+                        </>
                       )}
                     </div>
                     <h3
@@ -667,20 +756,22 @@ const JobDescriptor: React.FC<JobDescriptorProps> = ({
             </section>
           </div>
 
-          {/* Sidebar — sticky just below the sticky breadcrumb, so the Job
+          {/* Sidebar. Sticky just below the sticky breadcrumb, so the Job
               Summary stays in view while only the details column scrolls. */}
           <div className="w-full md:w-80 shrink-0">
             <div className="sticky top-16">
               <div className={`${PANEL_SURFACE} p-6`}>
-        <h3 className="text-lg md:text-2xl font-bold text-gray-900 mb-5">
-          Job Summary
-        </h3>
+                <h3 className="text-lg md:text-2xl font-bold text-gray-900 mb-5">
+                  {t("summaryHeading")}
+                </h3>
 
                 <div className="space-y-4 mb-6">
                   <div className="flex items-start gap-3">
                     <HiOutlineBriefcase className="w-4 h-4 md:w-5 md:h-5 text-gray-400 mt-0.5 shrink-0" />
                     <div>
-                      <p className="text-xs text-gray-400 mb-0.5">Job Title</p>
+                      <p className="text-xs text-gray-400 mb-0.5">
+                        {t("summaryTitle")}
+                      </p>
                       <p className="text-sm font-medium text-gray-900">
                         {role}
                       </p>
@@ -690,7 +781,9 @@ const JobDescriptor: React.FC<JobDescriptorProps> = ({
                   <div className="flex items-start gap-3">
                     <HiOutlineBuildingOffice2 className="w-4 h-4 md:w-5 md:h-5 text-gray-400 mt-0.5 shrink-0" />
                     <div>
-                      <p className="text-xs text-gray-400 mb-0.5">Company</p>
+                      <p className="text-xs text-gray-400 mb-0.5">
+                        {t("summaryCompany")}
+                      </p>
                       <p className="text-sm font-medium text-gray-900">
                         {company_name}
                       </p>
@@ -700,9 +793,11 @@ const JobDescriptor: React.FC<JobDescriptorProps> = ({
                   <div className="flex items-start gap-3">
                     <HiOutlineMapPin className="w-4 h-4 md:w-5 md:h-5 text-gray-400 mt-0.5 shrink-0" />
                     <div>
-                      <p className="text-xs text-gray-400 mb-0.5">Location</p>
+                      <p className="text-xs text-gray-400 mb-0.5">
+                        {t("summaryLocation")}
+                      </p>
                       <p className="text-sm font-medium text-gray-900">
-                        {location || "Canada"}
+                        {locationLabel}
                       </p>
                     </div>
                   </div>
@@ -711,7 +806,9 @@ const JobDescriptor: React.FC<JobDescriptorProps> = ({
                     <div className="flex items-start gap-3">
                       <HiOutlineCalendarDays className="w-4 h-4 md:w-5 md:h-5 text-gray-400 mt-0.5 shrink-0" />
                       <div>
-                        <p className="text-xs text-gray-400 mb-0.5">Job Type</p>
+                        <p className="text-xs text-gray-400 mb-0.5">
+                          {t("summaryJobType")}
+                        </p>
                         <p className="text-sm font-medium text-gray-900">
                           {jobTypeLabel}
                         </p>
@@ -719,76 +816,89 @@ const JobDescriptor: React.FC<JobDescriptorProps> = ({
                     </div>
                   )}
 
-                  {/* The structured conditions the form collects — the
-                      details this audience actually filters a job on. */}
+                  {/* The structured conditions the form collects, the
+                      details this audience actually filters a job on. The
+                      French labels for physical demands and security
+                      clearance are feminine nouns on purpose: the values in
+                      JobFields agree with them ("Légères", "Non requise"). */}
                   {(
                     [
                       {
                         icon: HiOutlineBriefcase,
-                        label: "Work Arrangement",
-                        value: fieldLabel(
-                          WORK_ARRANGEMENT_LABELS,
+                        label: t("summaryWorkArrangement"),
+                        value: localizedFieldLabel(
+                          tField,
+                          "workArrangement",
                           work_arrangement,
                         ),
                       },
                       {
                         icon: HiOutlineCalendarDays,
-                        label: "Work Schedule",
-                        value: fieldLabel(WORK_SCHEDULE_LABELS, work_schedule),
+                        label: t("summaryWorkSchedule"),
+                        value: localizedFieldLabel(
+                          tField,
+                          "workSchedule",
+                          work_schedule,
+                        ),
                       },
                       {
                         icon: HiOutlineBriefcase,
-                        label: "Physical Demands",
-                        value: fieldLabel(
-                          PHYSICAL_DEMAND_LABELS,
+                        label: t("summaryPhysicalDemands"),
+                        value: localizedFieldLabel(
+                          tField,
+                          "physicalDemands",
                           physical_demands,
                         ),
                       },
                       {
                         icon: HiOutlineAcademicCap,
-                        label: "Minimum Education",
-                        value: fieldLabel(
-                          MIN_QUALIFICATION_LABELS,
+                        label: t("summaryMinEducation"),
+                        value: localizedFieldLabel(
+                          tField,
+                          "minQualification",
                           min_qualification,
                         ),
                       },
                       {
                         icon: HiOutlineShieldCheck,
-                        label: "Security Clearance",
-                        value: fieldLabel(
-                          SECURITY_CLEARANCE_LABELS,
+                        label: t("summarySecurityClearance"),
+                        value: localizedFieldLabel(
+                          tField,
+                          "securityClearance",
                           security_clearance,
                         ),
                       },
                       {
                         icon: HiOutlineGlobeAlt,
-                        label: "Languages",
+                        label: t("summaryLanguages"),
                         value: languageLabels.join(", "),
                       },
                       {
                         icon: HiOutlineIdentification,
-                        label: "Driver's Licence",
-                        value: requires_drivers_license ? "Required" : "",
+                        label: t("summaryDriversLicence"),
+                        value: requires_drivers_license
+                          ? t("driversLicenceRequired")
+                          : "",
                       },
                       {
                         icon: HiOutlineUserGroup,
-                        label: "Openings",
-                        value: openings ? String(openings) : "",
+                        label: t("summaryOpenings"),
+                        value: openings ? format.number(openings) : "",
                       },
                       {
                         icon: HiOutlineClock,
-                        label: "Application Deadline",
-                        value: application_deadline ? formatDate(application_deadline) : "",
+                        label: t("summaryDeadline"),
+                        value: formatDay(application_deadline),
                       },
                       {
                         icon: HiOutlineCalendarDays,
-                        label: "Expected Start",
-                        value: start_date ? formatDate(start_date) : "",
+                        label: t("summaryStartDate"),
+                        value: formatDay(start_date),
                       },
-                    ] as {
+                    ] satisfies {
                       icon: React.ComponentType<{ className?: string }>;
                       label: string;
-                      value: string;
+                      value: string | null;
                     }[]
                   )
                     .filter((row) => Boolean(row.value))
@@ -806,15 +916,18 @@ const JobDescriptor: React.FC<JobDescriptorProps> = ({
                       </div>
                     ))}
 
-                  {salaryDisplay && (
+                  {/* The pay row. An unpaid role keeps the row and says so:
+                      it is labelled "Pay" there, since "Pay Range" over
+                      "Volunteer, unpaid" promises a range that is not one. */}
+                  {payDisplay && (
                     <div className="flex items-start gap-3">
                       <HiOutlineBanknotes className="w-4 h-4 md:w-5 md:h-5 text-gray-400 mt-0.5 shrink-0" />
                       <div>
                         <p className="text-xs text-gray-400 mb-0.5">
-                          Pay Range
+                          {isVolunteer ? t("summaryPay") : t("summaryPayRange")}
                         </p>
                         <p className="text-sm font-medium text-gray-900">
-                          {salaryDisplay}
+                          {payDisplay}
                         </p>
                       </div>
                     </div>
@@ -826,8 +939,7 @@ const JobDescriptor: React.FC<JobDescriptorProps> = ({
                     naming where the listing came from. */}
                 {externalApplyUrl && (
                   <p className="text-xs text-gray-500 mb-2.5">
-                    You&apos;ll complete your application on the
-                    employer&apos;s website.
+                    {t("externalApplyNote")}
                   </p>
                 )}
 
@@ -844,8 +956,8 @@ const JobDescriptor: React.FC<JobDescriptorProps> = ({
                     href={signInToApplyHref}
                     className="flex items-center justify-center gap-2 w-full bg-primary hover:bg-primary-hover text-white font-semibold text-sm py-3 px-4 rounded-lg transition-colors no-underline mb-3"
                   >
-                    Sign in to apply
-                    <HiOutlineArrowLeft className="w-5 h-5 md:w-6 md:h-6 rotate-180" />
+                    {t("signInToApply")}
+                    <HiOutlineArrowLeft className="w-5 h-5 md:w-6 md:h-6 shrink-0 rotate-180" />
                   </Link>
                 ) : isOwnListing ? (
                   <button
@@ -853,7 +965,7 @@ const JobDescriptor: React.FC<JobDescriptorProps> = ({
                     disabled
                     className="flex items-center justify-center gap-2 w-full bg-gray-200 text-gray-600 font-semibold text-sm py-3 px-4 rounded-lg cursor-not-allowed mb-3"
                   >
-                    You posted this job
+                    {t("ownListing")}
                   </button>
                 ) : externalApplyUrl ? (
                   <a
@@ -862,27 +974,27 @@ const JobDescriptor: React.FC<JobDescriptorProps> = ({
                     rel="noopener noreferrer"
                     className="flex items-center justify-center gap-2 w-full bg-primary hover:bg-primary-hover text-white font-semibold text-sm py-3 px-4 rounded-lg transition-colors no-underline mb-3"
                   >
-                    Apply Now
-                    <HiOutlineArrowLeft className="w-5 h-5 md:w-6 md:h-6 rotate-180" />
+                    {t("applyNow")}
+                    <HiOutlineArrowLeft className="w-5 h-5 md:w-6 md:h-6 shrink-0 rotate-180" />
                   </a>
                 ) : hasApplied ? (
                   <button
                     disabled
                     className="flex items-center justify-center gap-2 w-full bg-gray-200 text-gray-600 font-semibold text-sm py-3 px-4 rounded-lg cursor-not-allowed mb-3"
                   >
-                    Already Applied
+                    {t("alreadyApplied")}
                   </button>
                 ) : (
                   <Link
                     href={`/jobs/${id}/apply`}
                     className="flex items-center justify-center gap-2 w-full bg-primary hover:bg-primary-hover text-white font-semibold text-sm py-3 px-4 rounded-lg transition-colors no-underline mb-3"
                   >
-                    {hasDraft ? "Continue Draft Application" : "Apply for this Job"}
-                    <HiOutlineArrowLeft className="w-5 h-5 md:w-6 md:h-6 rotate-180" />
+                    {hasDraft ? t("continueDraft") : t("applyForJob")}
+                    <HiOutlineArrowLeft className="w-5 h-5 md:w-6 md:h-6 shrink-0 rotate-180" />
                   </Link>
                 )}
 
-                {/* Save Button — hidden on your own listing (you can't save
+                {/* Save Button. Hidden on your own listing (you can't save
                     your own job). */}
                 {!isOwnListing && (
                 <button
@@ -897,15 +1009,15 @@ const JobDescriptor: React.FC<JobDescriptorProps> = ({
                   )}
                 >
                   {isSaved(id) ? (
-                    <HiBookmark className="w-5 h-5 md:w-6 md:h-6" />
+                    <HiBookmark className="w-5 h-5 md:w-6 md:h-6 shrink-0" />
                   ) : (
-                    <HiOutlineBookmark className="w-5 h-5 md:w-6 md:h-6" />
+                    <HiOutlineBookmark className="w-5 h-5 md:w-6 md:h-6 shrink-0" />
                   )}
                   {isMutating(id)
-                    ? "Saving..."
+                    ? t("saving")
                     : isSaved(id)
-                      ? "Job Saved"
-                      : "Save Job"}
+                      ? t("jobSaved")
+                      : t("saveJob")}
                 </button>
                 )}
 
@@ -916,8 +1028,7 @@ const JobDescriptor: React.FC<JobDescriptorProps> = ({
                   <div className="flex items-start gap-2.5">
                     <HiOutlineCheckCircle className="w-4 h-4 md:w-5 md:h-5 text-emerald-500 shrink-0 mt-0.5" />
                     <p className="text-xs text-gray-500 leading-relaxed">
-                      Complete your profile to increase your chances of getting
-                      hired
+                      {t("profileTip")}
                     </p>
                   </div>
                 </div>

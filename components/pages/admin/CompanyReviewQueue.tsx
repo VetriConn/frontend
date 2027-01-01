@@ -44,7 +44,8 @@ import KebabMenu, { type KebabAction } from "./KebabMenu";
 import DetailDrawer from "./DetailDrawer";
 import CompanyDetail from "./CompanyDetail";
 import StepUpDialog, { type StepUpCreds } from "./StepUpDialog";
-import { applyCompanyStanding } from "./companyStanding";
+import type { StepUpRefusal } from "./StepUpFields";
+import { applyCompanyStanding, companyStandingError } from "./companyStanding";
 import ConfirmDialog from "./ConfirmDialog";
 import { REJECT_COMPANY_CONFIRM } from "./confirmCopy";
 import { formatDate } from "@/lib/date-utils";
@@ -87,6 +88,10 @@ const CompanyReviewQueue = () => {
     action: "suspend" | "reinstate";
   } | null>(null);
   const [stepUpBusy, setStepUpBusy] = useState(false);
+  /** Why the last attempt in the open dialog was refused, shown inside it. */
+  const [stepUpRefusal, setStepUpRefusal] = useState<StepUpRefusal | null>(
+    null,
+  );
 
   // Deep link: /admin/companies?company=<id> opens that company's drawer.
   useEffect(() => {
@@ -135,10 +140,17 @@ const CompanyReviewQueue = () => {
     }
   };
 
+  const closeStepUp = () => {
+    if (stepUpBusy) return;
+    setStepUp(null);
+    setStepUpRefusal(null);
+  };
+
   const handleStepUpConfirm = async (creds: StepUpCreds) => {
     if (!stepUp) return;
     const { company, action } = stepUp;
     setStepUpBusy(true);
+    setStepUpRefusal(null);
     try {
       await applyCompanyStanding(company._id, action, creds);
       showToast({
@@ -147,12 +159,11 @@ const CompanyReviewQueue = () => {
       });
       setStepUp(null);
       refresh();
-    } catch (err) {
-      showToast({
-        type: "error",
-        title: "Action failed",
-        description: err instanceof Error ? err.message : undefined,
-      });
+    } catch (caught) {
+      // In the dialog, beside the fields, and the dialog stays open: the
+      // usual cause is a mistyped password or a code that was already used,
+      // and the admin's reason is still typed.
+      setStepUpRefusal(companyStandingError(caught));
     } finally {
       setStepUpBusy(false);
     }
@@ -367,7 +378,8 @@ const CompanyReviewQueue = () => {
           requireReason
           danger={stepUp.action === "suspend"}
           busy={stepUpBusy}
-          onClose={() => (stepUpBusy ? null : setStepUp(null))}
+          error={stepUpRefusal}
+          onClose={closeStepUp}
           onConfirm={handleStepUpConfirm}
         />
       )}

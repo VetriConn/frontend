@@ -7,6 +7,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import useSWR from "swr";
 import { getReceivedApplications, updateApplicationStatus } from "@/lib/api";
+import { isApiStatus } from "@/lib/api/client";
 import { useToaster } from "@/components/ui/Toaster";
 import { AuthGuard } from "@/components/auth/AuthGuard";
 import {
@@ -27,6 +28,13 @@ import { Pagination } from "@/components/ui/Pagination";
 import KebabMenu, {
   type KebabAction,
 } from "@/components/pages/admin/KebabMenu";
+import ConfirmDialog from "@/components/pages/admin/ConfirmDialog";
+import {
+  availableStatuses,
+  reversesDecision,
+  type ApplicationDecision,
+  type EmployerStatus,
+} from "@/components/pages/dashboard/applications/applicationDecisions";
 import { PANEL_SURFACE } from "@/components/ui/panelStyles";
 
 /** Applicants per page. The endpoint caps at MAX_PAGE_SIZE (100). */
@@ -104,13 +112,34 @@ function candidateOf(app: ApplicationItem) {
   return typeof app.user_id === "object" ? app.user_id : undefined;
 }
 
+/** The applicant's name as the list shows it, when there is one. */
+function candidateNameOf(app: ApplicationItem): string | undefined {
+  return candidateOf(app)?.full_name || app.full_name || undefined;
+}
+
+/** How each status reads as a menu item when it is a first decision. */
+const STATUS_ACTIONS: Record<
+  EmployerStatus,
+  Pick<KebabAction, "label" | "icon" | "danger">
+> = {
+  reviewed: { label: "Mark as reviewed", icon: HiOutlineUser },
+  accepted: { label: "Accept", icon: HiOutlineCheck },
+  rejected: { label: "Reject", icon: HiOutlineXMark, danger: true },
+};
+
+/**
+ * The menu for one applicant.
+ *
+ * Status items come from availableStatuses, so a decided application offers
+ * the other decision and nothing else. "Mark as reviewed" used to be offered
+ * on an accepted or rejected application too, which took back something the
+ * applicant had been told. Swapping a decision is named as a change, not as a
+ * fresh "Accept" or "Reject", so the menu itself says a decision exists.
+ */
 function rowActions(
   app: ApplicationItem,
   busy: boolean,
-  onStatusChange: (
-    id: string,
-    status: "reviewed" | "accepted" | "rejected",
-  ) => void,
+  onStatusChange: (app: ApplicationItem, status: EmployerStatus) => void,
   onView: () => void,
 ): KebabAction[] {
   const actions: KebabAction[] = [
@@ -131,33 +160,24 @@ function rowActions(
     });
   }
 
-  if (app.status !== "reviewed") {
+  for (const status of availableStatuses(app.status)) {
     actions.push({
-      label: "Mark as reviewed",
-      icon: HiOutlineUser,
+      ...STATUS_ACTIONS[status],
+      ...(reversesDecision(app.status, status)
+        ? { label: `Change to ${status}` }
+        : {}),
       disabled: busy,
-      onClick: () => onStatusChange(app._id, "reviewed"),
-    });
-  }
-  if (app.status !== "accepted") {
-    actions.push({
-      label: "Accept",
-      icon: HiOutlineCheck,
-      disabled: busy,
-      onClick: () => onStatusChange(app._id, "accepted"),
-    });
-  }
-  if (app.status !== "rejected") {
-    actions.push({
-      label: "Reject",
-      icon: HiOutlineXMark,
-      danger: true,
-      disabled: busy,
-      onClick: () => onStatusChange(app._id, "rejected"),
+      onClick: () => onStatusChange(app, status),
     });
   }
 
   return actions;
+}
+
+/** A decision swap waiting on the employer's confirmation. */
+interface PendingReversal {
+  application: ApplicationItem;
+  status: ApplicationDecision;
 }
 
 export default function ApplicationsPage() {
@@ -166,6 +186,7 @@ export default function ApplicationsPage() {
   const [busyApplicationId, setBusyApplicationId] = useState<string | null>(
     null,
   );
+  const [reversal, setReversal] = useState<PendingReversal | null>(null);
   const [page, setPage] = useState(1);
   const {
     data,
@@ -258,7 +279,7 @@ export default function ApplicationsPage() {
 
   const handleStatusChange = async (
     applicationId: string,
-    status: "reviewed" | "accepted" | "rejected",
+    status: EmployerStatus,
   ) => {
     setBusyApplicationId(applicationId);
     try {
@@ -270,18 +291,65 @@ export default function ApplicationsPage() {
         description: `Status changed to ${status}`,
       });
     } catch (err) {
-      showToast({
-        type: "error",
-        title: "Update failed",
-        description:
-          err instanceof Error
-            ? err.message
-            : "Couldn't update application status",
-      });
+      const message =
+        err instanceof Error
+          ? err.message
+          : "Couldn't update application status";
+      // 409: the server refused the move, for one of two reasons, and says
+      // which in its own sentence. Either the application has been decided
+      // and the move would take it back to pending or reviewed, or its
+      // status changed between this click and the save. In both the row on
+      // screen is behind (a teammate moved it, or another tab did), because
+      // the menu never offers a refused move from the status it shows. So
+      // reload the list, which puts the current status and its menu on
+      // screen, and pass the server's sentence on as it came. The title
+      // claims only what is true of both: nothing was changed.
+      if (isApiStatus(err, 409)) {
+        await mutate();
+        showToast({
+          type: "error",
+          title: "Status not changed",
+          description: message,
+        });
+      } else {
+        showToast({
+          type: "error",
+          title: "Update failed",
+          description: message,
+        });
+      }
     } finally {
-      setBusyApplicationId(null);
+      // One slot for every row: only clear it while it is still this one's.
+      setBusyApplicationId((current) =>
+        current === applicationId ? null : current,
+      );
     }
   };
+
+  /**
+   * A status picked from a row's menu. Swapping accepted for rejected, or the
+   * reverse, stops at a confirmation first: the applicant has already been
+   * told the outcome, and the change sends them another message.
+   */
+  const requestStatusChange = (app: ApplicationItem, status: EmployerStatus) => {
+    if (reversesDecision(app.status, status)) {
+      setReversal({ application: app, status });
+      return;
+    }
+    void handleStatusChange(app._id, status);
+  };
+
+  const confirmReversal = async () => {
+    if (!reversal) return;
+    await handleStatusChange(reversal.application._id, reversal.status);
+    setReversal((current) => (current === reversal ? null : current));
+  };
+
+  // The confirmed swap is on its way to the server. The dialog stays put
+  // until it has answered: closed early, a second swap could be opened
+  // behind it, and this one's answer would then close that one unasked.
+  const reversalBusy =
+    reversal !== null && busyApplicationId === reversal.application._id;
 
   const statusOptions = [
     { value: "all", label: `All applications (${counts.all})` },
@@ -493,14 +561,12 @@ export default function ApplicationsPage() {
                             <div className="inline-flex justify-end">
                               <KebabMenu
                                 label={`Actions for ${
-                                  candidateOf(app)?.full_name ||
-                                  app.full_name ||
-                                  "applicant"
+                                  candidateNameOf(app) ?? "applicant"
                                 }`}
                                 actions={rowActions(
                                   app,
                                   busyApplicationId === app._id,
-                                  handleStatusChange,
+                                  requestStatusChange,
                                   () =>
                                     router.push(
                                       `/dashboard/applications/${app._id}`,
@@ -555,6 +621,47 @@ export default function ApplicationsPage() {
           </div>
         )}
       </div>
+
+      <ConfirmDialog
+        open={reversal !== null}
+        title={
+          reversal?.status === "rejected"
+            ? "Change this decision to rejected?"
+            : "Change this decision to accepted?"
+        }
+        subject={
+          reversal
+            ? [
+                candidateNameOf(reversal.application),
+                typeof reversal.application.job_id === "object"
+                  ? reversal.application.job_id.role
+                  : undefined,
+              ]
+                .filter(Boolean)
+                .join(", ")
+            : undefined
+        }
+        description={
+          reversal
+            ? `${
+                candidateNameOf(reversal.application) ?? "This applicant"
+              } has already been told this application was ${
+                reversal.application.status
+              }. Changing it to ${
+                reversal.status
+              } sends them another update. A decided application cannot go back to pending or reviewed.`
+            : undefined
+        }
+        confirmLabel={
+          reversal?.status === "rejected"
+            ? "Change to rejected"
+            : "Change to accepted"
+        }
+        tone={reversal?.status === "rejected" ? "danger" : "neutral"}
+        busy={reversalBusy}
+        onClose={() => (reversalBusy ? null : setReversal(null))}
+        onConfirm={confirmReversal}
+      />
     </AuthGuard>
   );
 }

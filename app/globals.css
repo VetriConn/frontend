@@ -97,6 +97,89 @@
 @custom-variant mobile (@media (max-width: 66.25em));
 @custom-variant tablet (@media (max-width: 48em));
 
+/*
+ * Where the public header (components/ui/Header.tsx) gives way to its
+ * drawer. The header uses this in place of `mobile`, and nothing else does.
+ *
+ * `mobile` above is one threshold for the whole site, and the figures in its
+ * comment are from before the header gained a sixth link. Measured again in
+ * a browser at a 16px default, the desktop row is this wide. The first
+ * figure is the row with both side paddings; the second is the narrowest
+ * screen it does not scroll on, which is the first less the right padding,
+ * because a row that runs out of room eats that padding before it overflows.
+ *
+ *                 default text    Large (112%)    Extra-large (125%)
+ *   English       1039 / 1015     1142 / 1115     1254 / 1224
+ *   French        1189 / 1165     1309 / 1283     1441 / 1411
+ *
+ * Only the first of the six fits at 1061px, where `mobile` ends. The other
+ * five were wider than the screen from there up to the second figure, so
+ * every public page scrolled sideways: in French at any text size, and in
+ * English as soon as the reader asked for larger text.
+ *
+ * The text size is the site's own setting (hooks/useAccessibility). It
+ * scales the root font, which an em in a media query never sees, so no
+ * single threshold can follow it. Each of the six rows therefore gets the
+ * threshold it needs, picked by two attributes: data-nav-row on the
+ * header's <nav> is the language, and data-text-size on <html> is the text
+ * size (absent at the default). DashboardNavbar makes the same choice from
+ * the same setting, in JS. Here it is in the stylesheet because both
+ * attributes are in place before first paint (the language is rendered on
+ * the server, and the pre-paint script in components/layout/RootShell.tsx
+ * writes the text size), so the row is never drawn first and taken away
+ * once the page has hydrated.
+ *
+ * Each threshold is the second figure plus at least 24px, rounded up to a
+ * quarter em. A media query counts a classic scrollbar as part of the
+ * screen and the layout does not, so a row shown at exactly the width it
+ * needs would still scroll sideways on a browser that draws one (about
+ * 17px). 24px clears that, and is the row's own right padding at the default
+ * text size, so the row arrives looking as designed and not pressed against
+ * the edge. Still in em, so a larger browser default moves the thresholds
+ * with the content. At a 16px default they are 1140, 1248, 1192, 1308 and
+ * 1436px. __tests__/components/ui/headerDrawer.test.tsx holds the table and
+ * fails a threshold that is below its row's need, or far enough above it to
+ * take the row away from a screen it fits.
+ *
+ * The first rule is `mobile` itself. English at the default text size, and
+ * any row this list does not name, crosses over where it always did. A
+ * wider rule also covers every narrower screen, so French at Large text is
+ * matched by the French rule and by its own, and the wider one decides.
+ *
+ * :where() keeps the specificity of every rule the same as a plain variant,
+ * so these order against the header's base classes exactly as `mobile` did.
+ */
+@custom-variant nav-drawer {
+  @media (max-width: 66.25em) {
+    @slot;
+  }
+  @media (max-width: 71.25em) {
+    &:where(:root[data-text-size="large"] [data-nav-row="en"] *) {
+      @slot;
+    }
+  }
+  @media (max-width: 78em) {
+    &:where(:root[data-text-size="extra-large"] [data-nav-row="en"] *) {
+      @slot;
+    }
+  }
+  @media (max-width: 74.5em) {
+    &:where([data-nav-row="fr"] *) {
+      @slot;
+    }
+  }
+  @media (max-width: 81.75em) {
+    &:where(:root[data-text-size="large"] [data-nav-row="fr"] *) {
+      @slot;
+    }
+  }
+  @media (max-width: 89.75em) {
+    &:where(:root[data-text-size="extra-large"] [data-nav-row="fr"] *) {
+      @slot;
+    }
+  }
+}
+
 @layer base {
   /* Tailwind v4's preflight leaves buttons on the default arrow cursor, so
      every control in the app lost its click affordance on upgrade. Restore it
@@ -535,24 +618,29 @@ html.high-contrast .bg-primary {
   }
 }
 
-/* In the mobile menu the links are full-width rows, so the word-width brush
+/* In the drawer the links are full-width rows, so the word-width brush
    stroke stretched into a bar across the whole screen. Rows get a drawer-style
    mark instead: a short red bar on the leading edge plus the red label, with
-   the active label indented to sit beside its bar. */
-/* Same threshold as the `mobile` variant above, and it has to stay that way:
-   this styles the links once they are drawer rows, so if it trails the
-   variant the rows appear first and keep the word-width stroke, which is the
-   full-width bar described above. */
-@media (max-width: 66.25em) {
-  .nav-brush::after {
+   the active label indented to sit beside its bar.
+
+   A utility, so the link can take it through the `nav-drawer:` variant
+   (components/ui/Header.tsx writes `nav-drawer:nav-brush-row`). That is the
+   point: the variant is the one place that says when the links are drawer
+   rows, per language and text size. This block used to carry a width of its
+   own, the old single breakpoint, and when the variant gained its five wider
+   thresholds the rows arrived first and kept the desktop stroke, drawn
+   across the full width of the open drawer. Do not give it a media query
+   again. __tests__/components/ui/headerDrawer.test.tsx fails one. */
+@utility nav-brush-row {
+  &::after {
     display: none;
   }
 
-  .nav-brush.is-active {
+  &.is-active {
     padding-left: 0.9rem;
   }
 
-  .nav-brush.is-active::before {
+  &.is-active::before {
     content: "";
     position: absolute;
     left: 0;

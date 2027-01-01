@@ -76,6 +76,10 @@ const ReportsQueue = () => {
     page,
   );
   const { counts, total: openTotal, mutate: mutateCounts } = useReportCounts();
+  // A type with no open reports is absent from the table, so once the table
+  // has arrived a missing key is a real zero. Before that it is unknown.
+  const openOn = (target: ReportTargetType) =>
+    counts ? (counts[target] ?? 0) : "-";
   const { userProfile } = useUserProfile();
   const { showToast } = useToaster();
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -160,25 +164,25 @@ const ReportsQueue = () => {
         <AdminStatCard
           icon={HiOutlineFlag}
           label="Open reports"
-          value={openTotal}
+          value={openTotal ?? "-"}
           tone="rose"
         />
         <AdminStatCard
           icon={HiOutlineBriefcase}
           label="On jobs"
-          value={counts.job ?? 0}
+          value={openOn("job")}
           tone="amber"
         />
         <AdminStatCard
           icon={HiOutlineBuildingOffice2}
           label="On companies"
-          value={counts.company ?? 0}
+          value={openOn("company")}
           tone="indigo"
         />
         <AdminStatCard
           icon={HiOutlineUsers}
           label="On members"
-          value={counts.company_member ?? 0}
+          value={openOn("company_member")}
           tone="gray"
         />
       </AdminStatRow>
@@ -206,7 +210,7 @@ const ReportsQueue = () => {
                 )}
               >
                 {tab.label}
-                {tab.value === "open" && openTotal > 0 && (
+                {tab.value === "open" && openTotal !== undefined && openTotal > 0 && (
                   <span
                     className={clsx(
                       "ml-1.5 inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full text-[0.6875rem] font-bold",

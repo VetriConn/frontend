@@ -26,6 +26,13 @@ export interface AdminStepUp {
   totp_code?: string;
 }
 
+/**
+ * The longest reason an admin action records. The API holds the same bound
+ * as MAX_REASON (backend src/utils/auditReason.ts) and refuses a longer one
+ * with a validation error, so the field that collects a reason stops here.
+ */
+export const MAX_REASON_LENGTH = 500;
+
 /** The four admin tiers (mirror of the backend permission matrix). */
 export type AdminRole = "super_admin" | "reviewer" | "moderator" | "billing";
 
@@ -173,27 +180,42 @@ export async function adminGetMember(userId: string): Promise<AdminMember | null
   return res.data?.member ?? null;
 }
 
+/**
+ * Suspend a member. Reason + step-up required.
+ *
+ * The route re-checks the acting admin's own password (and their code, when
+ * they have 2FA) exactly as suspending a company or an admin does. It did not
+ * for a long time: a moderator session left open could lock members out with
+ * no re-authentication while the same session could not suspend a company. A
+ * wrong password answers 403 "Step-up authentication failed: incorrect
+ * password.", which the caller shows beside the field.
+ *
+ * Every caller goes through components/pages/admin/memberStanding.ts.
+ */
 export async function adminSuspendMember(
   userId: string,
   reason: string,
+  creds: AdminStepUp,
 ): Promise<void> {
   await apiFetch<ApiEnvelope<unknown>>(
     `${API_BASE_URL}/api/v1/admin/members/${userId}/suspend`,
-    {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ reason }),
-    },
+    jsonRequest("POST", { reason, ...creds }),
   );
 }
 
+/**
+ * Reinstate a suspended member. Step-up required, on the same terms as
+ * adminSuspendMember; the reason is optional on the wire and the console
+ * always sends one.
+ */
 export async function adminReinstateMember(
   userId: string,
-  reason?: string,
+  reason: string | undefined,
+  creds: AdminStepUp,
 ): Promise<void> {
   await apiFetch<ApiEnvelope<unknown>>(
     `${API_BASE_URL}/api/v1/admin/members/${userId}/reinstate`,
-    jsonRequest("POST", reason ? { reason } : {}),
+    jsonRequest("POST", { ...(reason ? { reason } : {}), ...creds }),
   );
 }
 

@@ -1,4 +1,5 @@
 import type { UserProfile } from "@/types/api";
+import { EXPERIENCE_LEVEL_KEYS } from "@/lib/profile-options";
 
 /**
  * What the application form can fill in on the applicant's behalf.
@@ -48,24 +49,55 @@ export interface PrefillableFields {
 }
 
 /**
+ * A `t` scoped to the `JobApplyForm` namespace: `useTranslations` in the
+ * form. The opener is one message there, so it is written in the language
+ * the applicant is applying in.
+ */
+export type OpenerTranslator = (
+  key: "experienceOpener",
+  values: Record<string, string>,
+) => string;
+
+/**
  * An opening line, built from what the applicant has already told us.
  *
  * Facing an empty box is where applications get abandoned, and this audience
  * is often returning to work after a long gap. It is a complete, true
- * sentence rather than a fragment — if it is submitted unedited it still
- * reads as something a person wrote — and it stops there, so the part that
- * makes the application theirs is theirs.
+ * sentence rather than a fragment: if it is submitted unedited it still
+ * reads as something a person wrote. It stops there, so the part that makes
+ * the application theirs is theirs.
  *
  * Both facts or neither: "I have  of experience as a ." is worse than an
  * empty box.
+ *
+ * The words are the catalogue's. This used to build an English sentence
+ * itself, so somebody applying in French opened the form on "I have 3 to 5
+ * years of experience as a ..." in a box they were about to write French in,
+ * and sent it to the employer if they did not notice.
  */
-export function experienceOpener(profile: PrefillProfile): string {
+export function experienceOpener(
+  t: OpenerTranslator,
+  profile: PrefillProfile,
+): string {
   const years = profile.years_of_experience?.trim();
   const role = profile.job_title?.trim();
   if (!years || !role) return "";
-  // The stored values are hyphenated ranges ("3-5 years"); an en dash is what
-  // a range is set in, and it is what the profile screen displays.
-  return `I have ${years.replace(/-/g, " to ")} of experience as a ${role}. `;
+  const sentence = t("experienceOpener", {
+    // One of the six spans a profile can state, under the name the
+    // catalogues file it by. The message spells each one as it reads inside
+    // a sentence. Anything else takes the message's last branch and is
+    // printed from `years`, as stored.
+    span: EXPERIENCE_LEVEL_KEYS[years] ?? "other",
+    // The stored values are hyphenated ranges ("3-5 years"). A range is
+    // written "3 to 5": a hyphen between two numbers is read aloud as
+    // nothing.
+    years: years.replace(/-/g, " to "),
+    role,
+  });
+  // The space after the full stop is not copy, so it is not in the
+  // catalogue, where a tidy editor would trim it. It leaves the cursor
+  // ready for the specifics.
+  return `${sentence} `;
 }
 
 /**
@@ -82,6 +114,7 @@ export function experienceOpener(profile: PrefillProfile): string {
  * this — so it has to be safe in either order, and re-running it is a no-op.
  */
 export function prefillFromProfile(
+  t: OpenerTranslator,
   current: PrefillableFields,
   profile: PrefillProfile | null | undefined,
 ): PrefillableFields {
@@ -98,7 +131,7 @@ export function prefillFromProfile(
     next.phone = profile.phone_number;
   }
   if (!current.relevantExperience.trim()) {
-    const opener = experienceOpener(profile);
+    const opener = experienceOpener(t, profile);
     if (opener) next.relevantExperience = opener;
   }
   return next;

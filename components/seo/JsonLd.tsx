@@ -70,7 +70,8 @@ export interface JobPosting {
   "@type": "JobPosting";
   title: string;
   description: string;
-  datePosted: string;
+  /** Left out when the listing carries no date. Never today's date. */
+  datePosted?: string;
   validThrough?: string;
   employmentType?: string | string[];
   hiringOrganization: HiringOrganization;

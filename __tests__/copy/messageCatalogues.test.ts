@@ -84,6 +84,23 @@ const SHARED_BY_DESIGN = new Set<string>([
   "Provinces.ON", // Ontario.
   "Provinces.SK", // Saskatchewan.
   "Provinces.YT", // Yukon.
+  // Six of the 77 job-vocabulary names are the same word in French. Two are
+  // languages whose French name is spelled as the English one, and four are
+  // industries. The other 71 differ and are deliberately absent from this
+  // list, so that leaving one in English is still caught.
+  "JobFields.language.mandarin", // Mandarin.
+  "JobFields.language.tagalog", // Tagalog.
+  "JobFields.industry.administration", // Administration.
+  "JobFields.industry.agriculture", // Agriculture.
+  "JobFields.industry.finance", // Finance.
+  "JobFields.industry.construction", // Construction.
+  // Two of the twelve skills the application form offers when a posting
+  // lists none. One is a product's name. The other is the word Canadian
+  // French uses too: the Office québécois de la langue française accepts
+  // "leadership" as it stands. The other ten differ and are absent from this
+  // list.
+  "JobApplyForm.fallbackSkills.microsoftOffice", // Microsoft Office.
+  "JobApplyForm.fallbackSkills.leadership", // Leadership.
 ]);
 
 describe("message catalogues", () => {

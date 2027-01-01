@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { HiOutlinePencil } from "react-icons/hi2";
 import { PANEL_SURFACE } from "@/components/ui/panelStyles";
 
@@ -32,21 +33,26 @@ export interface ReviewGroup {
   fields: ReviewField[];
 }
 
-const NO_ANSWER = "No answer";
-
-function renderValue(value: ReviewField["value"]): {
+/**
+ * What a row prints. `noAnswer` is the catalogue's phrase for a skipped
+ * answer, in the reader's language.
+ */
+function renderValue(
+  value: ReviewField["value"],
+  noAnswer: string,
+): {
   text: string;
   answered: boolean;
 } {
   if (Array.isArray(value)) {
     return value.length > 0
       ? { text: value.join(", "), answered: true }
-      : { text: NO_ANSWER, answered: false };
+      : { text: noAnswer, answered: false };
   }
   const trimmed = (value ?? "").trim();
   return trimmed
     ? { text: trimmed, answered: true }
-    : { text: NO_ANSWER, answered: false };
+    : { text: noAnswer, answered: false };
 }
 
 export function ApplicationReview({
@@ -56,6 +62,12 @@ export function ApplicationReview({
   groups: ReviewGroup[];
   onEdit: (targetId: string) => void;
 }) {
+  // The pane's own two phrases. The headings and the row labels arrive
+  // already translated from the form, which is the only thing that draws
+  // this, on app/[locale]/jobs/[id]/apply.
+  const t = useTranslations("JobApplyForm");
+  const noAnswer = t("reviewNoAnswer");
+
   return (
     <div className="space-y-4">
       {groups.map((group) => (
@@ -72,15 +84,19 @@ export function ApplicationReview({
               onClick={() => onEdit(group.editTargetId)}
               className="inline-flex items-center gap-1.5 min-h-[44px] px-3 rounded-lg text-sm font-medium text-gray-700 hover:text-primary hover:bg-white transition-colors"
             >
-              <HiOutlinePencil className="w-4 h-4" />
-              Edit
-              <span className="sr-only"> {group.title}</span>
+              <HiOutlinePencil className="w-4 h-4 shrink-0" />
+              {/* One message, so each language orders the two halves itself:
+                  "Edit" is drawn and the section's name is only read out. */}
+              {t.rich("reviewEdit", {
+                section: group.title,
+                hidden: (chunks) => <span className="sr-only">{chunks}</span>,
+              })}
             </button>
           </div>
 
           <dl className="divide-y divide-gray-100">
             {group.fields.map((field) => {
-              const { text, answered } = renderValue(field.value);
+              const { text, answered } = renderValue(field.value, noAnswer);
               return (
                 <div
                   key={field.label}

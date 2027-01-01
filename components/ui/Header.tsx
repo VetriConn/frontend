@@ -2,7 +2,7 @@
 import Image from "next/image";
 import { useState, useEffect } from "react";
 import clsx from "clsx";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 // Two Links on purpose. `Link` is locale-aware and used for the translated
 // routes; `NextLink` is the plain one, for the dashboard, which lives
 // outside the locale segment and must not gain a prefix.
@@ -117,6 +117,30 @@ export const Header = () => {
   const t = useTranslations("Nav");
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const pathname = usePathname();
+  /**
+   * The language of the desktop row, so the stylesheet can hold the drawer
+   * until that row fits.
+   *
+   * The row is one line that cannot wrap, and how wide it is depends on two
+   * things a media query cannot see: the language (the French labels are
+   * longer) and the site's own text-size setting, which scales the root font
+   * and every rem with it. One breakpoint served all six combinations, and
+   * it was set for English at the default size. Measured in a browser, the
+   * row needs 1039px there and fits; in French it needs 1189px, and at
+   * Extra-large text 1254px in English and 1441px in French. So from 1061px
+   * up to about those widths the row was wider than the screen, and every
+   * public page scrolled sideways.
+   *
+   * The crossover is therefore chosen from the text size, as DashboardNavbar
+   * chooses its own, and here from the language too. Every responsive class
+   * below uses the `nav-drawer:` variant, which app/globals.css defines with
+   * one threshold per language and text size. The language is this
+   * attribute; the text size is data-text-size on <html>, which is written
+   * before first paint, so a reader with large text never sees the row drawn
+   * and then taken away. English at the default size keeps the threshold it
+   * always had.
+   */
+  const locale = useLocale();
 
   useEffect(() => {
     document.body.style.overflow = isMenuOpen ? "hidden" : "auto";
@@ -137,7 +161,12 @@ export const Header = () => {
       // whitespace-nowrap: the French labels are two words where the English
       // are one ("Nous joindre", "À propos"), and without it they broke
       // mid-label and doubled the height of the whole row.
-      "nav-brush font-open-sans text-base md:text-lg transition-colors cursor-pointer inline-block no-underline whitespace-nowrap",
+      // nav-drawer:nav-brush-row: once the links are drawer rows they trade
+      // the word-width stroke for the row mark (app/globals.css). Through
+      // the variant and not a media query of its own, so it happens at the
+      // width this language and text size become a drawer, and no earlier
+      // or later.
+      "nav-brush nav-drawer:nav-brush-row font-open-sans text-base md:text-lg transition-colors cursor-pointer inline-block no-underline whitespace-nowrap",
       "hover:text-primary focus-visible:outline-none focus-visible:text-primary",
       isActive ? "is-active text-primary" : "text-text",
     );
@@ -148,7 +177,7 @@ export const Header = () => {
   };
 
   const mobileItemClass =
-    "mobile:py-3.5 mobile:text-lg mobile:font-semibold mobile:min-h-[48px] mobile:flex mobile:items-center mobile:justify-start mobile:border-b mobile:border-gray-100";
+    "nav-drawer:py-3.5 nav-drawer:text-lg nav-drawer:font-semibold nav-drawer:min-h-[48px] nav-drawer:flex nav-drawer:items-center nav-drawer:justify-start nav-drawer:border-b nav-drawer:border-gray-100";
 
   /** The five routed nav items, so desktop and drawer cannot drift apart. */
   const navItems: Array<{
@@ -166,7 +195,10 @@ export const Header = () => {
   ];
 
   return (
-    <nav className="flex justify-between items-center py-2 max-w-[1600px] mx-auto px-6 shadow-[0_6px_4px_-4px_#e8e8e8]">
+    <nav
+      data-nav-row={locale}
+      className="flex justify-between items-center py-2 max-w-[1600px] mx-auto px-6 shadow-[0_6px_4px_-4px_#e8e8e8]"
+    >
       <Link href="/" aria-label={t("homeAriaLabel")} className="shrink-0">
         <Image
           src="/images/logo.png"
@@ -175,12 +207,12 @@ export const Header = () => {
           height={164}
           priority
           sizes="180px"
-          className="w-[180px] h-auto mobile:w-[140px]"
+          className="w-[180px] h-auto nav-drawer:w-[140px]"
         />
       </Link>
       <button
         className={clsx(
-          "hidden mobile:block bg-transparent border-none cursor-pointer z-[60] py-4 px-2.5 relative",
+          "hidden nav-drawer:block bg-transparent border-none cursor-pointer z-[60] py-4 px-2.5 relative",
         )}
         onClick={toggleMenu}
         aria-label={t("toggleMenu")}
@@ -199,7 +231,7 @@ export const Header = () => {
       {/* gap-3 rather than gap-4: the French labels ("Accueil", "Emplois",
           "À propos", "Nous joindre") are wider than the English set, and the
           extra breathing room pushed the row into the CTA at 1024px. */}
-      <div className="flex gap-3 md:gap-5 ml-auto mr-6 mobile:hidden">
+      <div className="flex gap-3 md:gap-5 ml-auto mr-6 nav-drawer:hidden">
         {navItems.map((item) => (
           <Link
             key={item.href}
@@ -229,7 +261,7 @@ export const Header = () => {
           {t("contact")}
         </a>
       </div>
-      <div className="flex items-center gap-3 mobile:hidden">
+      <div className="flex items-center gap-3 nav-drawer:hidden">
         <LanguageSwitcher />
         <AuthCta className="font-open-sans text-sm md:text-base bg-primary text-white border-none py-2.5 px-7 rounded-full cursor-pointer transition-all hover:bg-primary-hover font-semibold inline-block text-center no-underline whitespace-nowrap" />
       </div>
@@ -237,14 +269,14 @@ export const Header = () => {
         className={clsx(
           "hidden",
           isMenuOpen &&
-            "mobile:flex mobile:flex-col mobile:fixed mobile:inset-0 mobile:w-full mobile:h-dvh mobile:bg-white mobile:z-50 mobile:pt-16 mobile:pb-6 mobile:justify-between",
+            "nav-drawer:flex nav-drawer:flex-col nav-drawer:fixed nav-drawer:inset-0 nav-drawer:w-full nav-drawer:h-dvh nav-drawer:bg-white nav-drawer:z-50 nav-drawer:pt-16 nav-drawer:pb-6 nav-drawer:justify-between",
         )}
       >
         <div
           className={clsx(
             "hidden",
             isMenuOpen &&
-              "mobile:flex mobile:flex-col mobile:items-stretch mobile:justify-start mobile:m-0 mobile:px-5 mobile:pt-2 mobile:flex-1 mobile:gap-0 mobile:overflow-y-auto",
+              "nav-drawer:flex nav-drawer:flex-col nav-drawer:items-stretch nav-drawer:justify-start nav-drawer:m-0 nav-drawer:px-5 nav-drawer:pt-2 nav-drawer:flex-1 nav-drawer:gap-0 nav-drawer:overflow-y-auto",
           )}
         >
           {navItems.map((item) => (
@@ -277,7 +309,7 @@ export const Header = () => {
           {/* In the drawer the switcher sits with the nav items rather than
               beside the CTA: on a phone it is one of the things a reader
               came into the menu to find. */}
-          <div className="mobile:py-3.5 mobile:border-b mobile:border-gray-100">
+          <div className="nav-drawer:py-3.5 nav-drawer:border-b nav-drawer:border-gray-100">
             <LanguageSwitcher onNavigate={() => setIsMenuOpen(false)} />
           </div>
         </div>
@@ -285,21 +317,21 @@ export const Header = () => {
           className={clsx(
             "hidden",
             isMenuOpen &&
-              "mobile:flex mobile:flex-col mobile:items-stretch mobile:justify-center mobile:px-5 mobile:pt-4 mobile:pb-2",
+              "nav-drawer:flex nav-drawer:flex-col nav-drawer:items-stretch nav-drawer:justify-center nav-drawer:px-5 nav-drawer:pt-4 nav-drawer:pb-2",
           )}
         >
           {/* Same auth-aware control as the desktop nav. This was a hardcoded
               "Sign In", so a signed-in visitor opening the mobile menu was sent
               back to the login page instead of their dashboard. */}
           <AuthCta
-            className="font-open-sans text-base bg-primary text-white border-none py-3 px-10 rounded-full cursor-pointer transition-colors hover:bg-primary-hover text-center mobile:w-full mobile:font-semibold shadow-md min-h-[48px] flex items-center justify-center no-underline"
+            className="font-open-sans text-base bg-primary text-white border-none py-3 px-10 rounded-full cursor-pointer transition-colors hover:bg-primary-hover text-center nav-drawer:w-full nav-drawer:font-semibold shadow-md min-h-[48px] flex items-center justify-center no-underline"
             onNavigate={() => setIsMenuOpen(false)}
           />
         </div>
       </div>
       {isMenuOpen && (
         <div
-          className="hidden mobile:block mobile:fixed mobile:inset-0 mobile:bg-black/50 mobile:z-40"
+          className="hidden nav-drawer:block nav-drawer:fixed nav-drawer:inset-0 nav-drawer:bg-black/50 nav-drawer:z-40"
           onClick={toggleMenu}
         />
       )}

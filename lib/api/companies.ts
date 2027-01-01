@@ -390,15 +390,19 @@ export async function adminRejectCompany(
  * account. Its existing listings stay up — taking those down is a separate
  * decision from taking the company's standing away.
  */
-/** Step-up credentials required by suspend/reinstate (ADM-5). */
-interface StepUpAuth {
+/**
+ * What suspend and reinstate both carry: the step-up credentials (ADM-5) and
+ * the admin's stated reason, which the API records on the audit entry.
+ */
+interface StandingChange {
   password: string;
   totp_code?: string;
+  reason?: string;
 }
 
 export async function adminSuspendCompany(
   companyId: string,
-  auth: StepUpAuth & { reason?: string },
+  auth: StandingChange,
 ): Promise<Company> {
   const response = await apiFetch<ApiEnvelope<Company>>(
     `${COMPANIES_URL}/admin/${companyId}/suspend`,
@@ -407,10 +411,17 @@ export async function adminSuspendCompany(
   return response.data;
 }
 
-/** Restore a suspended company to approved. */
+/**
+ * Restore a suspended company to approved.
+ *
+ * The reason travels here too. The dialog has always required one for a
+ * reinstatement and the API has always accepted it, but this call had no
+ * field for it, so what the admin typed was dropped and the audit trail
+ * could say why a company was suspended and never why it was let back in.
+ */
 export async function adminReinstateCompany(
   companyId: string,
-  auth: StepUpAuth,
+  auth: StandingChange,
 ): Promise<Company> {
   const response = await apiFetch<ApiEnvelope<Company>>(
     `${COMPANIES_URL}/admin/${companyId}/reinstate`,

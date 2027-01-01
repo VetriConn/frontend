@@ -95,17 +95,29 @@ const SupportTickets = () => {
     [userProfile],
   );
 
+  /*
+    Counted from the tickets, so they are only numbers once the tickets have
+    arrived. While they load, and when the request fails, the hook hands back
+    an empty list, and counting that gave "Total Tickets 0, Open Tickets 0,
+    Critical Unresolved 0": three facts about a queue nobody had been shown.
+    Unknown is a dash here, as on every other console screen.
+  */
+  const known = !isLoading && !isError;
   const stats = useMemo(() => {
-    const total = tickets.length;
-    const open = tickets.filter((t) => t.status === "open").length;
-    const criticalUnresolved = tickets.filter(
-      (t) =>
-        t.priority === "critical" &&
-        t.status !== "resolved" &&
-        t.status !== "closed",
-    ).length;
-    return { total, open, criticalUnresolved };
-  }, [tickets]);
+    const count = (value: number) => (known ? value : "-");
+    return {
+      total: count(tickets.length),
+      open: count(tickets.filter((t) => t.status === "open").length),
+      criticalUnresolved: count(
+        tickets.filter(
+          (t) =>
+            t.priority === "critical" &&
+            t.status !== "resolved" &&
+            t.status !== "closed",
+        ).length,
+      ),
+    };
+  }, [tickets, known]);
 
   const visible = useMemo(() => {
     let list = tickets;

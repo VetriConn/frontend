@@ -12,8 +12,6 @@ import {
 import {
   useAdminMemberCounts,
   useAdminUsers,
-  suspendAdminUser,
-  reinstateAdminUser,
   type AdminUser,
 } from "@/hooks/useAdminUsers";
 import {
@@ -34,8 +32,10 @@ import {
   AdminPagination,
 } from "./AdminTablePanel";
 import KebabMenu, { type KebabAction } from "./KebabMenu";
-import ConfirmDialog from "./ConfirmDialog";
+import StepUpDialog, { type StepUpCreds } from "./StepUpDialog";
+import type { StepUpRefusal } from "./StepUpFields";
 import { userStandingConfirm } from "./confirmCopy";
+import { applyMemberStanding, memberStandingError } from "./memberStanding";
 import { useToaster } from "@/components/ui/Toaster";
 import { formatDate } from "@/lib/date-utils";
 
@@ -56,28 +56,42 @@ const UserManagement = () => {
   }, [isLoading, page, totalPages]);
   const [target, setTarget] = useState<AdminUser | null>(null);
   const [busy, setBusy] = useState(false);
+  /** Why the last attempt in the open dialog was refused, shown inside it. */
+  const [refusal, setRefusal] = useState<StepUpRefusal | null>(null);
 
   const isSuspending = target?.status === "active";
 
-  const handleConfirm = async (reason?: string) => {
+  const closeDialog = () => {
+    if (busy) return;
+    setTarget(null);
+    setRefusal(null);
+  };
+
+  const handleConfirm = async (creds: StepUpCreds) => {
     if (!target) return;
     setBusy(true);
+    setRefusal(null);
     try {
-      if (isSuspending) {
-        await suspendAdminUser(target.id, reason ?? "");
-        showToast({
-          type: "success",
-          title: "User suspended",
-          description: `${target.full_name} cannot sign in.`,
-        });
-      } else {
-        await reinstateAdminUser(target.id, reason);
-        showToast({
-          type: "success",
-          title: "User reinstated",
-          description: `${target.full_name} can sign in again.`,
-        });
-      }
+      // Both routes re-check this admin's own password. The dialog collected
+      // it; a wrong one comes back as a 403 and lands in the catch below.
+      await applyMemberStanding(
+        target.id,
+        isSuspending ? "suspend" : "reinstate",
+        creds,
+      );
+      showToast(
+        isSuspending
+          ? {
+              type: "success",
+              title: "User suspended",
+              description: `${target.full_name} cannot sign in.`,
+            }
+          : {
+              type: "success",
+              title: "User reinstated",
+              description: `${target.full_name} can sign in again.`,
+            },
+      );
       const next = users.map(
         (u): AdminUser =>
           u.id === target.id
@@ -86,8 +100,10 @@ const UserManagement = () => {
       );
       await mutate({ users: next, total, totalPages }, false);
       setTarget(null);
-    } catch {
-      showToast({ type: "error", title: "Couldn't update user" });
+    } catch (caught) {
+      // In the dialog, beside the field, and the dialog stays open: the usual
+      // cause is a mistyped password, and the admin's reason is still typed.
+      setRefusal(memberStandingError(caught));
     } finally {
       setBusy(false);
     }
@@ -142,7 +158,10 @@ const UserManagement = () => {
         <AdminStatCard
           icon={HiOutlineUserCircle}
           label="Showing"
-          value={isLoading ? "-" : users.length}
+          // Unknown while the page loads and when the request failed: the
+          // hook hands back an empty list in both cases, and 0 would be a
+          // claim that nobody matched.
+          value={isLoading || isError ? "-" : users.length}
           tone="gray"
         />
       </AdminStatRow>
@@ -208,14 +227,16 @@ const UserManagement = () => {
         />
       </AdminTablePanel>
 
-      <ConfirmDialog
-        {...userStandingConfirm(isSuspending)}
-        open={!!target}
-        subject={target?.full_name}
-        busy={busy}
-        onClose={() => (busy ? null : setTarget(null))}
-        onConfirm={handleConfirm}
-      />
+      {target && (
+        <StepUpDialog
+          {...userStandingConfirm(isSuspending, target.full_name)}
+          open
+          busy={busy}
+          error={refusal}
+          onClose={closeDialog}
+          onConfirm={handleConfirm}
+        />
+      )}
     </div>
   );
 };

@@ -1,7 +1,34 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import type { ScreeningQuestion } from "@/lib/job-fields";
 import { FIELD_LABEL } from "@/components/ui/fieldStyles";
+import { RequiredMark } from "@/components/ui/RequiredMark";
+
+/** A `t` scoped to `JobApplyForm`, as far as an answer needs one. */
+export type ScreeningAnswerTranslator = (
+  key: "screeningYes" | "screeningNo",
+) => string;
+
+/**
+ * An answer as the applicant reads it, on its chip and in the review pane.
+ *
+ * Only the two answers to a yes or no question are ours to name: they are
+ * stored as the codes "yes" and "no", which is what the employer's side
+ * reads, and the word comes from the catalogue. Every other answer is an
+ * option the employer wrote, or what the applicant typed, and is printed as
+ * it is.
+ */
+export function screeningAnswerLabel(
+  t: ScreeningAnswerTranslator,
+  question: Pick<ScreeningQuestion, "type">,
+  answer: string,
+): string {
+  if (question.type !== "yes_no") return answer;
+  if (answer === "yes") return t("screeningYes");
+  if (answer === "no") return t("screeningNo");
+  return answer;
+}
 
 /**
  * One employer screening question, and the control that answers it.
@@ -29,22 +56,21 @@ export function ScreeningQuestionField({
   value: string[];
   onChange: (values: string[]) => void;
 }) {
+  // The question is the employer's own words. The three things around it
+  // are ours: the word for the asterisk, the placeholder, and yes and no.
+  const t = useTranslations("JobApplyForm");
   const labelId = `screening-${question.id}-label`;
   const fieldId = `screening-${question.id}`;
 
   // "*" is a visual convention: a screen reader either skips it as
   // punctuation or reads "star" mid-question. The word goes to assistive
-  // tech, the asterisk stays visual.
+  // tech, the asterisk stays visual. RequiredMark draws both, and is handed
+  // the word in the reader's language.
   const label = (
     <>
       {question.question}
       {question.required && (
-        <>
-          <span className="text-red-700 ml-0.5" aria-hidden="true">
-            *
-          </span>
-          <span className="sr-only"> (required)</span>
-        </>
+        <RequiredMark className="ml-0.5" label={t("requiredMark")} />
       )}
     </>
   );
@@ -66,7 +92,7 @@ export function ScreeningQuestionField({
           rows={3}
           aria-required={question.required || undefined}
           className="form-input resize-none"
-          placeholder="Type your answer..."
+          placeholder={t("screeningAnswerPlaceholder")}
         />
       </div>
     );
@@ -114,7 +140,7 @@ export function ScreeningQuestionField({
                 }
                 className="sr-only"
               />
-              {opt}
+              {screeningAnswerLabel(t, question, opt)}
             </label>
           );
         })}

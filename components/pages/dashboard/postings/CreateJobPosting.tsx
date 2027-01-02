@@ -1011,26 +1011,27 @@ const CreateJobPosting = ({
             )}
           </div>
 
-          {/* Action Buttons */}
-          <div className="flex items-center justify-between">
+          {/* Action Buttons. Free to wrap: three French labels are wider
+              than a phone, and the pair keeps to the right on its own line. */}
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <button
               type="button"
               onClick={handleSaveDraft}
               disabled={isSaving}
               className="inline-flex items-center gap-2 px-4 py-2.5 border border-gray-200 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors disabled:opacity-50"
             >
-              <HiOutlineClipboardDocument className="w-4 h-4" />
+              <HiOutlineClipboardDocument className="w-4 h-4 shrink-0" />
               {t("saveDraft")}
             </button>
 
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center justify-end gap-3 ml-auto">
               {currentStep > 1 && (
                 <button
                   type="button"
                   onClick={handleBack}
                   className="inline-flex items-center gap-1.5 px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 rounded-lg transition-colors"
                 >
-                  <HiOutlineArrowLeft className="w-4 h-4" />
+                  <HiOutlineArrowLeft className="w-4 h-4 shrink-0" />
                   {t("back")}
                 </button>
               )}
@@ -1042,7 +1043,7 @@ const CreateJobPosting = ({
                   className="inline-flex items-center gap-2 bg-primary text-white px-5 py-2.5 rounded-lg text-sm font-medium hover:bg-primary-hover transition-colors"
                 >
                   {t("continue")}
-                  <HiOutlineArrowRight className="w-4 h-4" />
+                  <HiOutlineArrowRight className="w-4 h-4 shrink-0" />
                 </button>
               ) : (
                 <button
@@ -1052,7 +1053,9 @@ const CreateJobPosting = ({
                   className="inline-flex items-center gap-2 bg-primary text-white px-6 py-2.5 rounded-lg text-sm font-medium hover:bg-primary-hover transition-colors disabled:opacity-50"
                 >
                   {isSaving ? t("publishing") : t("publish")}
-                  {!isSaving && <HiOutlineArrowRight className="w-4 h-4" />}
+                  {!isSaving && (
+                    <HiOutlineArrowRight className="w-4 h-4 shrink-0" />
+                  )}
                 </button>
               )}
             </div>

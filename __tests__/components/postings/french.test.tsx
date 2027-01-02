@@ -103,6 +103,16 @@ it("shows the quick post builder in French", async () => {
   );
 });
 
+it("lets the footer wrap, so the French buttons stay on a phone", () => {
+  // jsdom has no layout: this pins the classes. Measured at 320 to 412px,
+  // where the unwrapped row pushed Continuer off the screen.
+  renderWithIntl(<CreateJobPosting />, { locale: "fr" });
+  const pair = screen.getByRole("button", { name: "Continuer" })
+    .parentElement as HTMLElement;
+  expect(pair).toHaveClass("flex-wrap", "ml-auto");
+  expect(pair.parentElement).toHaveClass("flex-wrap");
+});
+
 it("shows the review step in French", () => {
   renderWithIntl(
     <StepReview

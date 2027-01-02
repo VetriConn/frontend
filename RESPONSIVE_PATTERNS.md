@@ -375,7 +375,7 @@ Before adding `whitespace-nowrap`, read the label in French at Extra-large on a 
 A flex row that cannot wrap is as wide as its children, whatever the screen. Give a row of independent items `flex-wrap`, and separate gaps for the two directions.
 
 - The trust badges under the sign-in form: `flex flex-wrap items-center justify-center gap-x-6 gap-y-2`. Side by side they are wider than a phone at larger text sizes, and in French at the default one.
-- A dialog footer with a text toggle on the left and buttons on the right (`components/security/TwoFactorChallengeDialog.tsx`): the footer is `flex flex-wrap items-center justify-between gap-3`, and the button pair is `flex flex-wrap justify-end gap-2 ml-auto`, so when the pair takes its own line it stays on the right. Without the wrap the Verify button was clipped by up to 71px at 320px in French.
+- A dialog footer with a text toggle on the left and buttons on the right (`components/security/TwoFactorChallengeDialog.tsx`): the footer is `flex flex-wrap items-center justify-between gap-3`, and the button pair is `flex flex-wrap justify-end gap-2 ml-auto`, so when the pair takes its own line it stays on the right. Without the wrap the Verify button was clipped by up to 71px at 320px in French. The job builder's footer (`CreateJobPosting.tsx`) is the same row: unwrapped, its three French labels needed 413px.
 
 The public header's desktop row is the deliberate exception: it is one line by design, so it is given a wider breakpoint instead (see [Breakpoints](#breakpoints)).
 

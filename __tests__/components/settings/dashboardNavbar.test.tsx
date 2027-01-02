@@ -81,4 +81,19 @@ describe("DashboardNavbar", () => {
     );
     expect(setLanguage).toHaveBeenCalledWith("fr");
   });
+
+  it("lets the member's name give way, and nothing else in the row", () => {
+    // jsdom has no layout, so this pins the classes that decide it. Without
+    // min-w-0 on every box around the name, a long one widened the page.
+    renderWithIntl(<DashboardNavbar />, { locale: "en" });
+    const name = screen.getByTitle("Jeanne Roy");
+    expect(name).toHaveClass("truncate");
+    const account = name.closest("button") as HTMLElement;
+    expect(account).toHaveClass("max-w-full");
+    const slot = account.parentElement as HTMLElement;
+    expect(slot).toHaveClass("min-w-0");
+    for (const neighbour of Array.from(slot.parentElement?.children ?? [])) {
+      if (neighbour !== slot) expect(neighbour).toHaveClass("shrink-0");
+    }
+  });
 });

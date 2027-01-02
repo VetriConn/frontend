@@ -483,9 +483,14 @@ const DashboardNavbar = () => {
           className={`${desktopBar} items-center gap-2 min-w-0`}
           ref={jobsDropdownRef}
         >
-          {/* Center Navigation */}
+          {/* Center Navigation. Everything in this row holds its width but
+              the member's name, which gives way when there is no room. */}
           {navItems.map((item) => (
-            <div key={item.name} className="relative" data-tour={item.tourId}>
+            <div
+              key={item.name}
+              className="relative shrink-0"
+              data-tour={item.tourId}
+            >
               {item.dropdown ? (
                 <button
                   onClick={() =>
@@ -551,7 +556,7 @@ const DashboardNavbar = () => {
           <Link
             href={notificationsHref}
             className={clsx(
-              "inline-flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium transition-colors relative",
+              "inline-flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium transition-colors relative shrink-0",
               pathname === notificationsHref
                 ? "text-primary bg-red-50"
                 : "text-gray-600 hover:text-gray-900 hover:bg-gray-50",
@@ -566,14 +571,14 @@ const DashboardNavbar = () => {
             <span>{t("notifications")}</span>
           </Link>
 
-          <Switcher />
+          <Switcher className="shrink-0" />
 
           {/* Profile Dropdown */}
-          <div className="relative" ref={profileDropdownRef}>
+          <div className="relative min-w-0" ref={profileDropdownRef}>
             <button
               data-tour="nav-account"
               onClick={() => setIsProfileDropdownOpen(!isProfileDropdownOpen)}
-              className="flex items-center gap-2 pl-3 pr-2 py-1.5 rounded-lg hover:bg-gray-50 transition-colors"
+              className="flex items-center gap-2 max-w-full pl-3 pr-2 py-1.5 rounded-lg hover:bg-gray-50 transition-colors"
             >
               <div
                 className="w-10 h-10 rounded-full bg-gray-200 flex items-center justify-center overflow-hidden shrink-0"
@@ -597,7 +602,10 @@ const DashboardNavbar = () => {
                 )}
               </div>
               <div className="text-left min-w-0">
-                <p className="text-sm font-medium text-gray-900 leading-tight truncate">
+                <p
+                  className="text-sm font-medium text-gray-900 leading-tight truncate"
+                  title={userName}
+                >
                   {userName}
                 </p>
                 <p className="text-xs text-gray-500 leading-tight">

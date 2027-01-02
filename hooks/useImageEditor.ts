@@ -7,7 +7,6 @@ import {
   buildFilterCss,
   canvasFiltersSupported,
   clampPan,
-  imageRejectionMessage,
   isAcceptedImageType,
   loadImageElement,
   renderEditedImage,
@@ -15,6 +14,7 @@ import {
   type AcceptedImageType,
   type ImageAdjustments,
   type ImageOutputSize,
+  type ImageRejection,
   type ImageTransform,
 } from "@/lib/image/imageEdit";
 
@@ -41,6 +41,37 @@ import {
  */
 
 type EditorStage = "empty" | "editing" | "rendering" | "submitting";
+
+/**
+ * What went wrong: a key under App.profile.imageErrors, or, for a failed
+ * upload, the sentence the server sent.
+ */
+export type ImageEditorError =
+  | {
+      code:
+        | "unsupportedType"
+        | "empty"
+        | "open"
+        | "loadCurrent"
+        | "prepare"
+        | "upload";
+    }
+  | { code: "tooLarge"; maxBytes: number }
+  | { code: "server"; message: string };
+
+function rejectionError(
+  rejection: ImageRejection,
+  maxBytes: number,
+): ImageEditorError {
+  switch (rejection) {
+    case "too-large":
+      return { code: "tooLarge", maxBytes };
+    case "unsupported-type":
+      return { code: "unsupportedType" };
+    case "empty":
+      return { code: "empty" };
+  }
+}
 
 interface UseImageEditorOptions {
   output: ImageOutputSize;
@@ -73,7 +104,7 @@ interface UseImageEditorResult {
    */
   canPan: boolean;
   frameRef: React.RefObject<HTMLDivElement | null>;
-  error: string | null;
+  error: ImageEditorError | null;
   filterCss: string;
   canApplyFilters: boolean;
   selectFile: (file: File) => void;
@@ -114,7 +145,7 @@ export function useImageEditor({
     useState<ImageTransform>(IDENTITY_TRANSFORM);
   const [adjustments, setAdjustmentsState] =
     useState<ImageAdjustments>(IDENTITY_ADJUSTMENTS);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<ImageEditorError | null>(null);
 
   const frameRef = useRef<HTMLDivElement | null>(null);
 
@@ -169,7 +200,7 @@ export function useImageEditor({
     async (file: File) => {
       const rejection = validateImageFile(file, maxBytes);
       if (rejection) {
-        setError(imageRejectionMessage(rejection, maxBytes));
+        setError(rejectionError(rejection, maxBytes));
         return;
       }
 
@@ -180,7 +211,7 @@ export function useImageEditor({
         natural = { width: img.naturalWidth, height: img.naturalHeight };
       } catch {
         URL.revokeObjectURL(url);
-        setError("That image could not be opened. Please try another file.");
+        setError({ code: "open" });
         return;
       }
 
@@ -229,9 +260,7 @@ export function useImageEditor({
         new File([blob], fileNameFromUrl(currentImageUrl), { type }),
       );
     } catch {
-      setError(
-        "We could not load your current image for editing. Please choose a new file.",
-      );
+      setError({ code: "loadCurrent" });
     }
   }, [currentImageUrl, adoptFile]);
 
@@ -303,7 +332,7 @@ export function useImageEditor({
       });
     } catch {
       setStage("editing");
-      setError("We could not prepare that image. Please try another file.");
+      setError({ code: "prepare" });
       return false;
     }
 
@@ -311,7 +340,7 @@ export function useImageEditor({
     // to stay PNG. Better to say so here than to let the server refuse it.
     if (file.size > maxBytes) {
       setStage("editing");
-      setError(imageRejectionMessage("too-large", maxBytes));
+      setError({ code: "tooLarge", maxBytes });
       return false;
     }
 
@@ -323,8 +352,8 @@ export function useImageEditor({
       setStage("editing");
       setError(
         err instanceof Error && err.message
-          ? err.message
-          : "That upload did not go through. Please try again.",
+          ? { code: "server", message: err.message }
+          : { code: "upload" },
       );
       return false;
     }

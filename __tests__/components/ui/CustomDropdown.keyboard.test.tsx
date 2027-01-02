@@ -4,7 +4,7 @@
  * with no arrow-key support at all, which made most forms keyboard-hostile.
  * These tests pin the contract so it cannot regress silently.
  */
-import { render, screen, fireEvent } from "@testing-library/react";
+import { renderWithIntl as render, screen, fireEvent } from "@/test-utils/renderWithIntl";
 import { CustomDropdown } from "@/components/ui/CustomDropdown";
 
 const OPTIONS = [

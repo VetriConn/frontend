@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useState } from "react";
+import { useTranslations } from "next-intl";
 import { useModalFocus } from "@/hooks/useModalFocus";
 import { MAX_REASON_LENGTH } from "@/lib/api/admin";
 import { HiOutlineShieldCheck } from "react-icons/hi2";
@@ -44,7 +45,7 @@ export interface StepUpDialogProps {
 /**
  * Re-authentication prompt for high-risk admin actions (ADM-5). The backend's
  * requireStepUp expects the admin's password and, if they have 2FA, a current
- * TOTP code — so we collect both here rather than letting the action 403.
+ * TOTP code, so we collect both here rather than letting the action 403.
  */
 const StepUpDialog = ({
   open,
@@ -58,6 +59,8 @@ const StepUpDialog = ({
   onClose,
   onConfirm,
 }: StepUpDialogProps) => {
+  const t = useTranslations("Admin.moderation.stepUp");
+  const tDialog = useTranslations("Shared.confirmDialog");
   const [creds, setCreds] = useState<StepUpFieldsValue>(EMPTY_STEP_UP);
   const [reason, setReason] = useState("");
   const reasonErrorId = useId();
@@ -108,13 +111,15 @@ const StepUpDialog = ({
           {requireReason && (
             <div className="space-y-1.5">
               <label className="block">
-                <span className="text-xs font-semibold text-gray-700">Reason</span>
+                <span className="text-xs font-semibold text-gray-700">
+                  {t("reason")}
+                </span>
                 <textarea
                   value={reason}
                   onChange={(e) => setReason(e.target.value)}
                   rows={3}
                   maxLength={MAX_REASON_LENGTH}
-                  placeholder="Recorded in the audit log."
+                  placeholder={t("reasonPlaceholder")}
                   aria-invalid={reasonRefusal ? true : undefined}
                   aria-describedby={reasonRefusal ? reasonErrorId : undefined}
                   className="mt-1.5 w-full px-3 py-2.5 text-sm border border-gray-200 rounded-xl outline-none focus:border-primary focus:ring-2 focus:ring-primary/30 resize-none"
@@ -141,7 +146,7 @@ const StepUpDialog = ({
             disabled={busy}
             className="px-3.5 py-2 rounded-lg text-sm font-semibold text-gray-700 hover:bg-gray-100 disabled:opacity-50"
           >
-            Cancel
+            {tDialog("cancel")}
           </button>
           <button
             onClick={() =>
@@ -157,7 +162,7 @@ const StepUpDialog = ({
                 : "bg-primary hover:bg-primary-hover"
             }`}
           >
-            {busy ? "Verifying…" : confirmLabel}
+            {busy ? t("verifying") : confirmLabel}
           </button>
         </div>
       </div>

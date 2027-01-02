@@ -1,12 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useTranslations } from "next-intl";
 import { ImageUploadDialog } from "@/components/ui/ImageUploadDialog";
 import {
   MAX_COMPANY_BANNER_BYTES,
   MAX_COMPANY_LOGO_BYTES,
 } from "@/lib/upload-limits";
-import { COMPANY_INDUSTRY_OPTIONS } from "@/lib/company-fields";
+import { localizedCompanyIndustryOptions } from "@/lib/company-fields";
 import { CustomDropdown } from "@/components/ui/CustomDropdown";
 import {
   HiOutlineBuildingOffice2,
@@ -71,6 +72,10 @@ const CompanyProfileEditor = ({
   myRole,
   onChanged,
 }: CompanyProfileEditorProps) => {
+  const t = useTranslations("App.companies.editor");
+  const tFields = useTranslations("App.companies.fields");
+  const tErrors = useTranslations("App.companies.errors");
+  const tVocabulary = useTranslations("App.companies.vocabulary");
   const { showToast } = useToaster();
   const canEdit = myRole === "owner" || myRole === "admin";
 
@@ -99,15 +104,15 @@ const CompanyProfileEditor = ({
 
   const validate = (): boolean => {
     const next: Record<string, string> = {};
-    if (!form.name.trim()) next.name = "Company name is required";
+    if (!form.name.trim()) next.name = tErrors("nameRequired");
     if (
       form.email &&
       !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)
     ) {
-      next.email = "Enter a valid email address";
+      next.email = tErrors("email");
     }
     if (form.website && !/^https?:\/\/.+\..+/.test(form.website)) {
-      next.website = "Enter a full URL, including https://";
+      next.website = tErrors("website");
     }
     setErrors(next);
     return Object.keys(next).length === 0;
@@ -129,16 +134,16 @@ const CompanyProfileEditor = ({
       await updateCompany(company._id, changes);
       showToast({
         type: "success",
-        title: "Company updated",
-        description: "Your changes are live.",
+        title: t("updatedTitle"),
+        description: t("updatedDescription"),
       });
       onChanged();
     } catch (err) {
       showToast({
         type: "error",
-        title: "Couldn't save changes",
+        title: t("saveFailed"),
         description:
-          err instanceof Error ? err.message : "Please try again in a moment.",
+          err instanceof Error ? err.message : t("tryAgain"),
       });
     } finally {
       setIsSaving(false);
@@ -166,8 +171,8 @@ const CompanyProfileEditor = ({
     }
     showToast({
       type: "success",
-      title: asset === "logo" ? "Logo updated" : "Banner updated",
-      description: "Your new image is live.",
+      title: asset === "logo" ? t("logoUpdated") : t("bannerUpdated"),
+      description: t("imageLive"),
     });
     onChanged();
   };
@@ -175,12 +180,10 @@ const CompanyProfileEditor = ({
   return (
     <section className={`${PANEL_SURFACE} p-6`}>
       <h2 className="text-lg font-semibold text-gray-900 mb-1">
-        Company profile
+        {t("heading")}
       </h2>
       <p className="text-sm text-gray-500 mb-5">
-        {canEdit
-          ? "This is what job seekers see on your listings."
-          : "Only owners and admins can edit these details."}
+        {canEdit ? t("canEdit") : t("readOnly")}
       </p>
 
       {/* Branding */}
@@ -190,7 +193,7 @@ const CompanyProfileEditor = ({
             // eslint-disable-next-line @next/next/no-img-element
             <img
               src={company.logo_url}
-              alt={`${company.name} logo`}
+              alt={t("logoAlt", { company: company.name })}
               className="w-full h-full object-cover"
             />
           ) : (
@@ -206,7 +209,7 @@ const CompanyProfileEditor = ({
               className="inline-flex items-center gap-2 min-h-[44px] py-2 px-3.5 bg-white border border-gray-200 hover:bg-gray-50 text-gray-700 font-medium text-sm rounded-lg transition-colors"
             >
               <HiOutlinePhoto className="w-4 h-4" aria-hidden="true" />
-              Change logo
+              {t("changeLogo")}
             </button>
 
             <button
@@ -215,7 +218,7 @@ const CompanyProfileEditor = ({
               className="inline-flex items-center gap-2 min-h-[44px] py-2 px-3.5 bg-white border border-gray-200 hover:bg-gray-50 text-gray-700 font-medium text-sm rounded-lg transition-colors"
             >
               <HiOutlinePhoto className="w-4 h-4" aria-hidden="true" />
-              Change banner
+              {t("changeBanner")}
             </button>
           </div>
         )}
@@ -226,9 +229,9 @@ const CompanyProfileEditor = ({
         <ImageUploadDialog
           isOpen={assetDialog === "logo"}
           onClose={() => setAssetDialog(null)}
-          title="Company logo"
-          headline={`Add a logo for ${company.name}`}
-          description="Square works best. This shows on your company profile and on every job you post."
+          title={t("logoTitle")}
+          headline={t("logoHeadline", { company: company.name })}
+          description={t("logoDescription")}
           output={{ width: 1200, height: 1200 }}
           mask="rect"
           maxBytes={MAX_COMPANY_LOGO_BYTES}
@@ -245,9 +248,9 @@ const CompanyProfileEditor = ({
         <ImageUploadDialog
           isOpen={assetDialog === "banner"}
           onClose={() => setAssetDialog(null)}
-          title="Company banner"
-          headline={`Add a banner for ${company.name}`}
-          description="A wide image across the top of your profile. Keep the important part in the middle, because the sides are cropped on a phone."
+          title={t("bannerTitle")}
+          headline={t("bannerHeadline", { company: company.name })}
+          description={t("bannerDescription")}
           output={{ width: 1600, height: 300 }}
           mask="rect"
           maxBytes={MAX_COMPANY_BANNER_BYTES}
@@ -263,7 +266,7 @@ const CompanyProfileEditor = ({
       <form onSubmit={handleSave} noValidate>
         <fieldset disabled={!canEdit} className="border-0 p-0 m-0">
           <FormField
-            label="Company name"
+            label={tFields("companyName")}
             name="company_name"
             value={form.name}
             onChange={(value) => setField("name", value)}
@@ -275,15 +278,15 @@ const CompanyProfileEditor = ({
             {/* Same vocabulary as the application form — this was a free-
                 text field that could overwrite the stored slug with prose. */}
             <CustomDropdown
-              label="Industry"
+              label={tFields("industry")}
               name="company_industry"
-              placeholder="Select industry"
+              placeholder={t("industryPlaceholder")}
               value={form.industry}
               onChange={(value) => setField("industry", value)}
-              options={COMPANY_INDUSTRY_OPTIONS}
+              options={localizedCompanyIndustryOptions(tVocabulary)}
             />
             <FormField
-              label="Company size"
+              label={tFields("companySize")}
               name="size"
               value={form.size}
               onChange={(value) => setField("size", value)}
@@ -293,14 +296,14 @@ const CompanyProfileEditor = ({
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-x-4">
             <FormField
-              label="City"
+              label={tFields("city")}
               name="company_city"
               value={form.city}
               onChange={(value) => setField("city", value)}
               optional
             />
             <FormField
-              label="Country"
+              label={tFields("country")}
               name="company_country"
               value={form.country}
               onChange={(value) => setField("country", value)}
@@ -310,7 +313,7 @@ const CompanyProfileEditor = ({
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-x-4">
             <FormField
-              label="Company email"
+              label={tFields("companyEmail")}
               name="email"
               type="email"
               value={form.email}
@@ -319,7 +322,7 @@ const CompanyProfileEditor = ({
               optional
             />
             <FormField
-              label="Phone number"
+              label={tFields("phone")}
               name="company_phone"
               type="tel"
               value={form.phone_number}
@@ -329,7 +332,7 @@ const CompanyProfileEditor = ({
           </div>
 
           <FormField
-            label="Website"
+            label={tFields("website")}
             name="company_website"
             value={form.website}
             onChange={(value) => setField("website", value)}
@@ -343,8 +346,10 @@ const CompanyProfileEditor = ({
               htmlFor="company_about"
               className="block text-sm text-text-muted mb-1.5 md:mb-2 font-medium"
             >
-              About the company
-              <span className="text-gray-400 font-normal ml-1">(optional)</span>
+              {tFields("about")}
+              <span className="text-gray-400 font-normal ml-1">
+                {tFields("optional")}
+              </span>
             </label>
             <textarea
               id="company_about"
@@ -361,7 +366,7 @@ const CompanyProfileEditor = ({
               disabled={isSaving || !hasChanges}
               className="py-2.5 px-5 bg-primary hover:bg-primary-hover disabled:opacity-60 disabled:cursor-not-allowed text-white font-semibold text-sm rounded-lg transition-colors"
             >
-              {isSaving ? "Saving…" : "Save changes"}
+              {isSaving ? t("saving") : t("save")}
             </button>
           )}
         </fieldset>

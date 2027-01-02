@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import clsx from "clsx";
+import { useTranslations } from "next-intl";
 import { useModalFocus } from "@/hooks/useModalFocus";
 import StepUpFields, {
   EMPTY_STEP_UP,
@@ -12,8 +13,6 @@ import StepUpFields, {
 import { HiOutlineAdjustmentsHorizontal } from "react-icons/hi2";
 import {
   ADMIN_ROLES,
-  ROLE_LABEL,
-  ROLE_DESCRIPTION,
   type AdminMemberRole,
 } from "@/hooks/useAdminTeam";
 import type { AdminStepUp } from "@/lib/api/admin";
@@ -47,6 +46,8 @@ const ChangeAdminRoleDialog = ({
   onClose,
   onConfirm,
 }: ChangeAdminRoleDialogProps) => {
+  const t = useTranslations("Admin.people.roleDialog");
+  const tRoles = useTranslations("Admin.people.roles");
   const [role, setRole] = useState<AdminMemberRole>(currentRole);
   const [creds, setCreds] = useState<StepUpFieldsValue>(EMPTY_STEP_UP);
 
@@ -80,14 +81,14 @@ const ChangeAdminRoleDialog = ({
             <HiOutlineAdjustmentsHorizontal className="w-5 h-5" />
           </div>
           <div className="min-w-0">
-            <h3 className="text-base font-semibold text-gray-900">Change role</h3>
+            <h3 className="text-base font-semibold text-gray-900">{t("title")}</h3>
             <p className="text-xs text-gray-500 mt-0.5 truncate">{memberName}</p>
           </div>
         </div>
 
         <div className="px-5 py-4 space-y-4 max-h-[60vh] overflow-y-auto">
           <fieldset>
-            <legend className="text-xs font-semibold text-gray-700">Role</legend>
+            <legend className="text-xs font-semibold text-gray-700">{t("role")}</legend>
             <div className="mt-1.5 grid grid-cols-1 gap-2">
               {ADMIN_ROLES.map((r) => {
                 const locked = lockedRoles.includes(r);
@@ -107,15 +108,15 @@ const ChangeAdminRoleDialog = ({
                     )}
                   >
                     <p className="text-sm font-semibold text-gray-900">
-                      {ROLE_LABEL[r]}
+                      {tRoles(`${r}.name`)}
                       {r === currentRole && (
                         <span className="ml-1.5 text-[0.6875rem] font-medium text-gray-400">
-                          (current)
+                          {t("current")}
                         </span>
                       )}
                     </p>
                     <p className="text-xs text-gray-500 mt-0.5">
-                      {ROLE_DESCRIPTION[r]}
+                      {tRoles(`${r}.description`)}
                     </p>
                   </button>
                 );
@@ -127,7 +128,7 @@ const ChangeAdminRoleDialog = ({
             <StepUpFields
               value={creds}
               onChange={setCreds}
-              note="Confirm it's you to change access."
+              note={t("stepUpNote")}
               error={error}
             />
           </div>
@@ -139,7 +140,7 @@ const ChangeAdminRoleDialog = ({
             disabled={busy}
             className="px-3.5 py-2 rounded-lg text-sm font-semibold text-gray-700 hover:bg-gray-100 disabled:opacity-50"
           >
-            Cancel
+            {t("cancel")}
           </button>
           <button
             onClick={() =>
@@ -148,7 +149,7 @@ const ChangeAdminRoleDialog = ({
             disabled={!canSubmit}
             className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-sm font-semibold text-white bg-primary hover:bg-primary-hover disabled:opacity-50 disabled:cursor-not-allowed"
           >
-            {busy ? "Saving…" : "Update role"}
+            {busy ? t("saving") : t("update")}
           </button>
         </div>
       </div>

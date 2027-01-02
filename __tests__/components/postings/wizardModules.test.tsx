@@ -1,4 +1,5 @@
-import { render, screen } from "@testing-library/react";
+import { screen } from "@testing-library/react";
+import { renderWithIntl } from "@/test-utils/renderWithIntl";
 import {
   StepJobDetails,
   StepSalaryLocation,
@@ -6,12 +7,14 @@ import {
 } from "@/components/pages/dashboard/postings/steps";
 import {
   INITIAL_FORM_DATA,
-  JOB_CATEGORIES,
+  jobOptions,
   WIZARD_STEPS,
   LITE_STEPS,
   splitSkills,
   cleanStages,
 } from "@/components/pages/dashboard/postings/jobForm";
+import { createTranslator } from "next-intl";
+import en from "@/messages/en";
 
 /**
  * Runtime tripwire for the job-builder split (#47): the wizard's modules
@@ -30,10 +33,19 @@ describe("job builder modules", () => {
     expect(LITE_STEPS).toHaveLength(2);
     expect(INITIAL_FORM_DATA.job_title).toBe("");
     // Option lists are derived from the shared vocabulary, value+label pairs.
-    expect(JOB_CATEGORIES.length).toBeGreaterThan(0);
-    expect(JOB_CATEGORIES[0]).toEqual(
-      expect.objectContaining({ value: expect.any(String), label: expect.any(String) }),
+    const { categories } = jobOptions(
+      createTranslator({ locale: "en", messages: en, namespace: "JobFields" }),
+      createTranslator({
+        locale: "en",
+        messages: en,
+        namespace: "App.postings.options",
+      }),
     );
+    expect(categories.length).toBeGreaterThan(0);
+    expect(categories[0]).toEqual({
+      value: "skilled-trades",
+      label: en.JobFields.industry["skilled-trades"],
+    });
   });
 
   it("payload helpers keep their contracts", () => {
@@ -50,7 +62,7 @@ describe("job builder modules", () => {
   });
 
   it("renders StepJobDetails against the blank form", () => {
-    render(
+    renderWithIntl(
       <StepJobDetails
         formData={INITIAL_FORM_DATA}
         errors={{}}
@@ -63,7 +75,7 @@ describe("job builder modules", () => {
   });
 
   it("renders StepSalaryLocation with the kit's location fields", () => {
-    render(
+    renderWithIntl(
       <StepSalaryLocation
         formData={INITIAL_FORM_DATA}
         errors={{}}
@@ -75,7 +87,7 @@ describe("job builder modules", () => {
   });
 
   it("renders StepReview as a pure summary of the form", () => {
-    render(
+    renderWithIntl(
       <StepReview
         formData={{
           ...INITIAL_FORM_DATA,

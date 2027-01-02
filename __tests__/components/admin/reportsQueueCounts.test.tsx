@@ -13,7 +13,12 @@
  * the hook handed the screen.
  */
 
-import { render, screen, waitFor, within } from "@testing-library/react";
+import {
+  renderWithIntl as render,
+  screen,
+  waitFor,
+  within,
+} from "@/test-utils/renderWithIntl";
 import "@testing-library/jest-dom";
 import React from "react";
 import { SWRConfig } from "swr";

@@ -7,26 +7,28 @@ import {
   type AdminJobRaw,
   adminJobCounts,
 } from "@/lib/api/jobs";
-import { formatJobPay } from "@/lib/job-display";
-import {
-  fieldLabel,
-  JOB_TYPE_LABELS,
-  INDUSTRY_LABELS,
-  WORK_ARRANGEMENT_LABELS,
-  EXPERIENCE_LEVEL_LABELS,
-  MIN_QUALIFICATION_LABELS,
-  SECURITY_CLEARANCE_LABELS,
-  WORK_SCHEDULE_LABELS,
-  PHYSICAL_DEMAND_LABELS,
-  LANGUAGE_LABELS,
-  BENEFIT_LABELS,
-  SCREENING_QUESTION_TYPE_LABELS,
-} from "@/lib/job-fields";
-import { formatDate } from "@/lib/date-utils";
+import type { JobVocabulary } from "@/lib/job-fields";
+import type { Messages } from "@/messages/en";
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
 export type AdminJobStatus = "pending" | "approved" | "rejected";
+
+/** A key under Admin.moderation.jobDetail.fields. */
+type PostingField = keyof Messages["Admin"]["moderation"]["jobDetail"]["fields"];
+
+/** What the employer stored, for the screen to word in the reader's language. */
+export type PostingValue =
+  | { kind: "code"; vocabulary: JobVocabulary; code: string }
+  | { kind: "codes"; vocabulary: JobVocabulary; codes: string[] }
+  | { kind: "text"; text: string }
+  | { kind: "date"; date: string }
+  | { kind: "yes" };
+
+interface PostingDetail {
+  field: PostingField;
+  value: PostingValue;
+}
 
 export interface AdminJob {
   id: string;
@@ -34,9 +36,9 @@ export interface AdminJob {
   company_name: string;
   company_logo?: string;
   location: string;
-  employment_type: string;
-  /** Pay, already formatted for display — not the removed salary_range column. */
-  pay?: string;
+  /** The stored job type code. */
+  employment_type?: string;
+  compensation?: AdminJobRaw["compensation"];
   description: string;
   /** The Tasks list. Present on the public page and absent here until now. */
   responsibilities: string[];
@@ -48,7 +50,7 @@ export interface AdminJob {
    * employer's behalf to the people least able to absorb a false one, and
    * they were being approved unseen.
    */
-  details: Array<{ label: string; value: string }>;
+  details: PostingDetail[];
   /** What applicants are asked before they can apply. */
   screening: Array<{ question: string; type: string; required: boolean }>;
   submittedAt: string; // ISO
@@ -59,7 +61,7 @@ export interface AdminJob {
   rejection_reason?: string;
   /** __v the row was loaded at; decisions are preconditioned on it. */
   version?: number;
-  /** Keyword scam signals from the backend detector — worth a close look. */
+  /** Keyword scam signals from the backend detector, worth a close look. */
   scam_flags?: string[];
   employer: {
     id: string;
@@ -78,44 +80,45 @@ function deriveStatus(j: AdminJobRaw): AdminJobStatus {
 
 
 /** A row only appears when the employer actually supplied it. */
-function postingDetails(j: AdminJobRaw): Array<{ label: string; value: string }> {
-  const rows: Array<{ label: string; value: string }> = [];
-  const add = (label: string, value: string | undefined | null) => {
-    if (value) rows.push({ label, value });
+function postingDetails(j: AdminJobRaw): PostingDetail[] {
+  const rows: PostingDetail[] = [];
+  const add = (field: PostingField, value: PostingValue | false) => {
+    if (value) rows.push({ field, value });
   };
-  const yes = (label: string, value: boolean | undefined) => {
-    if (value) rows.push({ label, value: "Yes" });
-  };
+  const code = (vocabulary: JobVocabulary, value?: string): PostingValue | false =>
+    !!value && { kind: "code", vocabulary, code: value };
+  const codes = (vocabulary: JobVocabulary, values?: string[]): PostingValue | false =>
+    !!values?.length && { kind: "codes", vocabulary, codes: values };
+  const text = (value?: string): PostingValue | false =>
+    !!value && { kind: "text", text: value };
+  const date = (value?: string): PostingValue | false =>
+    !!value && { kind: "date", date: value };
+  const yes = (value?: boolean): PostingValue | false =>
+    !!value && { kind: "yes" };
 
-  add("Category", fieldLabel(INDUSTRY_LABELS, j.job_category));
-  add("Work arrangement", fieldLabel(WORK_ARRANGEMENT_LABELS, j.work_arrangement));
-  add("Experience level", fieldLabel(EXPERIENCE_LEVEL_LABELS, j.experience_level));
-  add("Minimum qualification", fieldLabel(MIN_QUALIFICATION_LABELS, j.min_qualification));
-  add("Security clearance", fieldLabel(SECURITY_CLEARANCE_LABELS, j.security_clearance));
-  add("Work schedule", fieldLabel(WORK_SCHEDULE_LABELS, j.work_schedule));
-  add("Physical demands", fieldLabel(PHYSICAL_DEMAND_LABELS, j.physical_demands));
-  add("Skills", j.skills);
-  add(
-    "Languages",
-    (j.languages ?? []).map((l) => fieldLabel(LANGUAGE_LABELS, l) ?? l).join(", "),
-  );
-  add(
-    "Benefits",
-    (j.benefits ?? []).map((b) => fieldLabel(BENEFIT_LABELS, b) ?? b).join(", "),
-  );
-  add("Certifications", (j.certifications ?? []).join(", "));
-  add("Openings", j.openings ? String(j.openings) : undefined);
-  add("Application deadline", j.application_deadline ? formatDate(j.application_deadline) : undefined);
-  add("Expected start", j.start_date ? formatDate(j.start_date) : undefined);
+  add("category", code("industry", j.job_category));
+  add("workArrangement", code("workArrangement", j.work_arrangement));
+  add("experienceLevel", code("experienceLevel", j.experience_level));
+  add("minQualification", code("minQualification", j.min_qualification));
+  add("securityClearance", code("securityClearance", j.security_clearance));
+  add("workSchedule", code("workSchedule", j.work_schedule));
+  add("physicalDemands", code("physicalDemands", j.physical_demands));
+  add("skills", text(j.skills));
+  add("languages", codes("language", j.languages));
+  add("benefits", codes("benefit", j.benefits));
+  add("certifications", text((j.certifications ?? []).join(", ")));
+  add("openings", text(j.openings ? String(j.openings) : undefined));
+  add("deadline", date(j.application_deadline));
+  add("start", date(j.start_date));
 
   // Claims, grouped last because they are what a reviewer is really deciding
-  // about — the rest is description, these are undertakings.
-  yes("Veteran-friendly", j.veteran_friendly);
-  yes("Open to returners", j.open_to_returners);
-  yes("Accommodations offered", j.accommodations_offered);
-  yes("Physically accessible", j.physically_accessible);
-  yes("Visa sponsorship", j.visa_sponsorship);
-  yes("Driver's licence required", j.requires_drivers_license);
+  // about. The rest is description, these are undertakings.
+  add("veteranFriendly", yes(j.veteran_friendly));
+  add("openToReturners", yes(j.open_to_returners));
+  add("accommodations", yes(j.accommodations_offered));
+  add("accessible", yes(j.physically_accessible));
+  add("visa", yes(j.visa_sponsorship));
+  add("driversLicence", yes(j.requires_drivers_license));
 
   return rows;
 }
@@ -127,20 +130,15 @@ export function toAdminJob(j: AdminJobRaw): AdminJob {
     company_name: j.company_name,
     company_logo: j.company_logo,
     location: j.location || "Canada",
-    employment_type:
-      fieldLabel(JOB_TYPE_LABELS, j.job_type) ?? (j.job_type || "-"),
-    // No cast needed now that pay is one object with one shape everywhere —
-    // this used to assemble four loose fields and assert the result matched.
-    // formatJobPay, so a volunteer role reaches the reviewer as "Volunteer,
-    // unpaid" and not as a posting with no pay line at all.
-    pay: formatJobPay({ compensation: j.compensation }, "full") ?? undefined,
+    employment_type: j.job_type,
+    compensation: j.compensation,
     description: j.description || "",
     responsibilities: j.responsibilities ?? [],
     requirements: j.qualifications ?? [],
     details: postingDetails(j),
     screening: (j.screening_questions ?? []).map((q) => ({
       question: q.question,
-      type: fieldLabel(SCREENING_QUESTION_TYPE_LABELS, q.type) ?? q.type,
+      type: q.type,
       required: q.required ?? false,
     })),
     submittedAt: j.createdAt || "",
@@ -223,7 +221,7 @@ export async function rejectAdminJob(
 
 /**
  * Take a live (approved) listing down. The backend expresses this as a reject
- * with a reason — it moves the job out of the published set and back into the
+ * with a reason, it moves the job out of the published set and back into the
  * moderated states.
  */
 export async function unpublishAdminJob(

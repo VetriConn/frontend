@@ -111,7 +111,7 @@ describe("ContactInfoStep province dropdown", () => {
     );
   });
 
-  it("keeps the US states listed, in English, on the French page", () => {
+  it("names the US states in French on the French page", () => {
     render(
       <ContactInfoStep
         {...makeProps({
@@ -123,7 +123,7 @@ describe("ContactInfoStep province dropdown", () => {
 
     const labels = openProvinces();
     expect(labels.length).toBeGreaterThan(50);
-    expect(labels).toContain("California");
+    expect(labels).toContain("Californie");
   });
 
   it("still offers a free-text box for a country with no region list", () => {

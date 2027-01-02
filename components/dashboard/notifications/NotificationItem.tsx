@@ -1,8 +1,9 @@
 import Link from "next/link";
+import { useTranslations } from "next-intl";
+import { useRelativeTime } from "@/components/dashboard/useRelativeTime";
 import { HiOutlineCheck, HiOutlineTrash } from "react-icons/hi2";
 import { NotificationItem as NotificationItemType } from "@/types/api";
 import { NOTIFICATION_CONFIG } from "./notification-config";
-import { formatRelativeTime } from "@/lib/date-utils";
 
 interface NotificationItemProps {
   notification: NotificationItemType;
@@ -15,6 +16,8 @@ export function NotificationItem({
   onMarkAsRead,
   onDelete,
 }: NotificationItemProps) {
+  const t = useTranslations("App.hiring.notifications");
+  const relativeTime = useRelativeTime();
   const config = NOTIFICATION_CONFIG[notification.type] || NOTIFICATION_CONFIG.system;
 
   return (
@@ -63,7 +66,7 @@ export function NotificationItem({
             {notification.description}
           </p>
           <span className="text-xs text-gray-400 mt-2 block">
-            {formatRelativeTime(notification.createdAt)}
+            {relativeTime(notification.createdAt)}
           </span>
         </Link>
       ) : (
@@ -81,7 +84,7 @@ export function NotificationItem({
             {notification.description}
           </p>
           <span className="text-xs text-gray-400 mt-2 block">
-            {formatRelativeTime(notification.createdAt)}
+            {relativeTime(notification.createdAt)}
           </span>
         </div>
       )}
@@ -94,8 +97,8 @@ export function NotificationItem({
           <button
             onClick={() => onMarkAsRead(notification._id)}
             className="p-2.5 min-h-[44px] min-w-[44px] flex items-center justify-center rounded-md text-gray-400 hover:text-emerald-600 hover:bg-emerald-50 transition-colors"
-            title="Mark as read"
-            aria-label="Mark as read"
+            title={t("markRead")}
+            aria-label={t("markRead")}
           >
             <HiOutlineCheck className="w-4 h-4" />
           </button>
@@ -103,8 +106,8 @@ export function NotificationItem({
         <button
           onClick={() => onDelete(notification._id)}
           className="p-2.5 min-h-[44px] min-w-[44px] flex items-center justify-center rounded-md text-gray-400 hover:text-red-600 hover:bg-red-50 transition-colors"
-          title="Delete"
-          aria-label="Delete notification"
+          title={t("delete")}
+          aria-label={t("deleteLabel")}
         >
           <HiOutlineTrash className="w-4 h-4" />
         </button>

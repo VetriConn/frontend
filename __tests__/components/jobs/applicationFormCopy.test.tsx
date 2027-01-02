@@ -502,7 +502,9 @@ describe("the application form in French", () => {
     await renderForm("fr", { draft: DRAFT });
 
     // The stored day, "2027-03-05", as French writes it.
-    const dateButton = screen.getByRole("button", { name: "5 mars 2027" });
+    const dateButton = await screen.findByRole("button", {
+      name: "5 mars 2027",
+    });
     expect(
       screen.getByRole("combobox", { name: "Horaire souhaité" }),
     ).toHaveTextContent("Disponible la fin de semaine");

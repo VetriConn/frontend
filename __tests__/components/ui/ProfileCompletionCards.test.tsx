@@ -1,7 +1,11 @@
 /**
  * Tests for the dismissible profile nudge.
  */
-import { render, screen, fireEvent } from "@testing-library/react";
+import {
+  renderWithIntl as render,
+  screen,
+  fireEvent,
+} from "@/test-utils/renderWithIntl";
 import { CompleteProfileCard } from "@/components/ui/ProfileCompletionCards";
 
 describe("CompleteProfileCard", () => {

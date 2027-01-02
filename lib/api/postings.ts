@@ -84,6 +84,19 @@ export interface CreateJobInput {
   company_id?: string;
 }
 
+/**
+ * A 2xx answer with nothing in it. The code names the sentence under
+ * App.postings.errors, for a screen that shows it in the reader's language.
+ */
+export class EmptyResponseError extends Error {
+  constructor(
+    readonly code: "job" | "updatedJob" | "application",
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
 export async function getMyPostings(): Promise<PostedJobSummary[]> {
   const response = await apiFetch<ApiEnvelope<{ jobs: PostedJobSummary[] }>>(
     `${API_BASE_URL}/api/v1/jobs/mine`,
@@ -168,7 +181,10 @@ export async function getReceivedApplication(
     { method: "GET" },
   );
   if (!response.data?.application) {
-    throw new Error("Application not returned by server");
+    throw new EmptyResponseError(
+      "application",
+      "Application not returned by server",
+    );
   }
   return response.data;
 }
@@ -184,7 +200,7 @@ export async function getMyPosting(
   );
 
   if (!response.data?.job) {
-    throw new Error("Job not returned by server");
+    throw new EmptyResponseError("job", "Job not returned by server");
   }
 
   return response.data.job;
@@ -205,7 +221,7 @@ export async function createPosting(
   );
 
   if (!response.data?.job) {
-    throw new Error("Job not returned by server");
+    throw new EmptyResponseError("job", "Job not returned by server");
   }
 
   return response.data.job;
@@ -227,7 +243,10 @@ export async function updatePosting(
   );
 
   if (!response.data?.job) {
-    throw new Error("Updated job not returned by server");
+    throw new EmptyResponseError(
+      "updatedJob",
+      "Updated job not returned by server",
+    );
   }
 
   return response.data.job;
@@ -257,7 +276,10 @@ export async function updateApplicationStatus(
   });
 
   if (!response.data?.application) {
-    throw new Error("Application not returned by server");
+    throw new EmptyResponseError(
+      "application",
+      "Application not returned by server",
+    );
   }
 
   return response.data.application;

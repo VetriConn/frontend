@@ -1,6 +1,7 @@
 "use client";
 import React, { createContext, useContext, useRef, useState, ReactNode } from "react";
 import clsx from "clsx";
+import { useTranslations } from "next-intl";
 
 interface Toast {
   id: number;
@@ -33,6 +34,22 @@ export const useToaster = () => {
 const TOAST_DURATION_MS = 7000;
 const ERROR_TOAST_DURATION_MS = 10000;
 
+function DismissButton({ onClick }: { onClick: () => void }) {
+  const t = useTranslations("Shared.toaster");
+  return (
+    <button
+      type="button"
+      aria-label={t("dismiss")}
+      onClick={onClick}
+      className="shrink-0 w-11 h-11 -my-1 flex items-center justify-center text-gray-400 hover:text-gray-700 cursor-pointer"
+    >
+      <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none">
+        <path d="M3 3l10 10M13 3L3 13" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+      </svg>
+    </button>
+  );
+}
+
 export const ToasterProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const [toasts, setToasts] = useState<Toast[]>([]);
   // Monotonic ids: two toasts in the same millisecond must not share one.
@@ -44,7 +61,7 @@ export const ToasterProvider: React.FC<{ children: ReactNode }> = ({ children })
   const showToast = (toast: Omit<Toast, "id">) => {
     const id = nextId.current++;
     setToasts((prev) => [...prev, { ...toast, id }]);
-    // Remove by id, not from the front — overlapping timers were popping
+    // Remove by id, not from the front, overlapping timers were popping
     // whichever toast happened to be oldest, including ones just shown.
     setTimeout(
       () => removeToast(id),
@@ -83,16 +100,7 @@ export const ToasterProvider: React.FC<{ children: ReactNode }> = ({ children })
                 </button>
               )}
             </div>
-            <button
-              type="button"
-              aria-label="Dismiss notification"
-              onClick={() => removeToast(toast.id)}
-              className="shrink-0 w-11 h-11 -my-1 flex items-center justify-center text-gray-400 hover:text-gray-700 cursor-pointer"
-            >
-              <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none">
-                <path d="M3 3l10 10M13 3L3 13" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-              </svg>
-            </button>
+            <DismissButton onClick={() => removeToast(toast.id)} />
           </div>
         ))}
       </div>

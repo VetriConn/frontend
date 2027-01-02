@@ -3,8 +3,9 @@ import {
   HiOutlineXMark,
   HiOutlineInbox,
 } from "react-icons/hi2";
+import { useTranslations } from "next-intl";
+import { useRelativeTime } from "@/components/dashboard/useRelativeTime";
 import { Avatar } from "@/components/ui/Avatar";
-import { formatRelativeTime } from "@/lib/date-utils";
 
 import { Conversation } from "@/types/inbox";
 
@@ -30,6 +31,8 @@ export function ConversationList({
   isLoading,
   hiddenOnMobile,
 }: ConversationListProps) {
+  const t = useTranslations("App.hiring.inbox");
+  const relativeTime = useRelativeTime();
   return (
     <div
       className={`${
@@ -46,14 +49,14 @@ export function ConversationList({
             type="text"
             value={searchQuery}
             onChange={(e) => onSearchChange(e.target.value)}
-            placeholder="Search conversations..."
+            placeholder={t("searchPlaceholder")}
             className="w-full pl-10 pr-10 py-2 border border-gray-200 rounded-lg text-sm outline-none transition-colors focus:border-gray-500 focus:ring-2 focus:ring-gray-300/60"
           />
           {searchQuery && (
             <button
               onClick={onClearSearch}
               className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 transition-colors"
-              aria-label="Clear search"
+              aria-label={t("clearSearch")}
             >
               <HiOutlineXMark className="w-4 h-4" />
             </button>
@@ -87,7 +90,7 @@ export function ConversationList({
           ))}
         {isLoading && conversations.length === 0 && (
           <span className="sr-only" role="status">
-            Loading conversations
+            {t("loadingConversations")}
           </span>
         )}
 
@@ -117,7 +120,7 @@ export function ConversationList({
                     {convo.name}
                   </p>
                   <span className="text-xs text-gray-400 shrink-0">
-                    {formatRelativeTime(convo.appliedAt)}
+                    {relativeTime(convo.appliedAt)}
                   </span>
                 </div>
                 <p className="text-xs text-gray-500 truncate mb-1">
@@ -139,10 +142,10 @@ export function ConversationList({
               <HiOutlineInbox className="w-8 h-8 text-gray-400" />
             </div>
             <p className="text-sm font-medium text-gray-900 mb-1">
-              No conversations found
+              {t("noConversations")}
             </p>
             <p className="text-xs text-gray-500">
-              Your messages will appear here
+              {t("noConversationsHint")}
             </p>
           </div>
         )}

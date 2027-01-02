@@ -2,13 +2,14 @@
 import React, { useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
+import { useLocale, useTranslations } from "next-intl";
 import { useUserProfile } from "@/hooks/useUserProfile";
 import {
-  PROVINCES,
   EXPERIENCE_LEVELS,
-  EXPERIENCE_LEVEL_LABELS,
-  toOptions,
+  WORK_ARRANGEMENTS,
+  localizedFieldLabel,
 } from "@/lib/job-fields";
+import { localizedRegionOptions } from "@/lib/regions";
 import { pickGreeting } from "@/lib/greeting";
 import { CustomDropdown } from "@/components/ui/CustomDropdown";
 import { HiMagnifyingGlass } from "react-icons/hi2";
@@ -52,7 +53,7 @@ const RecommendedJobs = dynamic(
   },
 );
 
-// One compact field style for the whole filter row — keeps a 44px touch
+// One compact field style for the whole filter row, keeps a 44px touch
 // target (this is the dashboard, where accessibility settings scale text) and
 // the theme's focus ring.
 const FILTER_FIELD =
@@ -107,42 +108,51 @@ function FilterField({
   );
 }
 
-// Every work arrangement the vocabulary has — this row used to omit
-// "hybrid", making hybrid jobs unreachable from the dashboard filter.
-const WORK_TYPE_OPTIONS = [
-  { value: "", label: "All" },
-  { value: "remote", label: "Remote" },
-  { value: "hybrid", label: "Hybrid" },
-  { value: "onsite", label: "On-site" },
-];
-
-// One option list with the same labels the find-jobs filter panel derives
-// from the shared vocabulary — not a hand-typed near-copy.
-const EXPERIENCE_OPTIONS = toOptions(EXPERIENCE_LEVELS, EXPERIENCE_LEVEL_LABELS);
-
-const LOCATION_OPTIONS = [
-  { value: "", label: "All locations" },
-  ...PROVINCES.map((p) => ({ value: p.code, label: p.name })),
-];
-
-// The profile nudge, once dismissed, stays gone for three days — the full
+// The profile nudge, once dismissed, stays gone for three days, the full
 // reminder lives permanently on the profile page, so there's no need to keep
 // it in the way here.
 const PROFILE_REMINDER_KEY = "vetriconn-profile-reminder-until";
 const PROFILE_REMINDER_SNOOZE_MS = 3 * 24 * 60 * 60 * 1000;
 
-// Quick shortcuts under the search — the kinds of work this board's audience
-// looks for most. Each runs the search as a keyword.
+// Quick shortcuts under the search, the kinds of work this board's audience
+// looks for most. Each runs the search as a keyword: the word shown follows
+// the language, the keyword sent does not, since postings are searched as
+// written.
 const POPULAR_SEARCHES = [
-  "Security",
-  "Driving",
-  "Administration",
-  "Customer Service",
-  "Skilled Trades",
-];
+  { sent: "Security", key: "security" },
+  { sent: "Driving", key: "driving" },
+  { sent: "Administration", key: "administration" },
+  { sent: "Customer Service", key: "customerService" },
+  { sent: "Skilled Trades", key: "skilledTrades" },
+] as const;
 
 const FindJobsDashboard = () => {
   const router = useRouter();
+  const t = useTranslations("App.search.finder");
+  const tGreeting = useTranslations("App.search.greeting");
+  const tField = useTranslations("JobFields");
+  const tProvince = useTranslations("Provinces");
+  const locale = useLocale();
+
+  // Every work arrangement the vocabulary has, hybrid included.
+  const workTypeOptions = [
+    { value: "", label: t("all") },
+    ...WORK_ARRANGEMENTS.map((value) => ({
+      value,
+      label: localizedFieldLabel(tField, "workArrangement", value) ?? value,
+    })),
+  ];
+  const experienceOptions = [
+    { value: "", label: t("allLevels") },
+    ...EXPERIENCE_LEVELS.map((value) => ({
+      value,
+      label: localizedFieldLabel(tField, "experienceLevel", value) ?? value,
+    })),
+  ];
+  const locationOptions = [
+    { value: "", label: t("allLocations") },
+    ...localizedRegionOptions("Canada", tProvince, locale),
+  ];
   const { userProfile, profileCompletion, isLoading } = useUserProfile();
 
   // Search and filter state
@@ -151,11 +161,19 @@ const FindJobsDashboard = () => {
   const [workType, setWorkType] = useState("");
   const [experienceLevel, setExperienceLevel] = useState("");
 
-  // A rotating, time-and-country greeting — a fresh one each visit. Falls back
+  // A rotating, time-and-country greeting, a fresh one each visit. Falls back
   // to a plain "Greetings, {name}" when no country is set.
   const greeting = useMemo(
-    () => pickGreeting(userProfile?.full_name, userProfile?.country),
-    [userProfile?.full_name, userProfile?.country],
+    () =>
+      pickGreeting(
+        tGreeting,
+        userProfile?.full_name,
+        userProfile?.country,
+      ),
+    // tGreeting changes with the language only, and a new identity on every
+    // render would reroll the greeting.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [userProfile?.full_name, userProfile?.country, locale],
   );
 
   const isProfileComplete = profileCompletion.percentage === 100;
@@ -177,7 +195,7 @@ const FindJobsDashboard = () => {
         String(Date.now() + PROFILE_REMINDER_SNOOZE_MS),
       );
     } catch {
-      // A storage failure just means the nudge returns next visit — harmless.
+      // A storage failure just means the nudge returns next visit, harmless.
     }
     setReminderVisible(false);
   };
@@ -187,7 +205,7 @@ const FindJobsDashboard = () => {
     if (searchQuery) params.set("q", searchQuery);
     if (location) params.set("location", location);
     // Work arrangement, under its own param. This used to go out as "type",
-    // which find-jobs forwards to the backend as jobType — so the Remote
+    // which find-jobs forwards to the backend as jobType, so the Remote
     // button silently filtered for a job *type* called "remote" and matched
     // nothing.
     if (workType) params.set("arrangement", workType);
@@ -202,7 +220,7 @@ const FindJobsDashboard = () => {
   return (
     <div className="min-h-screen bg-gray-50">
       <div className="w-full">
-        {/* Header — a rotating, localized greeting; "Find Your Next
+        {/* Header, a rotating, localized greeting; "Find Your Next
             Opportunity" moved up here from the search card it used to title. */}
         <div className="mb-5">
           {isLoading ? (
@@ -214,10 +232,10 @@ const FindJobsDashboard = () => {
               {greeting}
             </h1>
           )}
-          <p className="text-gray-600 mt-1">Find Your Next Opportunity</p>
+          <p className="text-gray-600 mt-1">{t("subtitle")}</p>
         </div>
 
-        {/* Search & filters — a clean, cohesive panel. Labels stay (this is
+        {/* Search & filters, a clean, cohesive panel. Labels stay (this is
             the dashboard, where the accessibility text size can scale) and
             every control keeps a 44px target; the row wraps rather than
             clipping. Popular shortcuts sit below. */}
@@ -228,7 +246,7 @@ const FindJobsDashboard = () => {
               to agree at the bottom. */}
           <div className="flex flex-wrap items-start gap-3 md:gap-4">
             <FilterField
-              label="Job Search"
+              label={t("jobSearch")}
               htmlFor="dashboard-job-search"
               className="flex-1 min-w-56"
             >
@@ -237,7 +255,7 @@ const FindJobsDashboard = () => {
                 <input
                   id="dashboard-job-search"
                   type="text"
-                  placeholder="Search jobs by title or keyword"
+                  placeholder={t("searchPlaceholder")}
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   onKeyDown={(e) => {
@@ -248,42 +266,42 @@ const FindJobsDashboard = () => {
               </div>
             </FilterField>
 
-            {/* Location — province codes match the state_province column the
+            {/* Location, province codes match the state_province column the
                 backend filters on. CustomDropdown like every other select on
                 the dashboard; this page kept the last native ones. */}
             <div className="min-w-44">
               <CustomDropdown
-                label="Location"
+                label={t("location")}
                 labelClassName={FILTER_LABEL}
                 name="dashboard-location"
-                placeholder="All locations"
+                placeholder={t("allLocations")}
                 value={location}
                 onChange={setLocation}
-                options={LOCATION_OPTIONS}
+                options={locationOptions}
               />
             </div>
 
             <div className="min-w-40">
               <CustomDropdown
-                label="Work Type"
+                label={t("workType")}
                 labelClassName={FILTER_LABEL}
                 name="dashboard-work-type"
-                placeholder="All"
+                placeholder={t("all")}
                 value={workType}
                 onChange={setWorkType}
-                options={WORK_TYPE_OPTIONS}
+                options={workTypeOptions}
               />
             </div>
 
             <div className="min-w-40">
               <CustomDropdown
-                label="Experience Level"
+                label={t("experienceLevel")}
                 labelClassName={FILTER_LABEL}
                 name="dashboard-experience"
-                placeholder="All levels"
+                placeholder={t("allLevels")}
                 value={experienceLevel}
                 onChange={setExperienceLevel}
-                options={[{ value: "", label: "All levels" }, ...EXPERIENCE_OPTIONS]}
+                options={experienceOptions}
               />
             </div>
 
@@ -297,22 +315,22 @@ const FindJobsDashboard = () => {
                 className="h-11 inline-flex items-center gap-2 rounded-lg bg-primary px-6 text-sm font-medium text-white transition-colors hover:bg-primary-hover"
               >
                 <HiMagnifyingGlass className="w-4 h-4" />
-                Find jobs
+                {t("submit")}
               </button>
             </FilterField>
           </div>
 
           {/* Popular searches */}
           <div className="mt-4 flex flex-wrap items-center gap-2">
-            <span className="text-sm font-medium text-gray-500">Popular:</span>
-            {POPULAR_SEARCHES.map((term) => (
+            <span className="text-sm font-medium text-gray-500">{t("popular")}</span>
+            {POPULAR_SEARCHES.map(({ sent, key }) => (
               <button
-                key={term}
+                key={key}
                 type="button"
-                onClick={() => quickSearch(term)}
+                onClick={() => quickSearch(sent)}
                 className="rounded-full border border-gray-200 px-4 py-2 min-h-[44px] text-sm font-medium text-gray-600 transition-colors hover:border-primary hover:text-primary"
               >
-                {term}
+                {t(`popularSearches.${key}`)}
               </button>
             ))}
           </div>

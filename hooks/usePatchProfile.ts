@@ -1,54 +1,33 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 import { patchUserProfile } from "@/lib/api";
 import type { ProfileUpdate } from "@/lib/api/profile";
 import { useToaster } from "@/components/ui/Toaster";
 import type { UserProfileResponse } from "@/types/api";
 
-function getProfileUpdateToastContent(data: ProfileUpdate) {
+/** Which of the App.profile.toasts pairs (key and key + "Body") to show. */
+function getProfileUpdateToastKey(data: ProfileUpdate) {
   const keys = Object.keys(data);
 
   const matchesExactly = (...expectedKeys: string[]) =>
     keys.length === expectedKeys.length &&
     expectedKeys.every((key) => keys.includes(key));
 
-  if (matchesExactly("skills")) {
-    return {
-      title: "Skills updated",
-      description: "Your skills have been updated successfully",
-    };
-  }
-
-  if (matchesExactly("work_experience")) {
-    return {
-      title: "Work experience updated",
-      description: "Your work experience has been updated successfully",
-    };
-  }
-
-  if (matchesExactly("education")) {
-    return {
-      title: "Education updated",
-      description: "Your education has been updated successfully",
-    };
-  }
+  if (matchesExactly("skills")) return "skillsUpdated";
+  if (matchesExactly("work_experience")) return "experienceUpdated";
+  if (matchesExactly("education")) return "educationUpdated";
 
   if (
     matchesExactly("full_name", "bio") ||
     matchesExactly("full_name") ||
     matchesExactly("bio")
   ) {
-    return {
-      title: "Public profile updated",
-      description: "Your public profile has been updated successfully",
-    };
+    return "publicProfileUpdated";
   }
 
   if (keys.every((key) => ["phone_number", "city", "country"].includes(key))) {
-    return {
-      title: "Contact info updated",
-      description: "Your contact information has been updated successfully",
-    };
+    return "contactUpdated";
   }
 
   if (
@@ -56,17 +35,10 @@ function getProfileUpdateToastContent(data: ProfileUpdate) {
       ["job_title", "industry", "years_of_experience"].includes(key),
     )
   ) {
-    return {
-      title: "Professional info updated",
-      description:
-        "Your professional information has been updated successfully",
-    };
+    return "professionalUpdated";
   }
 
-  return {
-    title: "Profile updated",
-    description: "Your profile has been updated successfully",
-  };
+  return "profileUpdated";
 }
 
 interface UsePatchProfileReturn {
@@ -78,6 +50,7 @@ interface UsePatchProfileReturn {
 export function usePatchProfile(
   onSuccess?: (data: UserProfileResponse) => void,
 ): UsePatchProfileReturn {
+  const t = useTranslations("App.profile.toasts");
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const { showToast } = useToaster();
@@ -91,13 +64,13 @@ export function usePatchProfile(
 
     try {
       const response = await patchUserProfile(data);
-      const toastContent = getProfileUpdateToastContent(data);
+      const toastKey = getProfileUpdateToastKey(data);
 
       // Show success toast
       showToast({
         type: "success",
-        title: toastContent.title,
-        description: toastContent.description,
+        title: t(toastKey),
+        description: t(`${toastKey}Body`),
       });
 
       // Call onSuccess callback if provided
@@ -109,7 +82,7 @@ export function usePatchProfile(
       return response;
     } catch (err) {
       const errorMessage =
-        err instanceof Error ? err.message : "Failed to update profile";
+        err instanceof Error ? err.message : t("updateError");
       setError(errorMessage);
 
       // Handle session expiration (401)
@@ -119,8 +92,8 @@ export function usePatchProfile(
       ) {
         showToast({
           type: "error",
-          title: "Session expired",
-          description: "Please log in again",
+          title: t("sessionExpired"),
+          description: t("sessionExpiredBody"),
         });
         router.push("/signin");
       }
@@ -128,7 +101,7 @@ export function usePatchProfile(
       // Show error toast
       showToast({
         type: "error",
-        title: "Update failed",
+        title: t("updateFailed"),
         description: errorMessage,
       });
 

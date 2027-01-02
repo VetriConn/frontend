@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useFormatter, useTranslations } from "next-intl";
 import { CustomDropdown } from "@/components/ui/CustomDropdown";
 import clsx from "clsx";
 import { HiOutlineDocumentText } from "react-icons/hi2";
@@ -26,7 +27,6 @@ import {
   AdminLoadError,
   AdminPagination,
 } from "./AdminTablePanel";
-import { formatDateTime } from "@/lib/date-utils";
 
 const renderMetadata = (meta?: AuditLogEntry["metadata"]) => {
   if (!meta) return null;
@@ -45,19 +45,20 @@ const renderMetadata = (meta?: AuditLogEntry["metadata"]) => {
 
 // The event families an admin actually hunts for - a full enum dump would
 // be noise; "all" plus these covers the review workflows.
-const EVENT_FILTERS: { value: string; label: string }[] = [
-  { value: "", label: "All events" },
-  { value: "LOGIN_SUCCESS", label: "Sign-ins" },
-  { value: "LOGIN_FAILURE", label: "Failed sign-ins" },
-  { value: "PASSWORD_CHANGE", label: "Password changes" },
-  { value: "JOB_APPROVED", label: "Job approvals" },
-  { value: "JOB_REJECTED", label: "Job rejections" },
-  { value: "COMPANY_SUSPENDED", label: "Company suspensions" },
-  { value: "ADMIN_INVITED", label: "Admin invites" },
-  { value: "RATE_LIMIT_EXCEEDED", label: "Rate limits" },
-];
+const EVENT_FILTERS = [
+  "LOGIN_SUCCESS",
+  "LOGIN_FAILURE",
+  "PASSWORD_CHANGE",
+  "JOB_APPROVED",
+  "JOB_REJECTED",
+  "COMPANY_SUSPENDED",
+  "ADMIN_INVITED",
+  "RATE_LIMIT_EXCEEDED",
+] as const;
 
 const AuditLog = () => {
+  const t = useTranslations("Admin.people.audit");
+  const format = useFormatter();
   const [eventType, setEventType] = useState("");
   const [page, setPage] = useState(1);
   useEffect(() => setPage(1), [eventType]);
@@ -68,32 +69,38 @@ const AuditLog = () => {
 
   return (
     <div className="max-w-7xl mx-auto space-y-6">
-      <AdminBackLink href="/admin/team">Back to team</AdminBackLink>
+      <AdminBackLink href="/admin/team">{t("back")}</AdminBackLink>
 
       <AdminPageHeader
-        title="Audit Log"
-        description="Every admin action that mutates platform data."
+        title={t("title")}
+        description={t("description")}
       />
 
       <div className="max-w-xs">
         <CustomDropdown
           name="audit-event-type"
-          label="Event type"
+          label={t("eventType")}
           hideHeader
           value={eventType}
           onChange={setEventType}
-          options={EVENT_FILTERS}
-          placeholder="All events"
+          options={[
+            { value: "", label: t("filters.all") },
+            ...EVENT_FILTERS.map((value) => ({
+              value,
+              label: t(`filters.${value}`),
+            })),
+          ]}
+          placeholder={t("filters.all")}
         />
       </div>
 
       <AdminTablePanel>
         <AdminTable>
           <AdminTableHead>
-            <AdminTableTh>Action</AdminTableTh>
-            <AdminTableTh>Actor</AdminTableTh>
-            <AdminTableTh>Target</AdminTableTh>
-            <AdminTableTh>When</AdminTableTh>
+            <AdminTableTh>{t("columns.action")}</AdminTableTh>
+            <AdminTableTh>{t("columns.actor")}</AdminTableTh>
+            <AdminTableTh>{t("columns.target")}</AdminTableTh>
+            <AdminTableTh>{t("columns.when")}</AdminTableTh>
           </AdminTableHead>
           <AdminTableBody>
             {isLoading
@@ -105,13 +112,13 @@ const AuditLog = () => {
                     <AdminTableTd>
                       <div className="flex flex-col gap-1">
                         <StatusPill tone={actionTone(e.action)}>
-                          {actionLabel(e.action)}
+                          {actionLabel(t, e.action)}
                         </StatusPill>
                         {renderMetadata(e.metadata)}
                       </div>
                     </AdminTableTd>
                     <AdminTableTd className="font-semibold text-gray-900">
-                      {e.actor.name}
+                      {e.actor.name ?? t("system")}
                     </AdminTableTd>
                     <AdminTableTd
                       className={clsx(
@@ -122,19 +129,25 @@ const AuditLog = () => {
                       {e.target?.label ?? "-"}
                     </AdminTableTd>
                     <AdminTableTd className="text-gray-600 tabular-nums">
-                      {formatDateTime(e.createdAt)}
+                      {format.dateTime(new Date(e.createdAt), {
+                        month: "short",
+                        day: "numeric",
+                        year: "numeric",
+                        hour: "2-digit",
+                        minute: "2-digit",
+                      })}
                     </AdminTableTd>
                   </AdminTableRow>
                 ))}
           </AdminTableBody>
         </AdminTable>
         {!isLoading && isError && (
-          <AdminLoadError what="the audit log" onRetry={() => mutate()} />
+          <AdminLoadError what={t("loadWhat")} onRetry={() => mutate()} />
         )}
         {!isLoading && !isError && entries.length === 0 && (
           <AdminEmptyState
-            title="No audit entries yet"
-            description="Admin actions will be recorded here as they happen."
+            title={t("emptyTitle")}
+            description={t("emptyDescription")}
             icon={HiOutlineDocumentText}
           />
         )}

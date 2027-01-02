@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
-import { JOB_TYPES, JOB_TYPE_LABELS, toOptions } from "@/lib/job-fields";
+import { JOB_TYPES, toOptions } from "@/lib/job-fields";
+import en from "@/messages/en";
 import {
   ChipGroup,
   FieldError,
@@ -93,7 +94,7 @@ export const Select: Story = {
           value={value}
           onChange={setValue}
           required
-          options={toOptions(JOB_TYPES, JOB_TYPE_LABELS)}
+          options={toOptions(JOB_TYPES, en.JobFields.jobType)}
           helperText="Shown on the card candidates see first."
         />
       </div>
@@ -182,7 +183,7 @@ export const WholeStep: Story = {
           value={type}
           onChange={setType}
           required
-          options={toOptions(JOB_TYPES, JOB_TYPE_LABELS)}
+          options={toOptions(JOB_TYPES, en.JobFields.jobType)}
         />
 
         <div>

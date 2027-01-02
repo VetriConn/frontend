@@ -1,7 +1,7 @@
 import React from "react";
 import { HiOutlineDocumentText } from "react-icons/hi2";
+import { useFormatter, useTranslations } from "next-intl";
 import { Avatar } from "@/components/ui/Avatar";
-import { formatTime } from "@/lib/date-utils";
 import { safeHttpUrl } from "@/lib/safe-url";
 
 import { Message } from "@/types/inbox";
@@ -26,10 +26,23 @@ export function MessageList({
   messages,
   messagesEndRef,
   userAvatar,
-  userName = "You",
+  userName,
   themAvatar,
-  themName = "Them",
+  themName,
 }: MessageListProps) {
+  const t = useTranslations("App.hiring.inbox");
+  const format = useFormatter();
+  const time = (value: string) => {
+    const date = new Date(value);
+    return Number.isNaN(date.getTime())
+      ? ""
+      : format.dateTime(date, {
+          hour: "2-digit",
+          minute: "2-digit",
+          // The reader's own clock, not the site's: this is a conversation.
+          timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+        });
+  };
   return (
     <div className="flex-1 overflow-y-auto px-4 md:px-6 py-6 space-y-4 bg-gray-50 custom-scrollbar">
       {messages.map((msg) => (
@@ -40,7 +53,7 @@ export function MessageList({
           {msg.sender === "them" && (
             <Avatar
               src={themAvatar}
-              name={themName}
+              name={themName ?? t("them")}
               size={32}
               className="mt-1 bg-gray-200 text-gray-700"
             />
@@ -70,7 +83,7 @@ export function MessageList({
                 >
                   <HiOutlineDocumentText className="w-4 h-4 shrink-0" />
                   <span className="truncate flex-1">
-                    {msg.attachmentName || "View attachment"}
+                    {msg.attachmentName || t("viewAttachment")}
                   </span>
                 </a>
               </div>
@@ -88,14 +101,14 @@ export function MessageList({
                 msg.sender === "me" ? "text-white/70" : "text-gray-400"
               }`}
             >
-              {formatTime(msg.timestamp)}
+              {time(msg.timestamp)}
             </p>
           </div>
 
           {msg.sender === "me" && (
             <Avatar
               src={userAvatar}
-              name={userName}
+              name={userName ?? t("you")}
               size={32}
               className="mt-1 bg-primary/20 text-primary border border-primary/10"
             />
@@ -107,7 +120,7 @@ export function MessageList({
       {messages.length === 0 && (
         <div className="flex items-center justify-center py-12">
           <p className="text-sm text-gray-400">
-            No messages yet. Start the conversation!
+            {t("noMessagesYet")}
           </p>
         </div>
       )}

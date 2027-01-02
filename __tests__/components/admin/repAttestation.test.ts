@@ -14,6 +14,7 @@
  */
 import fs from "fs";
 import path from "path";
+import en from "@/messages/en";
 
 const ROOT = path.join(__dirname, "..", "..", "..");
 const DIRS = ["components", "app"];
@@ -52,6 +53,7 @@ describe("authorized_rep_verified", () => {
 
   it("is not labelled as verification anywhere a member can see", () => {
     const offenders = files
+      .concat(path.join(ROOT, "messages", "en", "admin", "moderation.ts"))
       .filter((f) => /Rep verified|rep verified/.test(code(f)))
       .map((f) => path.relative(ROOT, f));
 
@@ -60,7 +62,10 @@ describe("authorized_rep_verified", () => {
 
   it("is worded as the applicant's own declaration on the admin record", () => {
     const src = fs.readFileSync(path.join(ROOT, RECORD), "utf8");
-    expect(src).toContain("Attested by the applicant at submission");
+    expect(src).toContain('t("attested")');
+    expect(en.Admin.moderation.companyDetail.attested).toBe(
+      "Attested by the applicant at submission",
+    );
     expect(src).not.toContain("CheckBadge");
   });
 });

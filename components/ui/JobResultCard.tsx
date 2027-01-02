@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 import clsx from "clsx";
 import {
   HiOutlineBuildingOffice2,
@@ -24,7 +25,7 @@ interface JobResultCardProps {
   title: string;
   company: string;
   location: string;
-  /** Null when the listing does not state one — the row is then omitted. */
+  /** Null when the listing does not state one, the row is then omitted. */
   jobType: string | null;
   salary: string;
   description: string;
@@ -61,6 +62,7 @@ export const JobResultCard = ({
   isOwnPosting = false,
   onApply,
 }: JobResultCardProps) => {
+  const t = useTranslations("App.search.card");
   const router = useRouter();
   const [hasDraft, setHasDraft] = useState(false);
 
@@ -99,7 +101,7 @@ export const JobResultCard = ({
   };
 
   /**
-   * The card was clickable with a mouse and unreachable without one — no
+   * The card was clickable with a mouse and unreachable without one, no
    * tabindex, no key handling, no focus ring. Enter and Space now open it, as
    * a link and a button respectively would.
    */
@@ -137,7 +139,7 @@ export const JobResultCard = ({
         <dl className={clsx(CARD_META_LIST, "mb-3")}>
           {/* Company */}
           <div className={CARD_META_ITEM}>
-            <dt className="sr-only">Company</dt>
+            <dt className="sr-only">{t("company")}</dt>
             <HiOutlineBuildingOffice2
               className="w-4 h-4 md:w-5 md:h-5 text-gray-400 flex-shrink-0"
               aria-hidden="true"
@@ -147,7 +149,7 @@ export const JobResultCard = ({
 
           {/* Location */}
           <div className={CARD_META_ITEM}>
-            <dt className="sr-only">Location</dt>
+            <dt className="sr-only">{t("location")}</dt>
             <HiOutlineMapPin
               className="w-4 h-4 md:w-5 md:h-5 text-gray-400 flex-shrink-0"
               aria-hidden="true"
@@ -159,7 +161,7 @@ export const JobResultCard = ({
               print an invented "Full-time" on every card. */}
           {jobType && (
             <div className={CARD_META_ITEM}>
-              <dt className="sr-only">Job Type</dt>
+              <dt className="sr-only">{t("jobType")}</dt>
               <HiOutlineBriefcase
                 className="w-4 h-4 md:w-5 md:h-5 text-gray-400 flex-shrink-0"
                 aria-hidden="true"
@@ -171,9 +173,9 @@ export const JobResultCard = ({
           {/* Salary */}
           {salary && (
             <div className={CARD_META_ITEM}>
-              {/* "Pay" rather than "Salary" — aggregated listings often quote
+              {/* "Pay" rather than "Salary", aggregated listings often quote
                   an hourly rate here, not an annual figure. */}
-              <dt className="sr-only">Pay</dt>
+              <dt className="sr-only">{t("pay")}</dt>
               <HiOutlineCurrencyDollar
                 className="w-4 h-4 md:w-5 md:h-5 text-primary flex-shrink-0"
                 aria-hidden="true"
@@ -184,7 +186,7 @@ export const JobResultCard = ({
         </dl>
 
         {/* Description */}
-        {/* A preview, not the full duty list — the detail page renders every
+        {/* A preview, not the full duty list, the detail page renders every
             duty as a bulleted list. Here the fragments are separated by a
             middot rather than the source's raw pipes, which read as one
             run-on sentence. A separator survives line-clamp; a <ul> does not
@@ -201,25 +203,28 @@ export const JobResultCard = ({
       {/* Apply Button Section - Full width on mobile, auto width on desktop */}
       <div className="flex-shrink-0 md:self-start">
         {isOwnPosting ? (
-          // Your own listing still belongs in the results — seeing it exactly
+          // Your own listing still belongs in the results, seeing it exactly
           // as a candidate does is the quickest answer to "is it live, and
           // does it read right?". What it must not do is offer to apply.
           <button
             type="button"
             onClick={() => router.push(`/jobs/${id}`)}
-            className="w-full md:w-auto whitespace-nowrap min-h-12 px-6 py-3 rounded-lg font-semibold border border-gray-300 text-gray-700 bg-white transition-colors hover:border-primary hover:text-primary"
-            aria-label={`View your posting for ${title}`}
+            className="w-full md:w-auto min-h-12 px-6 py-3 rounded-lg font-semibold border border-gray-300 text-gray-700 bg-white transition-colors hover:border-primary hover:text-primary"
+            aria-label={t("viewPostingLabel", { title })}
           >
-            View your posting
+            {t("viewPosting")}
           </button>
         ) : (
           <button
             type="button"
             onClick={handleApplyClick}
-            className="btn-primary w-full md:w-auto whitespace-nowrap min-h-12"
-            aria-label={`${hasDraft ? "Continue application draft" : "Apply now"} for ${title} at ${company}`}
+            className="btn-primary w-full md:w-auto min-h-12"
+            aria-label={t(hasDraft ? "continueDraftLabel" : "applyNowLabel", {
+              title,
+              company,
+            })}
           >
-            {hasDraft ? "Continue Draft" : "Apply Now"}
+            {t(hasDraft ? "continueDraft" : "applyNow")}
           </button>
         )}
       </div>

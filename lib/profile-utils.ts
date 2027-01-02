@@ -6,9 +6,22 @@
 
 import { UserProfile } from "@/types/api";
 
+/** Each is also the key of its name under App.profile.completion.fields. */
+export type CompletionField =
+  | "full_name"
+  | "picture"
+  | "phone_number"
+  | "location"
+  | "bio"
+  | "job_title"
+  | "industry"
+  | "years_of_experience"
+  | "work_experience"
+  | "education"
+  | "skills";
+
 export interface CompletionItem {
-  field: string;
-  label: string;
+  field: CompletionField;
   /** Element ID on the profile page to scroll to */
   scrollTo: string;
 }
@@ -27,35 +40,30 @@ export interface CompletionStatus {
  * Every field here helps us tailor job recommendations to the user.
  */
 export const PROFILE_COMPLETION_FIELDS: CompletionItem[] = [
-  { field: "full_name", label: "Full Name", scrollTo: "profile-header" },
-  { field: "picture", label: "Profile Photo", scrollTo: "profile-header" },
+  { field: "full_name", scrollTo: "profile-header" },
+  { field: "picture", scrollTo: "profile-header" },
   {
     field: "phone_number",
-    label: "Phone Number",
     scrollTo: "contact-info-card",
   },
-  { field: "location", label: "Location", scrollTo: "contact-info-card" },
-  { field: "bio", label: "Professional Bio", scrollTo: "profile-header" },
+  { field: "location", scrollTo: "contact-info-card" },
+  { field: "bio", scrollTo: "profile-header" },
   {
     field: "job_title",
-    label: "Job Title",
     scrollTo: "professional-info-card",
   },
-  { field: "industry", label: "Industry", scrollTo: "professional-info-card" },
+  { field: "industry", scrollTo: "professional-info-card" },
   {
     field: "years_of_experience",
-    label: "Years of Experience",
     scrollTo: "professional-info-card",
   },
   {
     field: "work_experience",
-    label: "Work Experience",
     scrollTo: "work-experience-card",
   },
-  { field: "education", label: "Education", scrollTo: "education-card" },
+  { field: "education", scrollTo: "education-card" },
   {
     field: "skills",
-    label: "Skills",
     scrollTo: "skills-card",
   },
 ];

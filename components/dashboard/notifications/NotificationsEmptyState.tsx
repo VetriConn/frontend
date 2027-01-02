@@ -1,12 +1,14 @@
+import { useTranslations } from "next-intl";
 import { HiOutlineBell } from "react-icons/hi2";
 import { PANEL_SURFACE } from "@/components/ui/panelStyles";
 
 export function NotificationsEmptyState() {
+  const t = useTranslations("App.hiring.notifications");
   return (
     <div className={PANEL_SURFACE}>
       {/* Empty card header */}
       <div className="px-6 py-4 border-b border-gray-100">
-        <p className="text-sm text-gray-500">No unread notifications</p>
+        <p className="text-sm text-gray-500">{t("noUnread")}</p>
       </div>
 
       {/* Empty illustration */}
@@ -15,11 +17,10 @@ export function NotificationsEmptyState() {
           <HiOutlineBell className="w-7 h-7 text-gray-400" />
         </div>
         <h3 className="text-lg font-semibold text-gray-900 mb-2">
-          You&apos;re all caught up
+          {t("caughtUp")}
         </h3>
         <p className="text-sm text-gray-500 text-center max-w-[320px] leading-relaxed">
-          There are no new notifications at this time. We&apos;ll let you know
-          when there&apos;s something important.
+          {t("caughtUpBody")}
         </p>
       </div>
     </div>

@@ -1,4 +1,5 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
+import { renderWithIntl } from "@/test-utils/renderWithIntl";
 import userEvent from "@testing-library/user-event";
 import CreateJobPosting from "@/components/pages/dashboard/postings/CreateJobPosting";
 import {
@@ -136,7 +137,7 @@ async function loadDraft(job: PostedJobDetail, companies = companiesState()) {
   query = new URLSearchParams("draftId=j1");
   mockGetMyPosting.mockResolvedValue(job);
   mockCompanies.mockReturnValue(companies);
-  render(<CreateJobPosting />);
+  renderWithIntl(<CreateJobPosting />);
   await waitFor(() =>
     expect(screen.getByDisplayValue("Shuttle Driver")).toBeInTheDocument(),
   );
@@ -229,7 +230,7 @@ describe("the pay rule in the form's data layer", () => {
 
 describe("the pay block", () => {
   it("switches the salary boxes off for a volunteer role, and says why", () => {
-    render(
+    renderWithIntl(
       <StepSalaryLocation
         formData={form({ payment_type: "volunteer" })}
         errors={{}}
@@ -249,7 +250,7 @@ describe("the pay block", () => {
 
   it("leaves them on for every paid type and for no type at all", () => {
     for (const type of ["", "salary", "hourly", "commission", "stipend"]) {
-      const { unmount } = render(
+      const { unmount } = renderWithIntl(
         <StepSalaryLocation
           formData={form({ payment_type: type })}
           errors={{}}
@@ -266,7 +267,7 @@ describe("the pay block", () => {
 
   it("gives quick post the same payment type control as the full builder", async () => {
     const user = userEvent.setup();
-    render(<StepEssentials formData={form()} errors={{}} onChange={noop} />);
+    renderWithIntl(<StepEssentials formData={form()} errors={{}} onChange={noop} />);
 
     // Quick post had salary and currency and no way to say what the figure
     // was a rate of.
@@ -284,14 +285,14 @@ describe("the pay block", () => {
     // RequiredMark adds a screen-reader "(required)" to the label it marks.
     const minLabel = () => screen.getByText(/^salary \(min\)/i);
 
-    const { unmount } = render(
+    const { unmount } = renderWithIntl(
       <StepEssentials formData={form()} errors={{}} onChange={noop} />,
     );
     expect(minBox()).toBeEnabled();
     expect(minLabel()).toHaveTextContent("(required)");
     unmount();
 
-    render(
+    renderWithIntl(
       <StepEssentials
         formData={form({ payment_type: "volunteer" })}
         errors={{}}
@@ -306,7 +307,7 @@ describe("the pay block", () => {
 
 describe("the review step", () => {
   it("says an unpaid role is unpaid before it is published", () => {
-    render(
+    renderWithIntl(
       <StepReview
         formData={form({
           job_title: "Community Greeter",
@@ -329,7 +330,7 @@ describe("the review step", () => {
   });
 
   it("states the payment type of a paid role, and prints the pay as the board will", () => {
-    render(
+    renderWithIntl(
       <StepReview
         formData={form({
           job_title: "Shuttle Driver",
@@ -345,7 +346,7 @@ describe("the review step", () => {
   });
 
   it("still reports a paid role with no salary as incomplete", () => {
-    render(
+    renderWithIntl(
       <StepReview
         formData={form({
           job_title: "Shuttle Driver",

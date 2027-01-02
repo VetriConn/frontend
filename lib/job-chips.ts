@@ -4,10 +4,7 @@
  * The only chip rule there is. Both functions take a translator and go
  * through localizedFieldLabel, so the board and the job page cannot name an
  * industry, a job type or a work arrangement differently from each other, in
- * either language. Their English-only predecessors in lib/job-display, which
- * answered from the *_LABELS tables, lost their last caller when the job
- * page was translated and are gone; no dashboard or console screen shows
- * chips.
+ * either language.
  */
 
 import type { Job } from "@/types/job";

@@ -7,7 +7,9 @@ import {
   HiOutlineXMark,
 } from "react-icons/hi2";
 import { HiOutlineRectangleGroup } from "react-icons/hi2";
-import { searchSkills, ALL_SKILLS } from "@/lib/skills-data";
+import { useTranslations } from "next-intl";
+import { searchSkills, storedSkillFor, ALL_SKILLS } from "@/lib/skills-data";
+import { useSkillLabel } from "@/hooks/useSkillLabel";
 import { useAnchoredMenu } from "@/hooks/useAnchoredMenu";
 import { FIELD_LABEL } from "./fieldStyles";
 import { PANEL_SURFACE } from "./panelStyles";
@@ -33,15 +35,18 @@ function SkillTag({
   skill: string;
   onRemove?: () => void;
 }) {
+  const t = useTranslations("App.profile.skills");
+  const labelOf = useSkillLabel();
+
   return (
     <span className="inline-flex items-center gap-1.5 bg-red-50 text-red-700 border border-red-200 rounded-full px-3 py-1 text-sm font-medium">
-      {skill}
+      {labelOf(skill)}
       {onRemove && (
         <button
           type="button"
           onClick={onRemove}
           className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] p-2 -m-1 rounded-full hover:bg-red-200 transition-colors cursor-pointer"
-          aria-label={`Remove ${skill}`}
+          aria-label={t("remove", { skill: labelOf(skill) })}
         >
           <HiOutlineXMark className="w-4 h-4 md:w-5 md:h-5" />
         </button>
@@ -53,20 +58,23 @@ function SkillTag({
 // ─── Skills Display (Read-only) ─────────────────────────────────────────────────
 
 export const SkillsCard: React.FC<SkillsCardProps> = ({ skills, onEdit }) => {
+  const t = useTranslations("App.profile.skills");
+  const tCommon = useTranslations("App.profile.common");
+
   return (
     <div className={`${PANEL_SURFACE} p-4 md:p-6`}>
-      <div className="flex items-center justify-between mb-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
         <div className="flex items-center gap-2">
           <HiOutlineRectangleGroup className="w-5 h-5 md:w-6 md:h-6 text-red-500" />
-          <h3 className="text-lg md:text-xl font-bold text-gray-900">Skills</h3>
+          <h3 className="text-lg md:text-xl font-bold text-gray-900">{t("title")}</h3>
         </div>
         <button
           onClick={onEdit}
           className="flex items-center gap-1.5 px-4 py-2 md:px-5 md:py-2.5 min-h-[44px] bg-red-50 text-red-700 border border-red-200 rounded-lg hover:bg-red-100 transition-colors font-medium text-sm md:text-base"
-          aria-label={skills.length > 0 ? "Edit skills" : "Add skills"}
+          aria-label={skills.length > 0 ? t("edit") : t("addAria")}
         >
           <HiOutlinePencilSquare className="w-4 h-4 md:w-5 md:h-5" />
-          {skills.length > 0 ? "Edit" : "Add Skills"}
+          {skills.length > 0 ? tCommon("edit") : t("add")}
         </button>
       </div>
 
@@ -79,9 +87,9 @@ export const SkillsCard: React.FC<SkillsCardProps> = ({ skills, onEdit }) => {
       ) : (
         <div className="text-center py-6">
           <HiOutlineRectangleGroup className="w-8 h-8 md:w-12 md:h-12 text-gray-300 mx-auto mb-2" />
-          <p className="text-sm text-gray-500 mb-1">No skills added yet</p>
+          <p className="text-sm text-gray-500 mb-1">{t("empty")}</p>
           <p className="text-gray-400 text-xs">
-            Click &quot;Add Skills&quot; above to add your first skill
+            {t("emptyHint")}
           </p>
         </div>
       )}
@@ -95,6 +103,8 @@ export const SkillsEditForm: React.FC<SkillsEditProps> = ({
   skills,
   onSkillsChange,
 }) => {
+  const t = useTranslations("App.profile.skills");
+  const labelOf = useSkillLabel();
   const [inputValue, setInputValue] = useState("");
   const [suggestions, setSuggestions] = useState<string[]>([]);
   const [showSuggestions, setShowSuggestions] = useState(false);
@@ -120,7 +130,7 @@ export const SkillsEditForm: React.FC<SkillsEditProps> = ({
   // Update suggestions when input changes
   useEffect(() => {
     if (inputValue.trim()) {
-      const results = searchSkills(inputValue, skills, 8);
+      const results = searchSkills(inputValue, skills, 8, labelOf);
       setSuggestions(results);
       setShowSuggestions(results.length > 0);
       setHighlightedIndex(-1);
@@ -128,7 +138,7 @@ export const SkillsEditForm: React.FC<SkillsEditProps> = ({
       setSuggestions([]);
       setShowSuggestions(false);
     }
-  }, [inputValue, skills]);
+  }, [inputValue, skills, labelOf]);
 
   // Close suggestions on outside click
   useEffect(() => {
@@ -154,8 +164,9 @@ export const SkillsEditForm: React.FC<SkillsEditProps> = ({
 
   const addSkill = useCallback(
     (skill: string) => {
-      const trimmed = skill.trim();
-      if (!trimmed) return;
+      const typed = skill.trim();
+      if (!typed) return;
+      const trimmed = storedSkillFor(typed, labelOf);
       if (skills.some((s) => s.toLowerCase() === trimmed.toLowerCase())) return;
       if (isAtMax) return;
 
@@ -165,7 +176,7 @@ export const SkillsEditForm: React.FC<SkillsEditProps> = ({
       setHighlightedIndex(-1);
       inputRef.current?.focus();
     },
-    [skills, onSkillsChange, isAtMax],
+    [skills, onSkillsChange, isAtMax, labelOf],
   );
 
   const removeSkill = useCallback(
@@ -220,7 +231,7 @@ export const SkillsEditForm: React.FC<SkillsEditProps> = ({
       {skills.length > 0 && (
         <div>
           <label className={FIELD_LABEL}>
-            Your Skills ({skills.length}/{MAX_SKILLS})
+            {t("yours", { count: skills.length, max: MAX_SKILLS })}
           </label>
           <div className="flex flex-wrap gap-2">
             {skills.map((skill) => (
@@ -237,7 +248,7 @@ export const SkillsEditForm: React.FC<SkillsEditProps> = ({
       {/* Input with autocomplete */}
       <div ref={containerRef} className="relative">
         <label className={FIELD_LABEL}>
-          {skills.length > 0 ? "Add More Skills" : "Add Skills"}
+          {skills.length > 0 ? t("addMore") : t("add")}
         </label>
         <div className="relative">
           <input
@@ -255,8 +266,8 @@ export const SkillsEditForm: React.FC<SkillsEditProps> = ({
             className="form-input pr-10 px-3 py-2 md:px-4 md:py-3 text-sm md:text-base"
             placeholder={
               isAtMax
-                ? `Maximum ${MAX_SKILLS} skills reached`
-                : "Type to search skills (e.g., Project Management)..."
+                ? t("max", { max: MAX_SKILLS })
+                : t("searchPlaceholder")
             }
             role="combobox"
             aria-expanded={showSuggestions}
@@ -273,8 +284,8 @@ export const SkillsEditForm: React.FC<SkillsEditProps> = ({
               type="button"
               onClick={() => addSkill(inputValue)}
               className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 text-primary hover:text-primary-hover cursor-pointer"
-              aria-label="Add skill"
-              title="Add skill"
+              aria-label={t("addOne")}
+              title={t("addOne")}
             >
               <HiOutlinePlusCircle className="w-5 h-5 md:w-6 md:h-6" />
             </button>
@@ -310,7 +321,7 @@ export const SkillsEditForm: React.FC<SkillsEditProps> = ({
                 onClick={() => addSkill(suggestion)}
                 onMouseEnter={() => setHighlightedIndex(idx)}
               >
-                {suggestion}
+                {labelOf(suggestion)}
               </li>
             ))}
           </ul>
@@ -319,8 +330,7 @@ export const SkillsEditForm: React.FC<SkillsEditProps> = ({
 
       {/* Help text */}
       <p className="text-xs text-gray-400">
-        Type to search from our skills library, or enter your own custom skills.
-        Press Enter or click + to add. Use Backspace to remove the last skill.
+        {t("help")}
       </p>
     </div>
   );

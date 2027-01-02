@@ -1,10 +1,15 @@
 "use client";
 
 import React from "react";
+import { useLocale, useTranslations } from "next-intl";
 import { CustomDropdown } from "@/components/ui/CustomDropdown";
 import { RequiredMark } from "@/components/ui/RequiredMark";
 import { CountrySelect } from "@/components/ui/CountrySelect";
-import { regionsFor, hasRegions, regionLabelFor } from "@/lib/regions";
+import {
+  hasRegions,
+  localizedRegionOptions,
+  regionLabelKeyFor,
+} from "@/lib/regions";
 import { FIELD_BASE, fieldBorder, FIELD_LABEL, FIELD_ERROR } from "./fieldStyles";
 
 /**
@@ -66,7 +71,7 @@ export function SelectField({
   value,
   onChange,
   options,
-  placeholder = "Select…",
+  placeholder,
   required,
   error,
   helperText,
@@ -81,6 +86,7 @@ export function SelectField({
   error?: string;
   helperText?: string;
 }) {
+  const t = useTranslations("Shared.field");
   return (
     <CustomDropdown
       name={id}
@@ -88,7 +94,7 @@ export function SelectField({
       value={value}
       onChange={onChange}
       options={options}
-      placeholder={placeholder}
+      placeholder={placeholder ?? t("selectPlaceholder")}
       required={required}
       error={error}
       helperText={helperText}
@@ -103,7 +109,7 @@ export function FieldError({ message }: { message?: string }) {
 }
 
 /**
- * A multi-select rendered as toggle chips — used for languages and benefits.
+ * A multi-select rendered as toggle chips, used for languages and benefits.
  * Each chip is a real toggle button (aria-pressed), sized to a 44px touch
  * target, and turns Vetriconn red when selected so it reads clearly at high
  * contrast and scaled text.
@@ -144,7 +150,7 @@ export function ChipGroup({
 }
 
 /**
- * An accessible labelled checkbox row — used for the yes/no eligibility and
+ * An accessible labelled checkbox row, used for the yes/no eligibility and
  * inclusion flags. The whole row is the label so the tap target is generous.
  */
 export function ToggleRow({
@@ -197,7 +203,7 @@ export type LocationField = "country" | "state_province" | "city";
 /**
  * Country → Province/State → City, in that order. The country drives the
  * middle field: a themed dropdown of that country's regions where we enumerate
- * them (Canada, US), or free text elsewhere — labelled correctly per country.
+ * them (Canada, US), or free text elsewhere, labelled correctly per country.
  * Shared by the full builder and the lite Essentials step so location behaves
  * identically in both.
  */
@@ -216,7 +222,12 @@ export function LocationFields({
   cityRequired?: boolean;
   cityError?: string;
 }) {
-  const regionLabel = regionLabelFor(country);
+  const t = useTranslations("Shared.location");
+  const tSignup = useTranslations("Signup");
+  const tProvince = useTranslations("Provinces");
+  const locale = useLocale();
+  const regionLabel = tSignup(regionLabelKeyFor(country));
+  const regionOptions = localizedRegionOptions(country, tProvince, locale);
   const changeCountry = (value: string) => {
     onChange("country", value);
     // The stored region code is country-specific, so a country change clears it.
@@ -228,7 +239,7 @@ export function LocationFields({
       <CountrySelect
         value={country}
         onChange={changeCountry}
-        label="Country"
+        label={t("country")}
         name="country"
       />
 
@@ -238,11 +249,10 @@ export function LocationFields({
           label={regionLabel}
           value={stateProvince}
           onChange={(v) => onChange("state_province", v)}
-          options={regionsFor(country).map((r) => ({
-            value: r.code,
-            label: r.name,
-          }))}
-          placeholder={`Select ${regionLabel.toLowerCase()}`}
+          options={regionOptions}
+          placeholder={t("selectRegion", {
+            region: regionLabel.toLocaleLowerCase(locale),
+          })}
         />
       ) : (
         <div>
@@ -252,7 +262,9 @@ export function LocationFields({
             type="text"
             value={stateProvince}
             onChange={(e) => onChange("state_province", e.target.value)}
-            placeholder={`e.g. ${country === "Nigeria" ? "Lagos" : "Region"}`}
+            placeholder={t("regionExample", {
+              example: country === "Nigeria" ? "Lagos" : t("regionWord"),
+            })}
             className={inputClasses}
           />
         </div>
@@ -260,14 +272,14 @@ export function LocationFields({
 
       <div>
         <FieldLabel htmlFor="city" required={cityRequired}>
-          City
+          {t("city")}
         </FieldLabel>
         <input
           id="city"
           type="text"
           value={city}
           onChange={(e) => onChange("city", e.target.value)}
-          placeholder="e.g. Toronto"
+          placeholder={t("cityPlaceholder")}
           className={cityError ? errorInputClasses : inputClasses}
         />
         <FieldError message={cityError} />

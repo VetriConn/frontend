@@ -7,7 +7,12 @@
  * server stores as removed.
  */
 import React from "react";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import {
+  renderWithIntl,
+  screen,
+  fireEvent,
+  waitFor,
+} from "@/test-utils/renderWithIntl";
 import CompanyProfileEditor from "@/components/pages/companies/CompanyProfileEditor";
 import type { Company } from "@/lib/api";
 
@@ -48,7 +53,9 @@ const company = (over: Partial<Company> = {}): Company =>
   }) as Company;
 
 const renderEditor = (c: Company) =>
-  render(<CompanyProfileEditor company={c} myRole="owner" onChanged={jest.fn()} />);
+  renderWithIntl(
+    <CompanyProfileEditor company={c} myRole="owner" onChanged={jest.fn()} />,
+  );
 
 describe("CompanyProfileEditor saves only what changed", () => {
   beforeEach(() => updateCompany.mockClear());

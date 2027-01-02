@@ -49,7 +49,9 @@ export function ResetPassword() {
       const response = await resetPasswordWithToken(token, newPassword);
 
       if (!response.success) {
-        throw new Error(response.message || t("resetFailedGeneric"));
+        throw new Error(
+          response.message || t("resetFailedGeneric"),
+        );
       }
 
       setSuccess(true);
@@ -119,8 +121,7 @@ export function ResetPassword() {
                 )}
 
                 <p className="text-xs text-gray-500 leading-relaxed">
-                  Password must be at least 8 characters and include an
-                  uppercase letter, a lowercase letter and a number.
+                  {t("passwordHelp")}
                 </p>
 
                 <button

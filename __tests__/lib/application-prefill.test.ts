@@ -19,7 +19,7 @@ import {
   type PrefillableFields,
   type PrefillProfile,
 } from "@/lib/application-prefill";
-import { EXPERIENCE_LEVELS } from "@/lib/profile-options";
+import { EXPERIENCE_LEVEL_KEYS } from "@/lib/profile-options";
 
 // next-intl's own translators over the catalogues the site ships, with an
 // onError that throws, so a missing message cannot pass as its own key.
@@ -146,7 +146,7 @@ describe("experienceOpener", () => {
     // would fall through to the last one, which prints the stored English
     // text ("3 to 5 years") into a French sentence, and would still read
     // correctly in English, so only the French half can catch it.
-    const spans = EXPERIENCE_LEVELS.map((level) => level.value);
+    const spans = Object.keys(EXPERIENCE_LEVEL_KEYS);
     expect(spans).toHaveLength(6);
     for (const span of spans) {
       const french = experienceOpener(tFr, {

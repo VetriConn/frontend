@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 import { HiOutlineShieldCheck } from "react-icons/hi2";
 import { acceptAdminInvite } from "@/hooks/useAdminInviteAcceptance";
 import { useToaster } from "@/components/ui/Toaster";
@@ -13,6 +14,8 @@ interface AcceptInviteFormProps {
 }
 
 const AcceptInviteForm = ({ token }: AcceptInviteFormProps) => {
+  const t = useTranslations("Admin.people.acceptInvite");
+  const tCommon = useTranslations("Common");
   const router = useRouter();
   const { showToast } = useToaster();
 
@@ -31,15 +34,15 @@ const AcceptInviteForm = ({ token }: AcceptInviteFormProps) => {
       await acceptAdminInvite({ token, password });
       showToast({
         type: "success",
-        title: "Invite accepted",
-        description: "Sign in and set up two-factor authentication to continue.",
+        title: t("acceptedTitle"),
+        description: t("acceptedDescription"),
       });
       router.replace("/signin?next=/admin");
     } catch (err) {
       setError(
         err instanceof Error
           ? err.message
-          : "This invite link may be invalid or expired.",
+          : t("invalid"),
       );
     } finally {
       setBusy(false);
@@ -55,26 +58,26 @@ const AcceptInviteForm = ({ token }: AcceptInviteFormProps) => {
           </div>
           <div className="min-w-0">
             <h1 className="text-lg font-bold text-gray-900">
-              Accept admin invite
+              {t("title")}
             </h1>
             <p className="text-xs text-gray-500 mt-0.5">
-              Set a password to join the Vetriconn admin team.
+              {t("description")}
             </p>
           </div>
         </div>
 
         <div className="px-6 py-5">
           <div className="space-y-4">
-            <Field label="Password">
+            <Field label={t("password")}>
               <Input
                 type="password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 autoComplete="new-password"
-                placeholder="At least 8 characters"
+                placeholder={t("passwordPlaceholder")}
               />
             </Field>
-            <Field label="Confirm password">
+            <Field label={t("confirmPassword")}>
               <Input
                 type="password"
                 value={confirm}
@@ -83,14 +86,12 @@ const AcceptInviteForm = ({ token }: AcceptInviteFormProps) => {
               />
             </Field>
             {confirm.length > 0 && password !== confirm && (
-              <p className="text-xs text-rose-600">Passwords don&apos;t match.</p>
+              <p className="text-xs text-rose-600">{t("mismatch")}</p>
             )}
             {error && <p className="text-xs text-rose-600">{error}</p>}
 
             <p className="text-[0.6875rem] text-gray-500 leading-relaxed">
-              You&apos;ll be asked to set up two-factor authentication on your
-              first sign-in. Admin sessions are short-lived and every action you
-              take is recorded in the audit log.
+              {t("twoFactorNote")}
             </p>
 
             <button
@@ -98,16 +99,16 @@ const AcceptInviteForm = ({ token }: AcceptInviteFormProps) => {
               disabled={busy || !passwordOk}
               className="w-full inline-flex items-center justify-center gap-2 bg-primary text-white px-4 py-2.5 rounded-xl text-sm font-semibold hover:bg-primary-hover transition-colors shadow-[0_8px_20px_-12px_rgba(229,62,62,0.7)] disabled:opacity-60 disabled:cursor-not-allowed"
             >
-              {busy ? "Setting up…" : "Set password & continue"}
+              {busy ? t("settingUp") : t("submit")}
             </button>
 
             <p className="text-center text-xs text-gray-500">
-              Already have an account?{" "}
+              {t("haveAccount")}{" "}
               <Link
                 href="/signin"
                 className="font-semibold text-primary hover:text-primary-hover"
               >
-                Sign in
+                {tCommon("signIn")}
               </Link>
             </p>
           </div>

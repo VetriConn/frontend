@@ -1,4 +1,5 @@
 import { mutate as globalMutate } from "swr";
+import type { useTranslations } from "next-intl";
 import { adminReinstateMember, adminSuspendMember } from "@/lib/api/admin";
 import type { StepUpCreds } from "./StepUpDialog";
 import { stepUpRefusal, type StepUpRefusal } from "./StepUpFields";
@@ -8,11 +9,10 @@ import { stepUpRefusal, type StepUpRefusal } from "./StepUpFields";
  * own sentence when it gave one (see stepUpRefusal), and otherwise a plain
  * line about the member.
  */
-export const memberStandingError = (caught: unknown): StepUpRefusal =>
-  stepUpRefusal(
-    caught,
-    "Couldn't update the user. Check your connection and try again.",
-  );
+export const memberStandingError = (
+  caught: unknown,
+  t: ReturnType<typeof useTranslations<"Admin.people.standing">>,
+): StepUpRefusal => stepUpRefusal(caught, t("updateFailed"));
 
 /**
  * Suspend or reinstate a member from one set of step-up credentials, then

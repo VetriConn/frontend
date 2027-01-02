@@ -8,8 +8,7 @@ import {
   isProvinceCode,
   localizedRegionName,
   localizedRegionOptions,
-  regionLabelFor,
-  regionName,
+  regionLabelKeyFor,
   type ProvinceTranslator,
 } from "@/lib/regions";
 import { PROVINCES } from "@/lib/job-fields";
@@ -56,29 +55,29 @@ describe("hasRegions", () => {
   });
 });
 
-describe("regionLabelFor", () => {
+describe("regionLabelKeyFor", () => {
   it("names the region correctly per country", () => {
-    expect(regionLabelFor("Canada")).toBe("Province");
-    expect(regionLabelFor("United States")).toBe("State");
-    expect(regionLabelFor("Nigeria")).toBe("Province or state");
-    expect(regionLabelFor(undefined)).toBe("Province or state");
+    expect(regionLabelKeyFor("Canada")).toBe("regionProvince");
+    expect(regionLabelKeyFor("United States")).toBe("regionState");
+    expect(regionLabelKeyFor("Nigeria")).toBe("regionProvinceOrState");
+    expect(regionLabelKeyFor(undefined)).toBe("regionProvinceOrState");
   });
 });
 
-describe("regionName", () => {
+describe("localizedRegionName with the English catalogue", () => {
   it("resolves a stored code to its display name", () => {
-    expect(regionName("Canada", "ON")).toBe("Ontario");
-    expect(regionName("United States", "CA")).toBe("California");
+    expect(localizedRegionName(tEn, "Canada", "ON")).toBe("Ontario");
+    expect(localizedRegionName(tEn, "United States", "CA")).toBe("California");
   });
 
   it("falls back to the raw value for free-text or unknown regions", () => {
-    expect(regionName("Nigeria", "Lagos")).toBe("Lagos");
-    expect(regionName("Canada", "ZZ")).toBe("ZZ");
+    expect(localizedRegionName(tEn, "Nigeria", "Lagos")).toBe("Lagos");
+    expect(localizedRegionName(tEn, "Canada", "ZZ")).toBe("ZZ");
   });
 
   it("returns empty string when there is no code", () => {
-    expect(regionName("Canada", undefined)).toBe("");
-    expect(regionName(undefined, "")).toBe("");
+    expect(localizedRegionName(tEn, "Canada", undefined)).toBe("");
+    expect(localizedRegionName(tEn, undefined, "")).toBe("");
   });
 });
 
@@ -114,10 +113,8 @@ describe("localizedRegionName", () => {
     expect(localizedRegionName(tFr, "Canada", "NB")).toBe("Nouveau-Brunswick");
   });
 
-  it("falls back to the English name for a US state", () => {
-    // Enumerated but not translated: platform gap G19. The fallback is what
-    // keeps the dropdown from emptying when the country changes.
-    expect(localizedRegionName(tFr, "United States", "CA")).toBe("California");
+  it("names a US state in French where French has its own name", () => {
+    expect(localizedRegionName(tFr, "United States", "CA")).toBe("Californie");
     expect(localizedRegionName(tFr, "United States", "NY")).toBe("New York");
   });
 
@@ -210,10 +207,10 @@ describe("localizedRegionOptions", () => {
     );
   });
 
-  it("still lists the US states, in English, when the country is the US", () => {
+  it("lists the US states in French when the country is the US", () => {
     const options = localizedRegionOptions("United States", tFr, "fr");
     expect(options.length).toBeGreaterThan(50);
-    expect(options.find((o) => o.value === "CA")?.label).toBe("California");
+    expect(options.find((o) => o.value === "CA")?.label).toBe("Californie");
     expect(options[0].label).toBe("Alabama");
   });
 
@@ -243,7 +240,10 @@ describe("the Provinces catalogue", () => {
       expect(typeof fr.Provinces[code]).toBe("string");
       expect(fr.Provinces[code].trim()).not.toBe("");
     }
-    expect(Object.keys(en.Provinces).sort()).toEqual(
+    const provinces = Object.keys(en.Provinces).filter(
+      (key) => !key.startsWith("US_"),
+    );
+    expect(provinces.sort()).toEqual(
       PROVINCES.map((p) => p.code).slice().sort(),
     );
   });

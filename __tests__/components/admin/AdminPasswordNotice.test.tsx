@@ -8,7 +8,7 @@
  * click away, and nothing in the UI said so.
  */
 
-import { render, screen } from "@testing-library/react";
+import { renderWithIntl as render, screen } from "@/test-utils/renderWithIntl";
 import AdminPasswordNotice from "@/components/pages/admin/AdminPasswordNotice";
 
 let pathname = "/admin";

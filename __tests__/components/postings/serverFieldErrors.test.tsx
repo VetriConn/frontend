@@ -1,11 +1,12 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
+import { renderWithIntl } from "@/test-utils/renderWithIntl";
 import userEvent from "@testing-library/user-event";
 import CreateJobPosting from "@/components/pages/dashboard/postings/CreateJobPosting";
 import {
   FIELD_STEP,
   INITIAL_FORM_DATA,
   serverFieldProblems,
-  stepProblems,
+  stepProblems as problemsFor,
   type BuilderMode,
   type JobFormData,
   type MarkedField,
@@ -17,6 +18,8 @@ import {
   StepSalaryLocation,
 } from "@/components/pages/dashboard/postings/steps";
 import { ApiError } from "@/lib/api/client";
+import { createTranslator } from "next-intl";
+import en from "@/messages/en";
 import { useMyCompanies } from "@/hooks/useCompanies";
 import { getMyPosting, updatePosting } from "@/lib/api";
 import type { PostedJobDetail } from "@/types/api";
@@ -113,6 +116,16 @@ const SALARIED_JOB: PostedJobDetail = {
   compensation: { min: 52000, max: 61000, currency: "CAD", basis: "salary" },
 };
 
+const problemText = createTranslator({
+  locale: "en",
+  messages: en,
+  namespace: "App.postings.problems",
+});
+
+/** stepProblems in the shipped English words. */
+const stepProblems = (mode: BuilderMode, step: number, data: JobFormData) =>
+  problemsFor(mode, step, data, problemText);
+
 const VOLUNTEER_SALARY = "A volunteer role cannot state a salary";
 
 const refusal = (...fields: [string, string][]) =>
@@ -131,7 +144,7 @@ async function loadDraft(companies = companiesState()) {
   query = new URLSearchParams("draftId=j1");
   mockGetMyPosting.mockResolvedValue(SALARIED_JOB);
   mockCompanies.mockReturnValue(companies);
-  render(<CreateJobPosting />);
+  renderWithIntl(<CreateJobPosting />);
   await waitFor(() =>
     expect(screen.getByDisplayValue("Shuttle Driver")).toBeInTheDocument(),
   );
@@ -282,16 +295,16 @@ describe("a refusal laid over the form", () => {
   const drawStep = (mode: BuilderMode, step: number) => {
     const props = { formData: form(), errors: {}, onChange: () => {} };
     if (mode === "lite" && step === 1) {
-      return render(<StepEssentials {...props} />);
+      return renderWithIntl(<StepEssentials {...props} />);
     }
     if (mode === "full" && step === 1) {
-      return render(<StepJobDetails {...props} />);
+      return renderWithIntl(<StepJobDetails {...props} />);
     }
     if (mode === "full" && step === 2) {
-      return render(<StepDescription {...props} />);
+      return renderWithIntl(<StepDescription {...props} />);
     }
     if (mode === "full" && step === 4) {
-      return render(<StepSalaryLocation {...props} onToggle={() => {}} />);
+      return renderWithIntl(<StepSalaryLocation {...props} onToggle={() => {}} />);
     }
     throw new Error(`The ${mode} builder edits no marked field on step ${step}`);
   };

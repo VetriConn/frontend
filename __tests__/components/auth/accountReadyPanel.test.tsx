@@ -7,7 +7,8 @@
  * rendered where the verification happens now, and it goes where it says.
  */
 
-import { render, screen, act } from "@testing-library/react";
+import { screen, act } from "@testing-library/react";
+import { renderWithIntl } from "@/test-utils/renderWithIntl";
 import "@testing-library/jest-dom";
 import { AccountReadyPanel } from "@/components/pages/auth/AccountReadyPanel";
 
@@ -42,7 +43,7 @@ const tick = (seconds: number) => {
 
 describe("AccountReadyPanel", () => {
   it("says the account is ready and what it can do", () => {
-    render(<AccountReadyPanel />);
+    renderWithIntl(<AccountReadyPanel />);
     expect(screen.getByText(/you're all set/i)).toBeInTheDocument();
     expect(screen.getByText(/browse roles matched to your experience/i)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /sign in to your account/i })).toBeInTheDocument();
@@ -51,14 +52,14 @@ describe("AccountReadyPanel", () => {
   it("stays put when no countdown is asked for", () => {
     // A bookmarked visit is not the end of a flow; moving on its own would
     // be hostile rather than helpful.
-    render(<AccountReadyPanel />);
+    renderWithIntl(<AccountReadyPanel />);
     tick(30);
     expect(replace).not.toHaveBeenCalled();
     expect(screen.queryByText(/taking you there/i)).not.toBeInTheDocument();
   });
 
   it("counts down out loud rather than moving without warning", () => {
-    render(<AccountReadyPanel redirectAfter={5} />);
+    renderWithIntl(<AccountReadyPanel redirectAfter={5} />);
     expect(screen.getByText(/taking you there in 5 seconds/i)).toBeInTheDocument();
     tick(1);
     expect(screen.getByText(/taking you there in 4 seconds/i)).toBeInTheDocument();
@@ -67,7 +68,7 @@ describe("AccountReadyPanel", () => {
   });
 
   it("goes to sign in when the countdown runs out", () => {
-    render(<AccountReadyPanel redirectAfter={5} />);
+    renderWithIntl(<AccountReadyPanel redirectAfter={5} />);
     expect(replace).not.toHaveBeenCalled();
     tick(5);
     // replace, not push: Back should not return to a verification link that
@@ -76,7 +77,7 @@ describe("AccountReadyPanel", () => {
   });
 
   it("offers a way to go immediately", () => {
-    render(<AccountReadyPanel redirectAfter={5} />);
+    renderWithIntl(<AccountReadyPanel redirectAfter={5} />);
     expect(screen.getByRole("link", { name: /sign in to your account/i })).toHaveAttribute(
       "href",
       "/signin",
@@ -88,7 +89,7 @@ describe("AccountReadyPanel", () => {
       "vetriconn_signup_wizard_state",
       JSON.stringify({ formData: { full_name: "Wisdom Adele" } }),
     );
-    render(<AccountReadyPanel />);
+    renderWithIntl(<AccountReadyPanel />);
     expect(screen.getByText("You're all set, Wisdom!")).toBeInTheDocument();
     // And the half-finished signup is cleared, since it is finished.
     expect(sessionStorage.getItem("vetriconn_signup_wizard_state")).toBeNull();
@@ -96,7 +97,7 @@ describe("AccountReadyPanel", () => {
 
   it("survives a malformed session payload", () => {
     sessionStorage.setItem("vetriconn_signup_wizard_state", "{not json");
-    render(<AccountReadyPanel />);
+    renderWithIntl(<AccountReadyPanel />);
     expect(screen.getByText("You're all set to get started!")).toBeInTheDocument();
   });
 });

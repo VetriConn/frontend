@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import clsx from "clsx";
+import { useFormatter, useTranslations } from "next-intl";
 import {
   HiOutlineFlag,
   HiOutlineCheck,
@@ -15,8 +16,6 @@ import {
   useAdminReports,
   useReportCounts,
   resolveAdminReport,
-  TARGET_TYPE_LABEL,
-  REASON_LABEL,
   type AdminReport,
   type ReportStatus,
   type ReportTargetType,
@@ -43,8 +42,9 @@ import {
 } from "./AdminTablePanel";
 import KebabMenu, { type KebabAction } from "./KebabMenu";
 import { useToaster } from "@/components/ui/Toaster";
-import { formatDate } from "@/lib/date-utils";
+import { localizedDay } from "@/lib/date-utils";
 
+const REASONS = ["scam", "inappropriate", "spam", "abuse", "other"] as const;
 
 const reasonTone = (reason: string): "rose" | "amber" | "gray" => {
   if (reason === "scam" || reason === "abuse") return "rose";
@@ -52,20 +52,22 @@ const reasonTone = (reason: string): "rose" | "amber" | "gray" => {
   return "gray";
 };
 
-const STATUS_TABS: { value: ReportStatus; label: string }[] = [
-  { value: "open", label: "Open" },
-  { value: "resolved", label: "Resolved" },
-  { value: "dismissed", label: "Dismissed" },
-];
+const STATUS_TABS: readonly ReportStatus[] = ["open", "resolved", "dismissed"];
 
-const TYPE_TABS: { value: ReportTargetType | "all"; label: string }[] = [
-  { value: "all", label: "All" },
-  { value: "job", label: "Jobs" },
-  { value: "company", label: "Companies" },
-  { value: "company_member", label: "Members" },
+const TYPE_TABS: readonly (ReportTargetType | "all")[] = [
+  "all",
+  "job",
+  "company",
+  "company_member",
 ];
 
 const ReportsQueue = () => {
+  const t = useTranslations("Admin.moderation.reports");
+  const format = useFormatter();
+  const reasonLabel = (reason: string) => {
+    const known = REASONS.find((code) => code === reason);
+    return known ? t(`reason.${known}`) : reason;
+  };
   const [status, setStatus] = useState<ReportStatus>("open");
   const [type, setType] = useState<ReportTargetType | "all">("all");
   const [page, setPage] = useState(1);
@@ -90,11 +92,12 @@ const ReportsQueue = () => {
       await resolveAdminReport(id, next);
       showToast({
         type: "success",
-        title: next === "resolved" ? "Report resolved" : "Report dismissed",
+        title:
+          next === "resolved" ? t("resolvedToast") : t("dismissedToast"),
       });
       await Promise.all([mutate(), mutateCounts()]);
     } catch {
-      showToast({ type: "error", title: "Couldn't update report" });
+      showToast({ type: "error", title: t("updateFailed") });
     } finally {
       setBusyId(null);
     }
@@ -106,20 +109,19 @@ const ReportsQueue = () => {
   const removeReportedMember = async (r: AdminReport) => {
     if (!r.member) return;
     const confirmed = window.confirm(
-      `Remove ${r.member.name || "this member"} from the company's hiring team?\n\n` +
-        "They lose access to its jobs and applicants immediately. The report will be marked resolved.",
+      t("confirmRemove", { name: r.member.name || t("thisMember") }),
     );
     if (!confirmed) return;
     setBusyId(r.id);
     try {
       await adminRemoveCompanyMember(r.target_id, r.member.id);
       await resolveAdminReport(r.id, "resolved");
-      showToast({ type: "success", title: "Member removed and report resolved" });
+      showToast({ type: "success", title: t("removed") });
       await Promise.all([mutate(), mutateCounts()]);
     } catch (err) {
       showToast({
         type: "error",
-        title: "Couldn't remove the member",
+        title: t("removeFailed"),
         description: err instanceof Error ? err.message : undefined,
       });
     } finally {
@@ -131,7 +133,7 @@ const ReportsQueue = () => {
     ...(r.target_type === "company_member" && r.member && r.status === "open"
       ? [
           {
-            label: "Remove from company",
+            label: t("removeFromCompany"),
             icon: HiOutlineXMark,
             danger: true,
             onClick: () => removeReportedMember(r),
@@ -140,13 +142,13 @@ const ReportsQueue = () => {
         ]
       : []),
     {
-      label: "Resolve",
+      label: t("resolve"),
       icon: HiOutlineCheck,
       onClick: () => act(r.id, "resolved"),
       disabled: busyId === r.id,
     },
     {
-      label: "Dismiss",
+      label: t("dismiss"),
       icon: HiOutlineXMark,
       onClick: () => act(r.id, "dismissed"),
       disabled: busyId === r.id,
@@ -156,32 +158,32 @@ const ReportsQueue = () => {
   return (
     <div className="max-w-7xl mx-auto space-y-6">
       <AdminPageHeader
-        title="Reports"
-        description="Abuse reports across jobs, companies, and company members."
+        title={t("title")}
+        description={t("description")}
       />
 
       <AdminStatRow>
         <AdminStatCard
           icon={HiOutlineFlag}
-          label="Open reports"
+          label={t("openReports")}
           value={openTotal ?? "-"}
           tone="rose"
         />
         <AdminStatCard
           icon={HiOutlineBriefcase}
-          label="On jobs"
+          label={t("onJobs")}
           value={openOn("job")}
           tone="amber"
         />
         <AdminStatCard
           icon={HiOutlineBuildingOffice2}
-          label="On companies"
+          label={t("onCompanies")}
           value={openOn("company")}
           tone="indigo"
         />
         <AdminStatCard
           icon={HiOutlineUsers}
-          label="On members"
+          label={t("onMembers")}
           value={openOn("company_member")}
           tone="gray"
         />
@@ -192,16 +194,16 @@ const ReportsQueue = () => {
         <div
           className="inline-flex rounded-xl border border-gray-200 bg-white p-1"
           role="tablist"
-          aria-label="Report status"
+          aria-label={t("statusLabel")}
         >
-          {STATUS_TABS.map((tab) => {
-            const active = status === tab.value;
+          {STATUS_TABS.map((value) => {
+            const active = status === value;
             return (
               <button
-                key={tab.value}
+                key={value}
                 role="tab"
                 aria-selected={active}
-                onClick={() => setStatus(tab.value)}
+                onClick={() => setStatus(value)}
                 className={clsx(
                   "px-3.5 py-1.5 rounded-lg text-sm font-semibold transition-colors",
                   active
@@ -209,8 +211,8 @@ const ReportsQueue = () => {
                     : "text-gray-600 hover:bg-gray-50",
                 )}
               >
-                {tab.label}
-                {tab.value === "open" && openTotal !== undefined && openTotal > 0 && (
+                {t(`statusTabs.${value}`)}
+                {value === "open" && openTotal !== undefined && openTotal > 0 && (
                   <span
                     className={clsx(
                       "ml-1.5 inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full text-[0.6875rem] font-bold",
@@ -228,22 +230,22 @@ const ReportsQueue = () => {
         <div
           className="inline-flex rounded-xl border border-gray-200 bg-white p-1"
           role="tablist"
-          aria-label="Report type"
+          aria-label={t("typeLabel")}
         >
-          {TYPE_TABS.map((tab) => {
-            const active = type === tab.value;
+          {TYPE_TABS.map((value) => {
+            const active = type === value;
             return (
               <button
-                key={tab.value}
+                key={value}
                 role="tab"
                 aria-selected={active}
-                onClick={() => setType(tab.value)}
+                onClick={() => setType(value)}
                 className={clsx(
                   "px-3 py-1.5 rounded-lg text-sm font-medium transition-colors",
                   active ? "bg-gray-900 text-white" : "text-gray-600 hover:bg-gray-50",
                 )}
               >
-                {tab.label}
+                {t(`typeTabs.${value}`)}
               </button>
             );
           })}
@@ -253,12 +255,12 @@ const ReportsQueue = () => {
       <AdminTablePanel>
         <AdminTable>
           <AdminTableHead>
-            <AdminTableTh>Target</AdminTableTh>
-            <AdminTableTh>Reason</AdminTableTh>
-            <AdminTableTh>Reporter</AdminTableTh>
-            <AdminTableTh>Reported</AdminTableTh>
+            <AdminTableTh>{t("columns.target")}</AdminTableTh>
+            <AdminTableTh>{t("columns.reason")}</AdminTableTh>
+            <AdminTableTh>{t("columns.reporter")}</AdminTableTh>
+            <AdminTableTh>{t("columns.reported")}</AdminTableTh>
             <AdminTableTh align="right">
-              {status === "open" ? "Actions" : "Status"}
+              {status === "open" ? t("columns.actions") : t("columns.status")}
             </AdminTableTh>
           </AdminTableHead>
           <AdminTableBody>
@@ -290,14 +292,14 @@ const ReportsQueue = () => {
                           <span>{r.target_label}</span>
                         )}
                         <span className="text-[0.6875rem] font-medium text-gray-400">
-                          {TARGET_TYPE_LABEL[r.target_type]}
+                          {t(`targetType.${r.target_type}`)}
                         </span>
                       </div>
                     </AdminTableTd>
                     <AdminTableTd>
                       <div className="flex flex-col gap-1">
                         <StatusPill tone={reasonTone(r.reason)}>
-                          {REASON_LABEL[r.reason] ?? r.reason}
+                          {reasonLabel(r.reason)}
                         </StatusPill>
                         {r.details && (
                           <span
@@ -322,11 +324,11 @@ const ReportsQueue = () => {
                           </span>
                         </div>
                       ) : (
-                        <span className="text-gray-400 italic">Anonymous</span>
+                        <span className="text-gray-400 italic">{t("anonymous")}</span>
                       )}
                     </AdminTableTd>
                     <AdminTableTd className="text-gray-600 tabular-nums">
-                      {formatDate(r.createdAt)}
+                      {localizedDay(format.dateTime, r.createdAt) || "-"}
                     </AdminTableTd>
                     <AdminTableTd align="right">
                       {status === "open" ? (
@@ -335,7 +337,9 @@ const ReportsQueue = () => {
                         <StatusPill
                           tone={status === "resolved" ? "emerald" : "gray"}
                         >
-                          {status === "resolved" ? "Resolved" : "Dismissed"}
+                          {status === "resolved"
+                            ? t("rowResolved")
+                            : t("rowDismissed")}
                         </StatusPill>
                       )}
                     </AdminTableTd>
@@ -344,17 +348,13 @@ const ReportsQueue = () => {
           </AdminTableBody>
         </AdminTable>
         {!isLoading && isError && (
-          <AdminLoadError what="reports" onRetry={() => mutate()} />
+          <AdminLoadError what={t("what")} onRetry={() => mutate()} />
         )}
         {!isLoading && !isError && reports.length === 0 && (
           <AdminEmptyState
-            title={
-              status === "open" ? "No open reports" : `No ${status} reports`
-            }
+            title={t(`emptyTitle.${status}`)}
             description={
-              status === "open"
-                ? "When users report a job, company, or member, it appears here."
-                : "Nothing to show for this filter."
+              status === "open" ? t("emptyOpenBody") : t("emptyBody")
             }
             icon={HiOutlineFlag}
           />

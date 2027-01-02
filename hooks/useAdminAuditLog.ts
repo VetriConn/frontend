@@ -1,4 +1,5 @@
 import useSWR from "swr";
+import type { useTranslations } from "next-intl";
 import { adminListAuditLogs, type AdminAuditLog } from "@/lib/api/admin";
 
 // ─── Types ───────────────────────────────────────────────────────────────────
@@ -7,7 +8,8 @@ export interface AuditLogEntry {
   id: string;
   /** Raw backend event type (e.g. "JOB_APPROVED"). */
   action: string;
-  actor: { id: string; name: string };
+  /** name is null when the server names nobody: the platform itself. */
+  actor: { id: string; name: string | null };
   target?: { id: string; label: string };
   metadata?: Record<string, string>;
   createdAt: string;
@@ -27,7 +29,7 @@ function toEntry(log: AdminAuditLog): AuditLogEntry {
     action: log.eventType,
     actor: {
       id: log.userId ?? "",
-      name: log.email ?? log.userId ?? "System",
+      name: log.email ?? log.userId ?? null,
     },
     metadata,
     createdAt: log.timestamp,
@@ -84,48 +86,54 @@ export function useAdminAuditLog(params?: {
 
 // ─── Display helpers ─────────────────────────────────────────────────────────
 
-const LABELS: Record<string, string> = {
-  LOGIN_SUCCESS: "Login",
-  LOGIN_FAILURE: "Failed login",
-  LOGOUT: "Logout",
-  PASSWORD_CHANGE: "Password changed",
-  PASSWORD_RESET_REQUEST: "Password reset requested",
-  PASSWORD_RESET_COMPLETE: "Password reset",
-  ACCOUNT_CREATED: "Account created",
-  ACCOUNT_DEACTIVATED: "Account deactivated",
-  ACCOUNT_DELETED: "Account deleted",
-  ACCOUNT_RESTORED: "Account restored",
-  EMAIL_VERIFICATION: "Email verified",
-  ROLE_CHANGE: "Role changed",
-  RATE_LIMIT_EXCEEDED: "Rate limit exceeded",
-  USER_SUSPENDED: "Suspended member",
-  USER_REINSTATED: "Reinstated member",
-  ADMIN_INVITED: "Invited admin",
-  ADMIN_INVITE_ACCEPTED: "Admin invite accepted",
-  ADMIN_ROLE_GRANTED: "Granted admin",
-  ADMIN_ROLE_CHANGED: "Changed admin role",
-  ADMIN_SUSPENDED: "Suspended admin",
-  ADMIN_REINSTATED: "Reinstated admin",
-  ADMIN_SESSION_REVOKED: "Revoked admin session",
-  STEP_UP_AUTH_SUCCESS: "Step-up verified",
-  STEP_UP_AUTH_FAILURE: "Step-up failed",
-  JOB_APPROVED: "Approved job",
-  JOB_REJECTED: "Rejected job",
-  JOB_BULK_ACTION: "Bulk job action",
-  JOB_REPORTED: "Job reported",
-  JOB_RETURNED_TO_QUEUE: "Job returned to queue",
-  COMPANY_APPROVED: "Approved company",
-  COMPANY_REJECTED: "Rejected company",
-  COMPANY_SUSPENDED: "Suspended company",
-  COMPANY_REINSTATED: "Reinstated company",
-  COMPANY_VERIFIED: "Verified company",
-  COMPANY_MEMBER_REMOVED_BY_ADMIN: "Removed company member",
-  COMPANY_MEMBER_REPORTED: "Company member reported",
-};
+const KNOWN_EVENTS = [
+  "LOGIN_SUCCESS",
+  "LOGIN_FAILURE",
+  "LOGOUT",
+  "PASSWORD_CHANGE",
+  "PASSWORD_RESET_REQUEST",
+  "PASSWORD_RESET_COMPLETE",
+  "ACCOUNT_CREATED",
+  "ACCOUNT_DEACTIVATED",
+  "ACCOUNT_DELETED",
+  "ACCOUNT_RESTORED",
+  "EMAIL_VERIFICATION",
+  "ROLE_CHANGE",
+  "RATE_LIMIT_EXCEEDED",
+  "USER_SUSPENDED",
+  "USER_REINSTATED",
+  "ADMIN_INVITED",
+  "ADMIN_INVITE_ACCEPTED",
+  "ADMIN_ROLE_GRANTED",
+  "ADMIN_ROLE_CHANGED",
+  "ADMIN_SUSPENDED",
+  "ADMIN_REINSTATED",
+  "ADMIN_SESSION_REVOKED",
+  "STEP_UP_AUTH_SUCCESS",
+  "STEP_UP_AUTH_FAILURE",
+  "JOB_APPROVED",
+  "JOB_REJECTED",
+  "JOB_BULK_ACTION",
+  "JOB_REPORTED",
+  "JOB_RETURNED_TO_QUEUE",
+  "COMPANY_APPROVED",
+  "COMPANY_REJECTED",
+  "COMPANY_SUSPENDED",
+  "COMPANY_REINSTATED",
+  "COMPANY_VERIFIED",
+  "COMPANY_MEMBER_REMOVED_BY_ADMIN",
+  "COMPANY_MEMBER_REPORTED",
+] as const;
 
-/** A readable label for any event type, mapped or humanized. */
-export function actionLabel(eventType: string): string {
-  if (LABELS[eventType]) return LABELS[eventType];
+const isKnownEvent = (code: string): code is (typeof KNOWN_EVENTS)[number] =>
+  (KNOWN_EVENTS as readonly string[]).includes(code);
+
+/** A readable label for any event type, named or humanized. */
+export function actionLabel(
+  t: ReturnType<typeof useTranslations<"Admin.people.audit">>,
+  eventType: string,
+): string {
+  if (isKnownEvent(eventType)) return t(`events.${eventType}`);
   const lower = eventType.replace(/_/g, " ").toLowerCase();
   return lower.charAt(0).toUpperCase() + lower.slice(1);
 }

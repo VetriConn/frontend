@@ -1,6 +1,7 @@
 "use client";
 
 import { useId } from "react";
+import { useTranslations } from "next-intl";
 import { useUserProfile } from "@/hooks/useUserProfile";
 import { ApiError } from "@/lib/api/client";
 
@@ -144,7 +145,7 @@ export const RefusalAlert = ({
  * (ADM-5). This pair used to be rewritten inside every dialog that needed
  * step-up, three copies drifting apart; the dialogs now share this one.
  *
- * The profile already knows whether this admin has 2FA — asking "if 2FA is
+ * The profile already knows whether this admin has 2FA, asking "if 2FA is
  * on" made them verify something we can check ourselves.
  *
  * `error` is why the last attempt was refused. The fields own it, and not
@@ -173,6 +174,7 @@ const StepUpFields = ({
   /** Why the last attempt was refused, from stepUpRefusal. */
   error?: StepUpRefusal | null;
 }) => {
+  const t = useTranslations("Admin.moderation.stepUp");
   const { userProfile } = useUserProfile();
   const twoFactorOn = !!userProfile?.two_factor_enabled;
   const errorId = useId();
@@ -184,7 +186,7 @@ const StepUpFields = ({
       {note && <p className="text-[0.6875rem] text-gray-500">{note}</p>}
       <label className="block">
         <span className="text-xs font-semibold text-gray-700">
-          Your password
+          {t("password")}
         </span>
         <input
           type="password"
@@ -199,7 +201,7 @@ const StepUpFields = ({
       {twoFactorOn && (
         <label className="block">
           <span className="text-xs font-semibold text-gray-700">
-            Authentication code
+            {t("code")}
           </span>
           <input
             type="text"

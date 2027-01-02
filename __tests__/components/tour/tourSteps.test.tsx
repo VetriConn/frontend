@@ -18,7 +18,8 @@
  * is asserted here and not just the presence of steps.
  */
 import React from "react";
-import { render, screen, act, within } from "@testing-library/react";
+import { screen, act, within } from "@testing-library/react";
+import { renderWithIntl } from "@/test-utils/renderWithIntl";
 import { TourProvider, useTour } from "@/components/tour/TourProvider";
 import { MENU_TOGGLE_ID } from "@/lib/tour/anchors";
 
@@ -46,7 +47,7 @@ function Starter() {
 }
 
 function renderTour() {
-  return render(
+  return renderWithIntl(
     <TourProvider>
       <Starter />
     </TourProvider>,

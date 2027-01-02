@@ -6,6 +6,7 @@ import cloudinaryLoader from "@/lib/cloudinary-loader";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import clsx from "clsx";
+import { useTranslations } from "next-intl";
 import {
   HiOutlineBars3,
   HiOutlineBell,
@@ -19,12 +20,14 @@ import { logoutUser } from "@/lib/api";
 import { useSessionCache } from "@/hooks/useSessionCache";
 import { useToaster } from "@/components/ui/Toaster";
 import { getInitials } from "@/lib/initials";
+import { AppLanguageSwitcher } from "@/components/ui/AppLanguageSwitcher";
 
 interface AdminTopBarProps {
   onOpenMobileMenu: () => void;
 }
 
 const AdminTopBar = ({ onOpenMobileMenu }: AdminTopBarProps) => {
+  const t = useTranslations("Admin.people.topBar");
   const { userProfile } = useUserProfile();
   const { notifications } = useAdminNotifications();
   const hasUnread = notifications.some((n) => !n.read);
@@ -60,12 +63,12 @@ const AdminTopBar = ({ onOpenMobileMenu }: AdminTopBarProps) => {
       router.replace("/signin");
     } catch {
       setIsLoggingOut(false);
-      showToast({ type: "error", title: "Logout failed" });
+      showToast({ type: "error", title: t("signOutFailed") });
     }
     setIsMenuOpen(false);
   };
 
-  const name = userProfile?.full_name || "Admin";
+  const name = userProfile?.full_name || t("admin");
   const initials = getInitials(name);
   const avatar = userProfile?.picture || null;
 
@@ -75,7 +78,7 @@ const AdminTopBar = ({ onOpenMobileMenu }: AdminTopBarProps) => {
         <button
           onClick={onOpenMobileMenu}
           className="lg:hidden p-2 -ml-2 rounded-lg text-gray-600 hover:bg-gray-100"
-          aria-label="Open navigation"
+          aria-label={t("openNavigation")}
         >
           <HiOutlineBars3 className="w-6 h-6" />
         </button>
@@ -85,7 +88,7 @@ const AdminTopBar = ({ onOpenMobileMenu }: AdminTopBarProps) => {
         {/* Notifications */}
         <Link
           href="/admin/notifications"
-          aria-label="Notifications"
+          aria-label={t("notifications")}
           className="relative p-2 rounded-lg text-gray-600 hover:bg-gray-100 transition-colors"
         >
           <HiOutlineBell className="w-5 h-5" />
@@ -93,6 +96,8 @@ const AdminTopBar = ({ onOpenMobileMenu }: AdminTopBarProps) => {
             <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-primary ring-2 ring-white" />
           )}
         </Link>
+
+        <AppLanguageSwitcher />
 
         {/* Profile */}
         <div className="relative" ref={menuRef}>
@@ -118,7 +123,7 @@ const AdminTopBar = ({ onOpenMobileMenu }: AdminTopBarProps) => {
               )}
             </div>
             <span className="hidden sm:block text-sm font-medium text-gray-900">
-              Admin
+              {t("admin")}
             </span>
             <HiOutlineChevronDown
               className={clsx(
@@ -147,7 +152,7 @@ const AdminTopBar = ({ onOpenMobileMenu }: AdminTopBarProps) => {
                 className="flex items-center gap-2.5 px-3 py-2 text-sm text-gray-700 hover:bg-gray-50"
               >
                 <HiOutlineCog6Tooth className="w-4 h-4 text-gray-500" />
-                Settings
+                {t("settings")}
               </Link>
               <button
                 onClick={handleLogout}
@@ -155,7 +160,7 @@ const AdminTopBar = ({ onOpenMobileMenu }: AdminTopBarProps) => {
                 className="w-full flex items-center gap-2.5 px-3 py-2 text-sm text-gray-700 hover:bg-gray-50 text-left disabled:opacity-60 disabled:cursor-not-allowed"
               >
                 <HiOutlineArrowRightOnRectangle className="w-4 h-4 text-gray-500" />
-                {isLoggingOut ? "Signing out…" : "Sign out"}
+                {isLoggingOut ? t("signingOut") : t("signOut")}
               </button>
             </div>
           )}

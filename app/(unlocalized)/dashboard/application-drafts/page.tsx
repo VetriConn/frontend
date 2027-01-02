@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import { useFormatter, useLocale, useTranslations } from "next-intl";
 import {
   HiOutlineClipboardDocument,
   HiOutlineClock,
@@ -16,10 +17,28 @@ import {
 } from "@/lib/applicationDrafts";
 import { useToaster } from "@/components/ui/Toaster";
 import { AuthGuard } from "@/components/auth/AuthGuard";
-import { formatFullDateTime } from "@/lib/date-utils";
 import { PANEL_SURFACE } from "@/components/ui/panelStyles";
 
 export default function ApplicationDraftsPage() {
+  const t = useTranslations("App.search.drafts");
+  const format = useFormatter();
+  const locale = useLocale();
+  // An all-figures French date can be read either way round, so it names the
+  // month.
+  const savedLine = (savedAt: string | number | Date | undefined) => {
+    const date = savedAt ? new Date(savedAt) : null;
+    if (!date || Number.isNaN(date.getTime())) return t("savedRecently");
+    return t("savedAt", {
+      date: format.dateTime(date, {
+        year: "numeric",
+        month: locale === "fr" ? "short" : "numeric",
+        day: "numeric",
+        hour: "numeric",
+        minute: "2-digit",
+        second: "2-digit",
+      }),
+    });
+  };
   const { showToast } = useToaster();
   const [drafts, setDrafts] = useState<ApplicationDraftRecord[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -47,20 +66,20 @@ export default function ApplicationDraftsPage() {
         await removeApplicationDraft(jobId);
         showToast({
           type: "success",
-          title: "Draft deleted",
-          description: "The application draft was removed.",
+          title: t("deletedTitle"),
+          description: t("deletedBody"),
         });
       } catch {
         // Re-fetch on failure
         loadDrafts();
         showToast({
           type: "error",
-          title: "Delete failed",
-          description: "Couldn't delete the draft. Please try again.",
+          title: t("deleteFailedTitle"),
+          description: t("deleteFailedBody"),
         });
       }
     },
-    [loadDrafts, showToast],
+    [loadDrafts, showToast, t],
   );
 
   if (isLoading) {
@@ -84,15 +103,15 @@ export default function ApplicationDraftsPage() {
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
           <div>
             <h1 className="text-2xl md:text-3xl font-bold text-gray-900 mb-1">
-              Application Drafts
+              {t("title")}
             </h1>
             <p className="text-gray-600">
-              Pick up where you left off with your job applications.
+              {t("intro")}
             </p>
           </div>
           <div className="bg-red-50 px-4 py-2 rounded-lg border border-red-100">
             <span className="text-sm font-medium text-primary">
-              {drafts.length} draft{drafts.length !== 1 && "s"} available
+              {t("count", { count: drafts.length })}
             </span>
           </div>
         </div>
@@ -113,7 +132,7 @@ export default function ApplicationDraftsPage() {
                         {draft.jobTitle}
                       </h3>
                       <span className="shrink-0 px-2 py-0.5 rounded text-xs font-bold uppercase tracking-wider bg-gray-100 text-gray-600">
-                        Draft
+                        {t("badge")}
                       </span>
                     </div>
                     <div className="flex flex-wrap items-center gap-y-1 gap-x-4 text-sm text-gray-600">
@@ -122,7 +141,7 @@ export default function ApplicationDraftsPage() {
                       </span>
                       <span className="flex items-center gap-1.5">
                         <HiOutlineClock className="w-4 h-4 text-gray-400" />
-                        {draft.savedAt ? `Saved ${formatFullDateTime(draft.savedAt)}` : "Saved recently"}
+                        {savedLine(draft.savedAt)}
                       </span>
                     </div>
                   </div>
@@ -131,7 +150,8 @@ export default function ApplicationDraftsPage() {
                     <button
                       onClick={() => handleDelete(draft.jobId)}
                       className="p-2.5 rounded-lg text-gray-400 hover:text-red-600 hover:bg-red-50 transition-colors"
-                      title="Delete Draft"
+                      title={t("delete")}
+                      aria-label={t("delete")}
                     >
                       <HiOutlineTrash className="w-5 h-5" />
                     </button>
@@ -140,7 +160,7 @@ export default function ApplicationDraftsPage() {
                       className="inline-flex items-center gap-2 bg-primary text-white px-5 py-2.5 rounded-lg font-semibold hover:bg-primary-hover transition-all shadow-sm shadow-primary/20"
                     >
                       <HiOutlinePencilSquare className="w-4 h-4" />
-                      Resume Application
+                      {t("resume")}
                     </Link>
                   </div>
                 </div>
@@ -153,17 +173,16 @@ export default function ApplicationDraftsPage() {
               <HiOutlineClipboardDocument className="w-10 h-10" />
             </div>
             <h2 className="text-xl font-bold text-gray-900 mb-2">
-              No application drafts found
+              {t("emptyTitle")}
             </h2>
             <p className="text-gray-600 max-w-sm mx-auto mb-8">
-              When you start an application but don&apos;t finish it, we&apos;ll
-              save your progress here so you can come back later.
+              {t("emptyBody")}
             </p>
             <Link
               href="/dashboard"
               className="inline-flex items-center gap-2 text-primary font-bold hover:gap-3 transition-all"
             >
-              Browse jobs to start applying
+              {t("browse")}
               <HiOutlineArrowTopRightOnSquare className="w-5 h-5" />
             </Link>
           </div>

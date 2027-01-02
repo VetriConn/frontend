@@ -6,10 +6,10 @@ import {
 
 /** Window presets. The backend caps the range at 90 days and rejects more. */
 export const TELEMETRY_RANGES = [
-  { value: "7", label: "Last 7 days" },
-  { value: "14", label: "Last 14 days" },
-  { value: "30", label: "Last 30 days" },
-  { value: "90", label: "Last 90 days" },
+  { value: "7" },
+  { value: "14" },
+  { value: "30" },
+  { value: "90" },
 ] as const;
 
 export const DEFAULT_TELEMETRY_RANGE = "7";

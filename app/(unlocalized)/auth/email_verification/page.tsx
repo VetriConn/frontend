@@ -3,31 +3,40 @@
 import { Suspense } from "react";
 import { useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
+import { useTranslations } from "next-intl";
 import { AuthHeader } from "@/components/ui/AuthHeader";
 import { AccountReadyPanel } from "@/components/pages/auth/AccountReadyPanel";
 import { getApiUrl } from "@/lib/api-config";
 import Link from "next/link";
 
 function VerifyingSpinner() {
+  const t = useTranslations("App.settings.emailVerification");
+
   return (
     <>
       <div className="w-16 h-16 border-4 border-primary border-t-transparent rounded-full animate-spin mx-auto mb-6"></div>
       <h1 className="text-2xl font-bold text-gray-800 mb-2">
-        Verifying Your Email
+        {t("verifyingTitle")}
       </h1>
       <p className="text-gray-600">
-        Please wait while we verify your email address...
+        {t("verifyingBody")}
       </p>
     </>
   );
 }
 
+/** Why verification failed: our own reason, or the API's sentence. */
+type Failure =
+  | { reason: "failedBody" | "errored" | "noToken" }
+  | { message: string };
+
 function EmailVerificationContent() {
+  const t = useTranslations("App.settings.emailVerification");
   const searchParams = useSearchParams();
   const [status, setStatus] = useState<"loading" | "success" | "error">(
     "loading",
   );
-  const [message, setMessage] = useState("");
+  const [failure, setFailure] = useState<Failure | null>(null);
   const token = searchParams.get("token");
 
   const verifyEmail = async (token: string) => {
@@ -49,27 +58,25 @@ function EmailVerificationContent() {
 
       if (response.ok && data.success) {
         setStatus("success");
-        setMessage("Your email has been verified successfully!");
         // The panel owns what happens next, countdown included. This used to
         // push to /auth/welcome after 2s while the copy on screen promised
         // the sign-in page — two different destinations, one of them named.
       } else {
         setStatus("error");
-        setMessage(
-          data.message ||
-            "Verification failed. The link may be expired or invalid.",
+        setFailure(
+          data.message ? { message: data.message } : { reason: "failedBody" },
         );
       }
     } catch {
       setStatus("error");
-      setMessage("An error occurred during verification. Please try again.");
+      setFailure({ reason: "errored" });
     }
   };
 
   useEffect(() => {
     if (!token) {
       setStatus("error");
-      setMessage("Invalid verification link. No token provided.");
+      setFailure({ reason: "noToken" });
       return;
     }
 
@@ -101,21 +108,24 @@ function EmailVerificationContent() {
             </svg>
           </div>
           <h1 className="text-2xl font-bold text-gray-800 mb-2">
-            Verification Failed
+            {t("failedTitle")}
           </h1>
-          <p className="text-gray-600 mb-6">{message}</p>
+          <p className="text-gray-600 mb-6">
+            {failure &&
+              ("message" in failure ? failure.message : t(failure.reason))}
+          </p>
           <div className="flex gap-4 justify-center">
             <Link
               href="/signup"
               className="px-6 py-3 bg-primary text-white rounded-lg hover:bg-primary/90 transition-colors font-medium"
             >
-              Sign Up Again
+              {t("signUpAgain")}
             </Link>
             <Link
               href="/signin"
               className="px-6 py-3 bg-white text-gray-700 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors font-medium"
             >
-              Go to Sign In
+              {t("goToSignIn")}
             </Link>
           </div>
         </>

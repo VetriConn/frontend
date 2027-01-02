@@ -1,12 +1,10 @@
 /**
  * Labels for the event vocabularies, for two kinds of surface.
  *
- * The public pages are bilingual and the admin console is English, so a
- * category has to be sayable twice. Rather than two independent lists, this
- * file maps each code to a catalogue key, and the English words live in the
- * catalogue like all the other copy. The admin side reads the same keys
- * through the same catalogue, in English, so the console and the public page
- * cannot drift apart: there is one word per code, in one place.
+ * This file maps each code to a catalogue key, and the words live in the
+ * catalogue like all the other copy. The admin console reads the same keys as
+ * the public pages, so the two cannot drift apart: there is one word per code
+ * and language, in one place.
  *
  * This is the pattern lib/regions.ts already uses for the province and state
  * labels, and for the same reason.
@@ -56,24 +54,6 @@ export const EVENT_WHEN_KEYS: Record<EventWhen, EventsKey> = {
   all: "whenAll",
 };
 
-/**
- * A code as the admin console says it: "career-fair" to "Career fair".
- *
- * The console sits outside app/[locale] and has no translator above it, so it
- * cannot read the keys above. Deliberately a de-slugging and not a second
- * table of English words: a table would be the same seven categories spelled
- * out twice, in two files, with nothing holding them together, and the first
- * time somebody reworded one the console and the public page would disagree.
- * This is the same fallback lib/job-fields.ts's `fieldLabel` applies to a
- * value it has no label for, and it reads correctly for every code in all
- * three event vocabularies.
- *
- * When the console is translated (platform G18) these call sites become t()
- * calls against the keys above, which is what the keys are for.
- */
-export const adminEventLabel = (code: string): string =>
-  code.replace(/[-_]/g, " ").replace(/^./, (character) => character.toUpperCase());
-
 /** The pill colour each status gets in the console's table. */
 export const EVENT_STATUS_TONES: Record<
   EventStatus,
@@ -92,15 +72,15 @@ export const EVENT_STATUS_TONES: Record<
  * and not the data: an event somewhere else would need a seventh entry here,
  * not a schema change.
  */
-export const EVENT_TIME_ZONES: readonly { value: string; label: string }[] = [
-  { value: "America/St_Johns", label: "Newfoundland (St. John's)" },
-  { value: "America/Halifax", label: "Atlantic (Halifax)" },
-  { value: "America/Toronto", label: "Eastern (Toronto)" },
-  { value: "America/Winnipeg", label: "Central (Winnipeg)" },
-  { value: "America/Regina", label: "Central, no daylight saving (Regina)" },
-  { value: "America/Edmonton", label: "Mountain (Edmonton)" },
-  { value: "America/Vancouver", label: "Pacific (Vancouver)" },
-];
+export const EVENT_TIME_ZONES = [
+  { value: "America/St_Johns", key: "stJohns" },
+  { value: "America/Halifax", key: "halifax" },
+  { value: "America/Toronto", key: "toronto" },
+  { value: "America/Winnipeg", key: "winnipeg" },
+  { value: "America/Regina", key: "regina" },
+  { value: "America/Edmonton", key: "edmonton" },
+  { value: "America/Vancouver", key: "vancouver" },
+] as const;
 
 /** What the API falls back to when an event is created without a zone. */
 export const DEFAULT_EVENT_TIME_ZONE = "America/Toronto";
@@ -115,8 +95,7 @@ export const DEFAULT_EVENT_TIME_ZONE = "America/Toronto";
  * Save button being honest before it is pressed.
  *
  * Returns the field names in trouble, so the form can mark them, rather than
- * sentences, which would have to be translated twice for a console that is
- * English today and will not be forever.
+ * sentences, so the caller says them in the reader's language.
  */
 export interface EventConsistencyShape {
   format: EventFormat;
@@ -176,9 +155,7 @@ export type EventFormField = (typeof EVENT_FORM_FIELDS)[number];
 /**
  * What is wrong with a field, as a code.
  *
- * Codes and not sentences, for the reason eventConsistencyProblems gives: the
- * console is English today and will not be forever, and a sentence written
- * here would have to be found and translated a second time.
+ * Codes and not sentences, for the reason eventConsistencyProblems gives.
  */
 export type EventFormProblem =
   | "required"

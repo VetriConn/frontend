@@ -4,6 +4,7 @@ import { AdminLoadError, AdminStatCard } from "./AdminTablePanel";
 
 import Link from "next/link";
 import clsx from "clsx";
+import { useFormatter, useTranslations } from "next-intl";
 import {
   HiOutlineClock,
   HiOutlineCheckCircle,
@@ -17,6 +18,7 @@ import { useAdminOverview } from "@/hooks/useAdminOverview";
 import { useUserProfile } from "@/hooks/useUserProfile";
 import { canSeeAdminSurface } from "@/lib/admin-permissions";
 import { ADMIN_PANEL_SURFACE } from "@/components/ui/panelStyles";
+import { localizedDay } from "@/lib/date-utils";
 
 
 type ActivityStatus = "pending" | "approved" | "rejected";
@@ -27,23 +29,9 @@ const STATUS_PILL: Record<ActivityStatus, string> = {
   rejected: "bg-rose-50 text-rose-700 ring-rose-200/70",
 };
 
-const STATUS_LABEL: Record<ActivityStatus, string> = {
-  pending: "Pending",
-  approved: "Approved",
-  rejected: "Rejected",
-};
-
-const formatActivityDate = (iso: string) => {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return iso;
-  return d.toLocaleDateString("en-US", {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-  });
-};
-
 const AdminDashboard = () => {
+  const t = useTranslations("Admin.moderation.dashboard");
+  const format = useFormatter();
   const { data, isLoading, isError, mutate } = useAdminOverview();
   const { userProfile } = useUserProfile();
 
@@ -67,7 +55,12 @@ const AdminDashboard = () => {
   const known = !isLoading && !isError;
   const count = (value: number) => (known ? value : "-");
   const thisWeek = (value: number) =>
-    known ? { value: `+${value} this week`, positive: value > 0 } : undefined;
+    known
+      ? {
+          value: t("thisWeek", { count: String(value) }),
+          positive: value > 0,
+        }
+      : undefined;
 
   return (
     <div className="max-w-7xl mx-auto space-y-6">
@@ -75,10 +68,10 @@ const AdminDashboard = () => {
       <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3">
         <div>
           <h1 className="text-2xl md:text-3xl font-bold text-gray-900 tracking-tight">
-            Dashboard
+            {t("title")}
           </h1>
           <p className="text-sm text-gray-500 mt-1">
-            Platform overview and moderation queue
+            {t("description")}
           </p>
         </div>
       </div>
@@ -94,29 +87,29 @@ const AdminDashboard = () => {
       >
         {canReviewJobs && (
           <AdminStatCard
-            label="Jobs Pending Review"
+            label={t("jobsPending")}
             value={count(data.stats.jobsPending)}
-            delta={{ value: "Awaiting moderation" }}
+            delta={{ value: t("awaiting") }}
             icon={HiOutlineClock}
             tone="amber"
           />
         )}
         <AdminStatCard
-          label="Active Jobs"
+          label={t("activeJobs")}
           value={count(data.stats.activeJobs)}
           delta={thisWeek(data.stats.activeJobsThisWeek)}
           icon={HiOutlineCheckCircle}
           tone="emerald"
         />
         <AdminStatCard
-          label="Companies Registered"
+          label={t("companies")}
           value={count(data.stats.companies)}
           delta={thisWeek(data.stats.companiesThisWeek)}
           icon={HiOutlineBuildingOffice2}
           tone="indigo"
         />
         <AdminStatCard
-          label="Users Registered"
+          label={t("users")}
           value={count(data.stats.users)}
           delta={thisWeek(data.stats.usersThisWeek)}
           icon={HiOutlineUsers}
@@ -134,7 +127,7 @@ const AdminDashboard = () => {
               className="inline-flex items-center gap-2 bg-primary text-white px-4 py-2.5 rounded-xl text-sm font-semibold hover:bg-primary-hover transition-colors shadow-[0_8px_20px_-12px_rgba(229,62,62,0.7)]"
             >
               <HiOutlineBriefcase className="w-4 h-4" />
-              Approve Jobs
+              {t("approveJobs")}
               {known && data.stats.jobsPending > 0 && (
                 <span className="ml-0.5 inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-white/20 text-[0.6875rem] font-bold tabular-nums">
                   {data.stats.jobsPending}
@@ -148,7 +141,7 @@ const AdminDashboard = () => {
               className="inline-flex items-center gap-2 bg-white text-gray-800 px-4 py-2.5 rounded-xl text-sm font-semibold border border-gray-200 hover:bg-gray-50 transition-colors"
             >
               <HiOutlineShieldCheck className="w-4 h-4 text-gray-500" />
-              Review Companies
+              {t("reviewCompanies")}
             </Link>
           )}
         </div>
@@ -159,10 +152,10 @@ const AdminDashboard = () => {
         <header className="px-5 md:px-6 py-4 flex items-center justify-between border-b border-gray-100">
           <div>
             <h2 className="text-base md:text-lg font-semibold text-gray-900">
-              Recent Activity
+              {t("recentTitle")}
             </h2>
             <p className="text-xs text-gray-500 mt-0.5">
-              Latest job submissions awaiting decisions
+              {t("recentDescription")}
             </p>
           </div>
           {canReviewJobs && (
@@ -170,7 +163,7 @@ const AdminDashboard = () => {
               href="/admin/jobs"
               className="hidden sm:inline-flex items-center gap-1 text-xs font-semibold text-primary hover:text-primary-hover"
             >
-              View all
+              {t("viewAll")}
               <HiOutlineArrowRight className="w-3.5 h-3.5" />
             </Link>
           )}
@@ -219,17 +212,17 @@ const AdminDashboard = () => {
                       STATUS_PILL[item.status],
                     )}
                   >
-                    {STATUS_LABEL[item.status]}
+                    {t(`status.${item.status}`)}
                   </span>
 
                   <span className="hidden md:block shrink-0 text-xs text-gray-500 tabular-nums w-24 text-right">
-                    {formatActivityDate(item.date)}
+                    {localizedDay(format.dateTime, item.date) || item.date}
                   </span>
 
                   {canReviewJobs && (
                     <Link
                       href={`/admin/jobs?job=${item.id}`}
-                      aria-label={`Open ${item.title}`}
+                      aria-label={t("open", { title: item.title })}
                       className="shrink-0 w-8 h-8 rounded-lg flex items-center justify-center text-gray-400 group-hover:text-gray-700 group-hover:bg-white border border-transparent group-hover:border-gray-200 transition-colors"
                     >
                       <HiOutlineArrowRight className="w-4 h-4" />
@@ -242,11 +235,11 @@ const AdminDashboard = () => {
         {/* A failed request is not an empty feed, and used to be drawn as
             one: the hook's fallback is an empty list. */}
         {!isLoading && isError && (
-          <AdminLoadError what="recent activity" onRetry={() => mutate()} />
+          <AdminLoadError what={t("what")} onRetry={() => mutate()} />
         )}
         {known && data.recentActivity.length === 0 && (
           <div className="px-6 py-12 text-center text-sm text-gray-500">
-            No recent activity yet.
+            {t("empty")}
           </div>
         )}
       </section>

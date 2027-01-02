@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { HiCheck } from "react-icons/hi2";
 
 export function VerticalStepper({
@@ -11,8 +12,9 @@ export function VerticalStepper({
   currentStep: number;
   onStepClick: (step: number) => void;
 }) {
+  const t = useTranslations("App.postings.stepper");
   return (
-    <nav aria-label="Progress">
+    <nav aria-label={t("ariaLabel")}>
       <ol className="relative">
         {steps.map((step, i) => {
           const isComplete = step.number < currentStep;
@@ -63,7 +65,7 @@ export function VerticalStepper({
                     {step.label}
                   </span>
                   <span className="text-sm text-gray-500">
-                    {isComplete ? "Completed" : isCurrent ? "In progress" : ""}
+                    {isComplete ? t("completed") : isCurrent ? t("inProgress") : ""}
                   </span>
                 </span>
               </button>

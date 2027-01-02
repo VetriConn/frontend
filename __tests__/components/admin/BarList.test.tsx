@@ -7,7 +7,7 @@
  * colours mean something.
  */
 
-import { render, screen } from "@testing-library/react";
+import { renderWithIntl as render, screen } from "@/test-utils/renderWithIntl";
 import BarList from "@/components/pages/admin/charts/BarList";
 import { CHART_MAGNITUDE } from "@/components/pages/admin/charts/chartTokens";
 

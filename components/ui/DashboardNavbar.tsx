@@ -29,6 +29,10 @@ import {
 } from "react-icons/hi2";
 import { getInitials } from "@/lib/initials";
 import Image from "next/image";
+import { useLocale, useTranslations } from "next-intl";
+import { AppLanguageSwitcher } from "@/components/ui/AppLanguageSwitcher";
+import { LanguageSwitcher } from "@/components/ui/LanguageSwitcher";
+import type { Messages } from "@/messages/en";
 import cloudinaryLoader from "@/lib/cloudinary-loader";
 import { logoutUser } from "@/lib/api";
 import { useSessionCache } from "@/hooks/useSessionCache";
@@ -38,16 +42,17 @@ import { useAccessibility } from "@/hooks/useAccessibility";
 import { useNotifications } from "@/hooks/useNotifications";
 import { useMyCompanies } from "@/hooks/useCompanies";
 
+/** A key of the App.nav catalogue. The tables hold these, not words. */
+type NavKey = keyof Messages["App"]["nav"];
+
 interface NavLink {
-  name: string;
+  name: NavKey;
   href: string;
   icon?: React.ReactNode;
-  /** Renders as a section heading above the link, not as a link itself. */
-  heading?: string;
 }
 
 interface NavItem {
-  name: string;
+  name: NavKey;
   href: string;
   icon: React.ReactNode;
   /**
@@ -74,41 +79,41 @@ interface NavItem {
  */
 const navItemsForEveryone: NavItem[] = [
   {
-    name: "Find Jobs",
+    name: "findJobs",
     href: "/dashboard",
     tourId: "nav-find-jobs",
     icon: <HiOutlineBriefcase className="w-5 h-5" />,
     dropdown: [
-      { name: "Browse Jobs", href: "/dashboard/find-jobs" },
-      { name: "Saved Jobs", href: "/dashboard/saved-jobs" },
-      { name: "Saved Searches", href: "/dashboard/saved-searches" },
-      { name: "Applied Jobs", href: "/dashboard/applied-jobs" },
-      { name: "Application Drafts", href: "/dashboard/application-drafts" },
+      { name: "browseJobs", href: "/dashboard/find-jobs" },
+      { name: "savedJobs", href: "/dashboard/saved-jobs" },
+      { name: "savedSearches", href: "/dashboard/saved-searches" },
+      { name: "appliedJobs", href: "/dashboard/applied-jobs" },
+      { name: "applicationDrafts", href: "/dashboard/application-drafts" },
     ],
   },
   {
-    name: "My Postings",
+    name: "myPostings",
     href: "/dashboard/postings",
     icon: <HiOutlineBuildingOffice2 className="w-5 h-5" />,
     tourId: "nav-postings",
     dropdown: [
       {
-        name: "Post a Job",
+        name: "postJob",
         href: "/dashboard/post-job",
         icon: <HiOutlinePlusCircle className="w-5 h-5 text-primary" />,
       },
       {
-        name: "My Postings",
+        name: "myPostings",
         href: "/dashboard/postings",
         icon: <HiOutlineDocumentText className="w-5 h-5 text-gray-400" />,
       },
       {
-        name: "Drafts",
+        name: "drafts",
         href: "/dashboard/drafts",
         icon: <HiOutlineClipboardDocument className="w-5 h-5 text-gray-400" />,
       },
       {
-        name: "Applicants",
+        name: "applicants",
         href: "/dashboard/applications",
         icon: <HiOutlineUserGroup className="w-5 h-5 text-gray-400" />,
       },
@@ -120,7 +125,7 @@ const navItemsForEveryone: NavItem[] = [
   //   icon: <HiOutlineUsers className="w-5 h-5" />,
   // },
   {
-    name: "Inbox",
+    name: "inbox",
     href: "/dashboard/inbox",
     icon: <HiOutlineInbox className="w-5 h-5" />,
     tourId: "nav-inbox",
@@ -134,12 +139,12 @@ const navItemsForEveryone: NavItem[] = [
  */
 const PROFILE_LINKS: NavLink[] = [
   {
-    name: "My Profile",
+    name: "myProfile",
     href: "/dashboard/profile",
     icon: <HiOutlineUser className="w-5 h-5 text-gray-400" />,
   },
   {
-    name: "Account Settings",
+    name: "accountSettings",
     href: "/dashboard/settings",
     icon: <HiOutlineCog6Tooth className="w-5 h-5 text-gray-400" />,
   },
@@ -150,7 +155,7 @@ const COMPANY_LINKS: NavLink[] = [
   {
     // The page is the private "my companies" list, so say that — "View
     // Public Company Page" promised a public page it doesn't open.
-    name: "Companies",
+    name: "companies",
     href: "/dashboard/companies",
     icon: <HiOutlineBuildingOffice2 className="w-5 h-5 text-gray-400" />,
   },
@@ -169,12 +174,12 @@ const COMPANY_LINKS: NavLink[] = [
  */
 const ACCOUNT_LINKS: NavLink[] = [
   {
-    name: "Notifications",
+    name: "notifications",
     href: "/dashboard/notifications",
     icon: <HiOutlineBell className="w-5 h-5 text-gray-400" />,
   },
   {
-    name: "My Profile",
+    name: "myProfile",
     href: "/dashboard/profile",
     icon: <HiOutlineUser className="w-5 h-5 text-gray-400" />,
   },
@@ -184,7 +189,7 @@ const ACCOUNT_LINKS: NavLink[] = [
   //   icon: <HiOutlineCreditCard className="w-5 h-5 text-gray-400" />,
   // },
   {
-    name: "Account Settings",
+    name: "accountSettings",
     href: "/dashboard/settings",
     icon: <HiOutlineCog6Tooth className="w-5 h-5 text-gray-400" />,
   },
@@ -196,14 +201,22 @@ const ACCOUNT_LINKS: NavLink[] = [
  * an email address, so any account can end up on one.
  */
 const companiesNavItem: NavItem = {
-  name: "Companies",
+  name: "companies",
   tourId: "nav-companies",
   href: "/dashboard/companies",
   icon: <HiOutlineBuildingOffice2 className="w-5 h-5" />,
 };
 
 const DashboardNavbar = () => {
+  const t = useTranslations("App.nav");
+  const tCommon = useTranslations("Common");
+  const locale = useLocale();
   const pathname = usePathname();
+  // The apply page is public: its language is part of its address, so only
+  // the links switcher can change it.
+  const Switcher = pathname.startsWith("/dashboard")
+    ? AppLanguageSwitcher
+    : LanguageSwitcher;
   const router = useRouter();
   const { showToast } = useToaster();
   const { userProfile } = useUserProfile();
@@ -220,17 +233,32 @@ const DashboardNavbar = () => {
    * dashboard page a horizontal scrollbar whose nav background stops
    * mid-page.
    *
-   * Both class strings are written out in full because Tailwind reads source
+   * The class strings are written out in full because Tailwind reads source
    * literally and would not generate a name assembled at runtime. At normal
    * text this is exactly the previous behaviour.
    */
   const { textSize } = useAccessibility();
-  const scaled = textSize !== "normal";
-  const desktopBar = scaled ? "hidden xl:flex" : "hidden lg:flex";
-  const drawerOnly = scaled ? "xl:hidden" : "lg:hidden";
-
   const { unreadCount } = useNotifications();
   const { companies } = useMyCompanies();
+
+  // One step later for each size of larger text, and one for a longer row:
+  // French words, or the extra Companies item.
+  const step =
+    { normal: 0, large: 1, "extra-large": 2 }[textSize] +
+    (locale === "fr" || companies.length > 0 ? 1 : 0);
+  const desktopBar = [
+    "hidden lg:flex",
+    "hidden xl:flex",
+    "hidden 2xl:flex",
+    "hidden min-[1720px]:flex",
+  ][step];
+  const drawerOnly = [
+    "lg:hidden",
+    "xl:hidden",
+    "2xl:hidden",
+    "min-[1720px]:hidden",
+  ][step];
+
   const [isProfileDropdownOpen, setIsProfileDropdownOpen] = useState(false);
   // Which menu is open, by item name — null when none is. A single boolean
   // meant both triggers drove the same panel.
@@ -395,8 +423,8 @@ const DashboardNavbar = () => {
       setIsLoggingOut(false);
       showToast({
         type: "error",
-        title: "Couldn't sign you out",
-        description: "Please try again",
+        title: t("signOutFailedTitle"),
+        description: t("signOutFailedBody"),
       });
     }
     setIsProfileDropdownOpen(false);
@@ -404,9 +432,11 @@ const DashboardNavbar = () => {
 
   const isUserProfileLoading = !userProfile;
   const userName = isUserProfileLoading
-    ? "Loading..."
-    : userProfile?.full_name || "User";
-  const userRole = isUserProfileLoading ? "Loading..." : "Member";
+    ? tCommon("loading")
+    : userProfile?.full_name || t("defaultUserName");
+  const userRole = isUserProfileLoading
+    ? tCommon("loading")
+    : t("memberRole");
 
   // Get the appropriate avatar/logo based on user role
   const getAvatarUrl = () => {
@@ -472,7 +502,7 @@ const DashboardNavbar = () => {
                   )}
                 >
                   {item.icon}
-                  <span>{item.name}</span>
+                  <span>{t(item.name)}</span>
                   <HiOutlineChevronDown
                     className={clsx(
                       "w-4 h-4 transition-transform",
@@ -491,7 +521,7 @@ const DashboardNavbar = () => {
                   )}
                 >
                   {item.icon}
-                  <span>{item.name}</span>
+                  <span>{t(item.name)}</span>
                 </Link>
               )}
               {item.dropdown && openDropdown === item.name && (
@@ -509,7 +539,7 @@ const DashboardNavbar = () => {
                       onClick={() => setOpenDropdown(null)}
                     >
                       {link.icon}
-                      {link.name}
+                      {t(link.name)}
                     </Link>
                   ))}
                 </div>
@@ -533,8 +563,10 @@ const DashboardNavbar = () => {
                 <span className="absolute -top-1 -right-1 w-2 h-2 bg-primary rounded-full" />
               )}
             </div>
-            <span>Notifications</span>
+            <span>{t("notifications")}</span>
           </Link>
+
+          <Switcher />
 
           {/* Profile Dropdown */}
           <div className="relative" ref={profileDropdownRef}>
@@ -587,7 +619,7 @@ const DashboardNavbar = () => {
               >
                     <>
                       <p className="px-4 pt-2 pb-1 text-xs font-semibold text-gray-400 uppercase tracking-wider">
-                        Profile
+                        {t("profileHeading")}
                       </p>
                       {PROFILE_LINKS.map((link) => (
                         <Link
@@ -597,7 +629,7 @@ const DashboardNavbar = () => {
                           onClick={() => setIsProfileDropdownOpen(false)}
                         >
                           {link.icon}
-                          {link.name}
+                          {t(link.name)}
                         </Link>
                       ))}
 
@@ -611,7 +643,7 @@ const DashboardNavbar = () => {
                         aria-expanded={isCompanySectionOpen}
                         className="flex items-center justify-between gap-3 w-full px-4 py-2.5 text-xs font-semibold text-gray-400 uppercase tracking-wider hover:bg-gray-50"
                       >
-                        For companies
+                        {t("forCompanies")}
                         <HiOutlineChevronDown
                           className={clsx(
                             "w-4 h-4 transition-transform",
@@ -629,7 +661,7 @@ const DashboardNavbar = () => {
                             onClick={() => setIsProfileDropdownOpen(false)}
                           >
                             {link.icon}
-                            {link.name}
+                            {t(link.name)}
                           </Link>
                         ))}
 
@@ -641,7 +673,7 @@ const DashboardNavbar = () => {
                         className="flex items-center gap-3 px-4 py-2.5 text-sm text-primary hover:bg-red-50 w-full text-left font-medium disabled:opacity-60 disabled:cursor-not-allowed"
                       >
                         <HiOutlineArrowRightOnRectangle className="w-5 h-5" />
-                        {isLoggingOut ? "Signing out…" : "Sign Out"}
+                        {isLoggingOut ? t("signingOut") : t("signOut")}
                       </button>
                     </>
               </div>
@@ -656,7 +688,7 @@ const DashboardNavbar = () => {
             ref={mobileMenuButtonRef}
             onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
             className="p-2 rounded-lg text-gray-600 hover:bg-gray-100 transition-colors min-h-[44px] min-w-[44px] flex items-center justify-center"
-            aria-label={isMobileMenuOpen ? "Close menu" : "Open menu"}
+            aria-label={isMobileMenuOpen ? t("closeMenu") : t("openMenu")}
             aria-expanded={isMobileMenuOpen}
           >
             {isMobileMenuOpen ? (
@@ -696,14 +728,14 @@ const DashboardNavbar = () => {
         aria-hidden={!isMobileMenuOpen}
         role="dialog"
         aria-modal={isMobileMenuOpen}
-        aria-label="Mobile navigation menu"
+        aria-label={t("drawerLabel")}
       >
         {/* Close-button header — sticky so it stays reachable while scrolling. */}
         <div className="sticky top-0 z-10 flex items-center justify-between h-[73px] px-4 bg-white border-b border-gray-100">
-          <span className="text-sm font-semibold text-gray-500">Menu</span>
+          <span className="text-sm font-semibold text-gray-500">{t("drawerHeading")}</span>
           <button
             onClick={closeMobileMenu}
-            aria-label="Close menu"
+            aria-label={t("closeMenu")}
             className="p-2 -mr-2 rounded-lg text-gray-500 hover:bg-gray-100 min-h-[44px] min-w-[44px] flex items-center justify-center"
           >
             <HiOutlineXMark className="w-6 h-6" />
@@ -731,7 +763,7 @@ const DashboardNavbar = () => {
               onClick={closeMobileMenu}
             >
               {item.icon}
-              {item.name}
+              {t(item.name)}
             </Link>
           ))}
           <hr className="my-2 border-gray-100" />
@@ -746,7 +778,7 @@ const DashboardNavbar = () => {
             .map((item) => (
               <div key={`mobile-${item.name}`} data-tour={item.tourId}>
                 <p className="px-4 pt-3 pb-1 text-xs font-semibold text-primary uppercase tracking-wider">
-                  {item.name}
+                  {t(item.name)}
                 </p>
                 {item.dropdown?.map((link) => (
                   <Link
@@ -756,7 +788,7 @@ const DashboardNavbar = () => {
                     onClick={closeMobileMenu}
                   >
                     {link.icon ?? <span className="w-5" />}
-                    {link.name}
+                    {t(link.name)}
                   </Link>
                 ))}
               </div>
@@ -781,12 +813,13 @@ const DashboardNavbar = () => {
               onClick={closeMobileMenu}
             >
               {link.icon}
-              {link.name}
+              {t(link.name)}
             </Link>
           ))}
           </div>
 
           <hr className="my-2 border-gray-100" />
+          <Switcher className="px-3" />
           <button
             onClick={() => {
               handleLogout();
@@ -796,7 +829,7 @@ const DashboardNavbar = () => {
             className="flex items-center gap-3 px-4 py-3 text-sm text-gray-700 hover:bg-gray-50 w-full text-left min-h-[44px] disabled:opacity-60 disabled:cursor-not-allowed"
           >
             <HiOutlineArrowRightOnRectangle className="w-5 h-5 text-gray-400" />
-            {isLoggingOut ? "Signing out…" : "Logout"}
+            {isLoggingOut ? t("signingOut") : t("logout")}
           </button>
         </div>
       </div>

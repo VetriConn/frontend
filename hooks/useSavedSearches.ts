@@ -52,9 +52,10 @@ function mapFromBackend(raw: SavedSearchResponse): SavedSearch {
 }
 
 /**
- * Build a human-readable name from search filters.
+ * Build a human-readable name from search filters. It is stored, so it stays
+ * English; the saved searches page rewords an automatic name for its reader.
  */
-function buildSearchName(filters: SavedSearchFilters): string {
+export function buildSearchName(filters: SavedSearchFilters): string {
   const parts: string[] = [];
 
   if (filters.keyword) parts.push(`"${filters.keyword}"`);

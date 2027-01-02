@@ -1,12 +1,14 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useTranslations } from "next-intl";
 import {
   HiOutlineShieldExclamation,
   HiOutlineXMark,
   HiOutlineEye,
   HiOutlineEyeSlash,
 } from "react-icons/hi2";
+import { errorSentence } from "@/lib/api/client";
 import { disableTwoFactor } from "@/lib/api/two-factor";
 import { useToaster } from "@/components/ui/Toaster";
 
@@ -23,6 +25,7 @@ const DisableTwoFactorDialog = ({
   onClose,
   onDisabled,
 }: DisableTwoFactorDialogProps) => {
+  const t = useTranslations("App.settings");
   const { showToast } = useToaster();
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -54,11 +57,11 @@ const DisableTwoFactorDialog = ({
   const handleConfirm = async () => {
     if (busy) return;
     if (!password) {
-      setError("Enter your password to continue.");
+      setError(t("twoStepDisable.passwordMissing"));
       return;
     }
     if (code.length !== CODE_LENGTH) {
-      setError("Enter the 6-digit code from your authenticator app.");
+      setError(t("twoStepDisable.codeMissing"));
       return;
     }
     setBusy(true);
@@ -68,16 +71,13 @@ const DisableTwoFactorDialog = ({
       onDisabled();
       showToast({
         type: "success",
-        title: "Two-step verification turned off",
-        description:
-          "For your security you will be asked to sign in again. Re-enable it any time from settings.",
+        title: t("twoStepDisable.successTitle"),
+        description: t("twoStepDisable.successBody"),
       });
       onClose();
     } catch (err) {
       setError(
-        err instanceof Error
-          ? err.message
-          : "Couldn't disable two-step verification.",
+        errorSentence(err, t("twoStepDisable.failed")),
       );
     } finally {
       setBusy(false);
@@ -101,10 +101,10 @@ const DisableTwoFactorDialog = ({
           </div>
           <div className="flex-1 min-w-0">
             <h2 className="text-base font-semibold text-gray-900">
-              Turn off two-step verification?
+              {t("twoStepDisable.title")}
             </h2>
             <p className="text-xs text-gray-500 mt-0.5">
-              You&apos;ll only need your password to sign in.
+              {t("twoStepDisable.subtitle")}
             </p>
           </div>
           <button
@@ -112,7 +112,7 @@ const DisableTwoFactorDialog = ({
             disabled={busy}
             onClick={onClose}
             className="shrink-0 p-1.5 rounded-lg text-gray-400 hover:bg-gray-100 hover:text-gray-700 disabled:opacity-50"
-            aria-label="Close"
+            aria-label={t("close")}
           >
             <HiOutlineXMark className="w-5 h-5" />
           </button>
@@ -120,12 +120,11 @@ const DisableTwoFactorDialog = ({
 
         <div className="px-5 md:px-6 py-5 space-y-3">
           <div className="rounded-xl bg-amber-50 border border-amber-100 p-3.5 text-sm text-amber-900">
-            Removing two-step verification weakens your account security. Only
-            do this if you understand the risk.
+            {t("twoStepDisable.warning")}
           </div>
           <label className="block">
             <span className="text-xs font-semibold text-gray-700">
-              Confirm your password
+              {t("twoStepDisable.password")}
             </span>
             <div className="mt-1.5 relative">
               <input
@@ -138,7 +137,7 @@ const DisableTwoFactorDialog = ({
               <button
                 type="button"
                 onClick={() => setShowPassword((v) => !v)}
-                aria-label={showPassword ? "Hide password" : "Show password"}
+                aria-label={showPassword ? t("hidePassword") : t("showPassword")}
                 className="absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded-md text-gray-400 hover:text-gray-700"
               >
                 {showPassword ? (
@@ -151,7 +150,7 @@ const DisableTwoFactorDialog = ({
           </label>
           <label className="block">
             <span className="text-xs font-semibold text-gray-700">
-              Code from your authenticator app
+              {t("twoStepDisable.code")}
             </span>
             <input
               value={code}
@@ -173,7 +172,7 @@ const DisableTwoFactorDialog = ({
             disabled={busy}
             className="px-3.5 py-2 rounded-lg text-sm font-semibold text-gray-700 hover:bg-gray-100 disabled:opacity-50"
           >
-            Cancel
+            {t("cancel")}
           </button>
           <button
             onClick={handleConfirm}
@@ -182,7 +181,9 @@ const DisableTwoFactorDialog = ({
             }
             className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-sm font-semibold bg-rose-600 text-white hover:bg-rose-700 disabled:opacity-50 disabled:cursor-not-allowed"
           >
-            {busy ? "Turning off…" : "Turn off two-step"}
+            {busy
+              ? t("twoStepDisable.working")
+              : t("twoStepDisable.submit")}
           </button>
         </div>
       </div>

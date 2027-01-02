@@ -3,6 +3,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useThreadSocket } from "@/hooks/useThreadSocket";
 import useSWR from "swr";
+import { useTranslations } from "next-intl";
 import { useUserProfile } from "@/hooks/useUserProfile";
 import {
   getMessageThreads,
@@ -25,12 +26,18 @@ import { PANEL_SURFACE } from "@/components/ui/panelStyles";
  */
 
 /** Who the thread is with, from this account's point of view. */
-const counterpartName = (thread: ThreadSummary): string =>
+const counterpartName = (
+  thread: ThreadSummary,
+  t: ReturnType<typeof useTranslations<"App.hiring.inbox">>,
+): string =>
   thread.side === "employer"
-    ? thread.counterpart.full_name || "Applicant"
-    : thread.job.company_name || thread.counterpart.full_name || "Hiring team";
+    ? thread.counterpart.full_name || t("applicant")
+    : thread.job.company_name ||
+      thread.counterpart.full_name ||
+      t("hiringTeam");
 
 export default function Inbox() {
+  const t = useTranslations("App.hiring.inbox");
   const { userProfile } = useUserProfile();
 
   const {
@@ -78,20 +85,24 @@ export default function Inbox() {
     () =>
       threads.map((thread) => ({
         id: thread.application_id,
-        name: counterpartName(thread),
+        name: counterpartName(thread, t),
         // The role is the thread's subject either way; the tag says which side
         // of it this account is on.
         subtitle:
           thread.side === "employer"
-            ? `${thread.job.role || "Your posting"} · hiring`
-            : `${thread.job.role || "Job posting"} · you applied`,
+            ? t("hiringSubtitle", {
+                role: thread.job.role || t("yourPosting"),
+              })
+            : t("appliedSubtitle", {
+                role: thread.job.role || t("jobPosting"),
+              }),
         avatar: thread.side === "applicant" ? thread.job.company_logo : null,
-        lastMessage: thread.last_message?.trim() || "No messages yet",
+        lastMessage: thread.last_message?.trim() || t("noMessagesPreview"),
         appliedAt: thread.last_message_at || thread.applied_at || "",
         unreadCount: thread.unread_count,
         jobRole: thread.job.role,
       })),
-    [threads],
+    [threads, t],
   );
 
   const filteredConversations = useMemo(() => {
@@ -147,7 +158,7 @@ export default function Inbox() {
       setSendError(
         err instanceof Error
           ? err.message
-          : "Unable to send your message. Please try again.",
+          : t("sendError"),
       );
     } finally {
       setIsSending(false);
@@ -226,10 +237,10 @@ export default function Inbox() {
       <div className="max-w-[1400px] mx-auto w-full h-full flex flex-col px-4 md:px-6 py-4 md:py-6">
         <div className="mb-4 md:mb-6 shrink-0">
           <h1 className="text-xl md:text-2xl font-bold text-gray-900">
-            Inbox
+            {t("title")}
           </h1>
           <p className="text-sm text-gray-600 mt-1">
-            Conversations about jobs you applied to and jobs you posted
+            {t("subtitle")}
           </p>
         </div>
 
@@ -239,7 +250,7 @@ export default function Inbox() {
             the list was never passed isLoading. */}
         {threadsError && (
           <div className="bg-red-50 rounded-lg border border-red-200 p-4 text-sm text-red-600 mb-4 shrink-0">
-            Unable to load messages. Please refresh and try again.
+            {t("loadError")}
           </div>
         )}
 
@@ -295,14 +306,14 @@ export default function Inbox() {
 
                 {threadLoading && messages.length === 0 && (
                   <div className="flex items-center justify-center py-8">
-                    <p className="text-sm text-gray-500">Loading messages…</p>
+                    <p className="text-sm text-gray-500">{t("loadingMessages")}</p>
                   </div>
                 )}
 
                 <MessageList
                   messages={messages}
                   messagesEndRef={messagesEndRef}
-                  userName={userProfile?.full_name ?? "You"}
+                  userName={userProfile?.full_name ?? t("you")}
                   userAvatar={userProfile?.picture}
                   themName={selectedConvo.name}
                   themAvatar={selectedConvo.avatar}
@@ -331,11 +342,10 @@ export default function Inbox() {
                   <span className="text-4xl text-gray-300">💬</span>
                 </div>
                 <h3 className="text-xl font-bold text-gray-900 mb-2">
-                  Your Messages
+                  {t("emptyTitle")}
                 </h3>
                 <p className="text-gray-600 max-w-xs">
-                  Messages about your applications and about people applying to
-                  your jobs will show up here.
+                  {t("emptyBody")}
                 </p>
               </div>
             )}

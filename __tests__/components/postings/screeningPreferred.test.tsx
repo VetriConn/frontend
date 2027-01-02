@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { render, screen, within } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
+import { renderWithIntl } from "@/test-utils/renderWithIntl";
 import userEvent from "@testing-library/user-event";
 import { StepHiring } from "@/components/pages/dashboard/postings/HiringStep";
 import { cleanScreeningQuestions } from "@/components/pages/dashboard/postings/jobForm";
@@ -71,7 +72,7 @@ const YES_NO: ScreeningQuestion = {
 describe("screening preferred answers", () => {
   it("lets a single-choice question accept a range of answers", async () => {
     const user = userEvent.setup();
-    render(<Harness initial={[SINGLE_CHOICE]} />);
+    renderWithIntl(<Harness initial={[SINGLE_CHOICE]} />);
 
     await user.click(pill("6-10"));
     await user.click(pill("10+"));
@@ -82,7 +83,7 @@ describe("screening preferred answers", () => {
 
   it("still lets a preferred answer be taken back off", async () => {
     const user = userEvent.setup();
-    render(<Harness initial={[SINGLE_CHOICE]} />);
+    renderWithIntl(<Harness initial={[SINGLE_CHOICE]} />);
 
     await user.click(pill("6-10"));
     await user.click(pill("10+"));
@@ -93,7 +94,7 @@ describe("screening preferred answers", () => {
 
   it("holds a yes/no question to one preferred answer", async () => {
     const user = userEvent.setup();
-    render(<Harness initial={[YES_NO]} />);
+    renderWithIntl(<Harness initial={[YES_NO]} />);
 
     await user.click(pill("yes"));
     await user.click(pill("no"));
@@ -104,13 +105,13 @@ describe("screening preferred answers", () => {
   });
 
   it("says how the two multi-select types score, since they look identical", () => {
-    const { unmount } = render(<Harness initial={[SINGLE_CHOICE]} />);
+    const { unmount } = renderWithIntl(<Harness initial={[SINGLE_CHOICE]} />);
     expect(
       screen.getByText(/any answer you highlight earns full marks/i),
     ).toBeInTheDocument();
     unmount();
 
-    render(
+    renderWithIntl(
       <Harness initial={[{ ...SINGLE_CHOICE, type: "multi_choice" }]} />,
     );
     expect(screen.getByText(/score in proportion/i)).toBeInTheDocument();
@@ -129,7 +130,7 @@ describe("screening preferred answers", () => {
 
   it("drops preferred answers that no longer name a real option", async () => {
     const user = userEvent.setup();
-    render(
+    renderWithIntl(
       <Harness
         initial={[{ ...SINGLE_CHOICE, preferred_answers: ["6-10", "10+"] }]}
       />,

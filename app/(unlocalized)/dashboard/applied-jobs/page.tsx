@@ -2,6 +2,7 @@
 
 import React, { useState, useCallback, useMemo } from "react";
 import useSWR from "swr";
+import { useFormatter, useTranslations } from "next-intl";
 import type { ApplicationItem } from "@/types/api";
 import { getMyApplications, withdrawApplication } from "@/lib/api/jobs";
 import Link from "next/link";
@@ -37,18 +38,19 @@ import { PANEL_SURFACE } from "@/components/ui/panelStyles";
 // --- Status controls ---
 
 function SourceBadge({ source }: { source: ApplicationSource }) {
+  const t = useTranslations("App.search.applied");
   if (source === "vetriconn") {
     return (
       <span className="inline-flex items-center gap-1.5 text-xs text-gray-500">
         <HiOutlineBriefcase className="w-3.5 h-3.5 shrink-0" />
-        Via Vetriconn
+        {t("viaVetriconn")}
       </span>
     );
   }
   return (
     <span className="inline-flex items-center gap-1.5 text-xs text-gray-500">
       <HiOutlineGlobeAlt className="w-3.5 h-3.5 shrink-0" />
-      External
+      {t("external")}
     </span>
   );
 }
@@ -81,6 +83,7 @@ function StatusDropdown({
   currentStatus: ApplicationStatus;
   onStatusChange: (status: ApplicationStatus) => void;
 }) {
+  const t = useTranslations("App.search.applied");
   const [isOpen, setIsOpen] = useState(false);
   const triggerRef = React.useRef<HTMLButtonElement>(null);
   const menuRef = React.useRef<HTMLDivElement>(null);
@@ -95,8 +98,8 @@ function StatusDropdown({
     "withdrawn",
   ];
 
-  // The KebabMenu keyboard contract, in place: this menu was mouse-only —
-  // no roles, no Escape, no arrows — beside a codebase that had already
+  // The KebabMenu keyboard contract, in place: this menu was mouse-only,
+  // no roles, no Escape, no arrows, beside a codebase that had already
   // fixed exactly this pattern twice.
   const close = (returnFocus = true) => {
     setIsOpen(false);
@@ -150,11 +153,13 @@ function StatusDropdown({
         onClick={() => setIsOpen(!isOpen)}
         aria-haspopup="menu"
         aria-expanded={isOpen}
-        aria-label={`Status: ${config.label}. Change status`}
+        aria-label={t("changeStatusLabel", {
+          status: t(`status.${currentStatus}`),
+        })}
         className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-sm font-semibold border cursor-pointer transition-colors hover:opacity-90 ${config.textColor} ${config.bgColor} ${config.borderColor}`}
       >
         <span className="text-sm leading-none">{config.icon}</span>
-        {config.label}
+        {t(`status.${currentStatus}`)}
         <HiOutlineChevronDown
           className={`w-3.5 h-3.5 opacity-70 transition-transform ${isOpen ? "rotate-180" : ""}`}
         />
@@ -169,7 +174,7 @@ function StatusDropdown({
           <div
             ref={menuRef}
             role="menu"
-            aria-label="Update status"
+            aria-label={t("updateStatusMenu")}
             onKeyDown={handleMenuKeys}
             style={{
               position: "fixed",
@@ -197,7 +202,7 @@ function StatusDropdown({
                   }`}
                 >
                   <span className="mr-2 text-sm">{item.icon}</span>
-                  {item.label}
+                  {t(`status.${status}`)}
                 </button>
               );
             })}
@@ -212,17 +217,17 @@ function StatusDropdown({
 // --- Empty State ---
 
 function EmptyState({ onAdd }: { onAdd: () => void }) {
+  const t = useTranslations("App.search.applied");
   return (
     <div className={`${PANEL_SURFACE} p-16 flex flex-col items-center justify-center text-center`}>
       <div className="w-20 h-20 rounded-full bg-gray-100 flex items-center justify-center mb-6">
         <HiOutlineBriefcase className="w-9 h-9 text-gray-400" />
       </div>
       <h3 className="text-xl font-bold text-gray-900 mb-3">
-        No applications yet
+        {t("emptyTitle")}
       </h3>
       <p className="text-sm text-gray-600 max-w-[380px] leading-relaxed mb-8">
-        Track all your job applications in one place - whether you applied
-        through Vetriconn or elsewhere.
+        {t("emptyBody")}
       </p>
       <div className="flex flex-col sm:flex-row gap-3">
         <Link
@@ -230,14 +235,14 @@ function EmptyState({ onAdd }: { onAdd: () => void }) {
           className="inline-flex items-center gap-2 px-6 py-3 bg-primary hover:bg-primary-hover text-white font-semibold text-sm rounded-lg transition-colors no-underline"
         >
           <HiOutlineMagnifyingGlass className="w-4 h-4 md:w-5 md:h-5" />
-          Find Jobs
+          {t("findJobs")}
         </Link>
         <button
           onClick={onAdd}
           className="inline-flex items-center gap-2 px-6 py-3 bg-white border border-gray-200 text-gray-700 font-semibold text-sm rounded-lg hover:bg-gray-50 transition-colors cursor-pointer"
         >
           <HiOutlinePlusCircle className="w-4 h-4 md:w-5 md:h-5" />
-          Log External Application
+          {t("logExternal")}
         </button>
       </div>
     </div>
@@ -258,6 +263,7 @@ function EmployerDecisionBadge({
 }: {
   status: ApplicationItem["status"];
 }) {
+  const t = useTranslations("App.search.applied");
   if (status === "pending") return null;
   const styles = {
     reviewed: "bg-indigo-50 text-indigo-700 ring-indigo-200/70",
@@ -267,19 +273,11 @@ function EmployerDecisionBadge({
     rejected: "bg-gray-100 text-gray-600 ring-gray-200",
     withdrawn: "bg-gray-100 text-gray-600 ring-gray-200",
   } as const;
-  const labels = {
-    reviewed: "Reviewed by employer",
-    accepted: "Accepted by employer",
-    interview: "Interview stage",
-    offer: "Offer received",
-    rejected: "Employer moved on",
-    withdrawn: "You withdrew",
-  } as const;
   return (
     <span
       className={`inline-flex items-center px-2 py-0.5 rounded-full text-sm font-semibold ring-1 ${styles[status]}`}
     >
-      {labels[status]}
+      {t(`decision.${status}`)}
     </span>
   );
 }
@@ -290,6 +288,7 @@ function EmployerDecisionBadge({
  * click must not do it.
  */
 function WithdrawButton({ onWithdraw }: { onWithdraw: () => Promise<void> }) {
+  const t = useTranslations("App.search.applied");
   const [arming, setArming] = useState(false);
   const [busy, setBusy] = useState(false);
   // Arming unmounts the button that had focus; without a handoff, keyboard
@@ -311,14 +310,14 @@ function WithdrawButton({ onWithdraw }: { onWithdraw: () => Promise<void> }) {
         onClick={() => setArming(true)}
         className="text-xs font-medium text-gray-500 hover:text-primary underline-offset-2 hover:underline bg-transparent border-none cursor-pointer p-0"
       >
-        Withdraw
+        {t("withdraw")}
       </button>
     );
   }
   return (
     <span
       role="alertdialog"
-      aria-label="Confirm withdrawal"
+      aria-label={t("withdrawConfirmLabel")}
       onKeyDown={(e) => {
         if (e.key === "Escape") {
           e.preventDefault();
@@ -327,7 +326,7 @@ function WithdrawButton({ onWithdraw }: { onWithdraw: () => Promise<void> }) {
       }}
       className="inline-flex flex-wrap items-center gap-x-2 gap-y-1 text-xs"
     >
-      <span className="text-gray-600">Withdraw?</span>
+      <span className="text-gray-600">{t("withdrawQuestion")}</span>
       <button
         ref={confirmRef}
         type="button"
@@ -343,14 +342,14 @@ function WithdrawButton({ onWithdraw }: { onWithdraw: () => Promise<void> }) {
         }}
         className="font-semibold text-primary bg-transparent border-none cursor-pointer p-0 disabled:opacity-60"
       >
-        {busy ? "Withdrawing..." : "Yes"}
+        {busy ? t("withdrawing") : t("yes")}
       </button>
       <button
         type="button"
         onClick={() => setArming(false)}
         className="font-medium text-gray-500 bg-transparent border-none cursor-pointer p-0"
       >
-        Keep
+        {t("keep")}
       </button>
     </span>
   );
@@ -371,12 +370,15 @@ function ApplicationCard({
   onEditNotes: (app: ApplicationEntry) => void;
   onWithdraw?: () => Promise<void>;
 }) {
+  const t = useTranslations("App.search.applied");
+  const format = useFormatter();
   const [showConfirmDelete, setShowConfirmDelete] = useState(false);
 
-  const appliedDate = new Date(application.applied_date).toLocaleDateString(
-    "en-US",
-    { month: "short", day: "numeric", year: "numeric" },
-  );
+  const appliedDate = format.dateTime(new Date(application.applied_date), {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
 
   return (
     <div className={`${PANEL_SURFACE} p-6 transition-shadow hover:shadow-sm`}>
@@ -421,14 +423,14 @@ function ApplicationCard({
 
             <div className="flex items-center gap-2 text-sm text-gray-500">
               <HiOutlineCalendarDays className="w-4 h-4 md:w-5 md:h-5" />
-              Applied {appliedDate}
+              {t("appliedOn", { date: appliedDate })}
             </div>
 
             {application.notes && (
               <div className="mt-3 p-3 bg-gray-50 rounded-lg">
                 <div className="flex items-center gap-2 text-sm text-gray-600 font-medium mb-1">
                   <HiOutlineDocumentText className="w-4 h-4 md:w-5 md:h-5" />
-                  Notes
+                  {t("notes")}
                 </div>
                 <p className="text-sm text-gray-600 leading-relaxed whitespace-pre-line">
                   {application.notes}
@@ -445,7 +447,7 @@ function ApplicationCard({
             className="inline-flex items-center gap-2 text-sm text-gray-600 hover:text-gray-700 cursor-pointer transition-colors"
           >
             <HiOutlinePencilSquare className="w-4 h-4 md:w-5 md:h-5" />
-            {application.notes ? "Edit notes" : "Add notes"}
+            {application.notes ? t("editNotes") : t("addNotes")}
           </button>
 
           {application.url && (
@@ -456,7 +458,7 @@ function ApplicationCard({
               className="inline-flex items-center gap-2 text-sm text-primary hover:text-primary-hover transition-colors no-underline"
             >
               <HiOutlineGlobeAlt className="w-4 h-4 md:w-5 md:h-5" />
-              View posting
+              {t("viewPosting")}
             </a>
           )}
 
@@ -466,7 +468,7 @@ function ApplicationCard({
               className="inline-flex items-center gap-2 text-sm text-primary hover:text-primary-hover transition-colors no-underline"
             >
               <HiOutlineBriefcase className="w-4 h-4 md:w-5 md:h-5" />
-              View on Vetriconn
+              {t("viewOnVetriconn")}
             </Link>
           )}
 
@@ -476,13 +478,13 @@ function ApplicationCard({
                 onClick={() => onDelete(application.id)}
                 className="px-2.5 py-1 text-sm font-medium text-red-600 bg-red-50 border border-red-200 rounded-md hover:bg-red-100 transition-colors cursor-pointer"
               >
-                Remove
+                {t("remove")}
               </button>
               <button
                 onClick={() => setShowConfirmDelete(false)}
                 className="px-2.5 py-1 text-sm font-medium text-gray-600 bg-white border border-gray-200 rounded-md hover:bg-gray-50 transition-colors cursor-pointer"
               >
-                Cancel
+                {t("cancel")}
               </button>
             </div>
           ) : (
@@ -491,7 +493,7 @@ function ApplicationCard({
               className="inline-flex items-center gap-2 text-sm text-gray-500 hover:text-red-600 cursor-pointer transition-colors mt-1"
             >
               <HiOutlineTrash className="w-4 h-4 md:w-5 md:h-5" />
-              Remove
+              {t("remove")}
             </button>
           )}
         </div>
@@ -502,17 +504,13 @@ function ApplicationCard({
 
 // --- Filter Tabs ---
 
-const FILTER_TABS: { label: string; value: string }[] = [
-  { label: "All", value: "all" },
-  { label: "Active", value: "active" },
-  { label: "Interviews", value: "interview" },
-  { label: "Offers", value: "offer" },
-  { label: "Closed", value: "closed" },
-];
+const FILTER_TABS = ["all", "active", "interview", "offer", "closed"] as const;
 
 // --- Page ---
 
 export default function AppliedJobsPage() {
+  const t = useTranslations("App.search.applied");
+  const format = useFormatter();
   const {
     applications,
     isLoaded,
@@ -566,14 +564,14 @@ export default function AppliedJobsPage() {
       if (trackerId) updateStatus(trackerId, "withdrawn");
       showToast({
         type: "success",
-        title: "Application withdrawn",
-        description: "The employer will no longer see it in their inbox.",
+        title: t("toast.withdrawnTitle"),
+        description: t("toast.withdrawnBody"),
       });
     } catch {
       showToast({
         type: "error",
-        title: "Couldn't withdraw the application",
-        description: "Please try again in a moment.",
+        title: t("toast.withdrawFailedTitle"),
+        description: t("toast.withdrawFailedBody"),
       });
     }
   };
@@ -659,16 +657,19 @@ export default function AppliedJobsPage() {
       } catch {
         showToast({
           type: "error",
-          title: "Couldn't log the application",
-          description: "Nothing was saved. Your entries are still here - try again.",
+          title: t("toast.logFailedTitle"),
+          description: t("toast.logFailedBody"),
         });
         return;
       }
 
       showToast({
         type: "success",
-        title: "Application logged",
-        description: `${addForm.position} at ${addForm.company} added to your tracker.`,
+        title: t("toast.loggedTitle"),
+        description: t("toast.loggedBody", {
+          position: addForm.position,
+          company: addForm.company,
+        }),
       });
 
       setShowAddDialog(false);
@@ -681,7 +682,7 @@ export default function AppliedJobsPage() {
         applied_date: new Date().toISOString().split("T")[0],
       });
     },
-    [addForm, addApplication, showToast],
+    [addForm, addApplication, showToast, t],
   );
 
   const handleEditNotes = useCallback((app: ApplicationEntry) => {
@@ -697,27 +698,26 @@ export default function AppliedJobsPage() {
         updateNotes(editingApp.id, notesValue);
         showToast({
           type: "success",
-          title: "Notes updated",
-          description: "Your application notes have been saved.",
+          title: t("toast.notesTitle"),
+          description: t("toast.notesBody"),
         });
       }
       setShowNotesDialog(false);
       setEditingApp(null);
     },
-    [editingApp, notesValue, updateNotes, showToast],
+    [editingApp, notesValue, updateNotes, showToast, t],
   );
 
   const handleStatusChange = useCallback(
     (id: string, status: ApplicationStatus) => {
       updateStatus(id, status);
-      const config = APPLICATION_STATUS_CONFIG[status];
       showToast({
         type: "success",
-        title: "Status updated",
-        description: `Application marked as "${config.label}".`,
+        title: t("toast.statusTitle"),
+        description: t("toast.statusBody", { status: t(`status.${status}`) }),
       });
     },
-    [updateStatus, showToast],
+    [updateStatus, showToast, t],
   );
 
   const handleDelete = useCallback(
@@ -725,11 +725,11 @@ export default function AppliedJobsPage() {
       removeApplication(id);
       showToast({
         type: "success",
-        title: "Application removed",
-        description: "The application has been removed from your tracker.",
+        title: t("toast.removedTitle"),
+        description: t("toast.removedBody"),
       });
     },
-    [removeApplication, showToast],
+    [removeApplication, showToast, t],
   );
 
   if (!isLoaded) {
@@ -756,10 +756,10 @@ export default function AppliedJobsPage() {
         <div className="flex items-start justify-between mb-2 mobile:flex-col mobile:gap-3">
           <div>
             <h1 className="font-lato text-xl md:text-3xl font-bold text-gray-900">
-              Applied Jobs
+              {t("title")}
             </h1>
             <p className="text-gray-600 text-sm mt-1">
-              Track all your job applications in one place.
+              {t("intro")}
             </p>
           </div>
           <button
@@ -767,7 +767,7 @@ export default function AppliedJobsPage() {
             className="inline-flex items-center gap-2 px-4 py-2.5 bg-primary hover:bg-primary-hover text-white font-semibold text-sm rounded-lg transition-colors cursor-pointer shrink-0"
           >
             <HiOutlinePlusCircle className="w-4 h-4 md:w-5 md:h-5" />
-            Log Application
+            {t("log")}
           </button>
         </div>
 
@@ -780,20 +780,20 @@ export default function AppliedJobsPage() {
           <>
             {/* Stats Row */}
             <div className="flex gap-3 mb-6 overflow-x-auto mobile:gap-2">
-              <StatsCard value={stats.total} label="Total" />
+              <StatsCard value={stats.total} label={t("stats.total")} />
               <StatsCard
                 value={stats.active}
-                label="Active"
+                label={t("stats.active")}
                 color="text-blue-600"
               />
               <StatsCard
                 value={stats.interview}
-                label="Interviews"
+                label={t("stats.interviews")}
                 color="text-amber-600"
               />
               <StatsCard
                 value={stats.offer}
-                label="Offers"
+                label={t("stats.offers")}
                 color="text-emerald-600"
               />
             </div>
@@ -802,15 +802,15 @@ export default function AppliedJobsPage() {
             <div className="flex gap-1 mb-6 overflow-x-auto">
               {FILTER_TABS.map((tab) => (
                 <button
-                  key={tab.value}
-                  onClick={() => setActiveTab(tab.value)}
+                  key={tab}
+                  onClick={() => setActiveTab(tab)}
                   className={`px-4 py-2 text-sm font-medium rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
-                    activeTab === tab.value
+                    activeTab === tab
                       ? "bg-primary text-white"
                       : "text-gray-600 hover:bg-gray-100"
                   }`}
                 >
-                  {tab.label}
+                  {t(`tabs.${tab}`)}
                 </button>
               ))}
             </div>
@@ -819,7 +819,7 @@ export default function AppliedJobsPage() {
             {filteredApplications.length === 0 ? (
               <div className={`${PANEL_SURFACE} p-12 text-center`}>
                 <p className="text-gray-500 text-sm">
-                  No applications match this filter.
+                  {t("noMatch")}
                 </p>
               </div>
             ) : (
@@ -830,31 +830,28 @@ export default function AppliedJobsPage() {
                     <thead>
                       <tr className="bg-gray-50 border-b border-gray-200">
                         <th className="w-[26%] px-4 py-3 text-left text-sm font-semibold text-gray-700">
-                          Position
+                          {t("columns.position")}
                         </th>
                         <th className="w-[22%] px-4 py-3 text-left text-sm font-semibold text-gray-700">
-                          Company
+                          {t("columns.company")}
                         </th>
                         <th className="w-[20%] px-4 py-3 text-left text-sm font-semibold text-gray-700">
-                          Status
+                          {t("columns.status")}
                         </th>
                         <th className="w-[14%] px-4 py-3 text-left text-sm font-semibold text-gray-700">
-                          Applied
+                          {t("columns.applied")}
                         </th>
                         <th className="w-[18%] px-4 py-3 text-right text-sm font-semibold text-gray-700">
-                          Actions
+                          {t("columns.actions")}
                         </th>
                       </tr>
                     </thead>
                     <tbody>
                       {filteredApplications.map((app) => {
-                        const appliedDate = new Date(
-                          app.applied_date,
-                        ).toLocaleDateString("en-US", {
-                          month: "short",
-                          day: "numeric",
-                          year: "numeric",
-                        });
+                        const appliedDate = format.dateTime(
+                          new Date(app.applied_date),
+                          { month: "short", day: "numeric", year: "numeric" },
+                        );
                         const withdrawId = withdrawableIdFor(app.job_id);
 
                         return (
@@ -941,9 +938,11 @@ export default function AppliedJobsPage() {
                                   onClick={() => handleEditNotes(app)}
                                   className="inline-flex items-center justify-center p-2 h-9 w-9 text-gray-500 hover:text-gray-700 hover:bg-gray-100 rounded-lg transition-colors cursor-pointer"
                                   aria-label={
-                                    app.notes ? "Edit notes" : "Add notes"
+                                    app.notes ? t("editNotes") : t("addNotes")
                                   }
-                                  title={app.notes ? "Edit notes" : "Add notes"}
+                                  title={
+                                    app.notes ? t("editNotes") : t("addNotes")
+                                  }
                                 >
                                   <HiOutlinePencilSquare className="w-4 h-4" />
                                 </button>
@@ -961,8 +960,8 @@ export default function AppliedJobsPage() {
                                         : undefined
                                     }
                                     className="inline-flex items-center justify-center p-2 h-9 w-9 text-gray-500 hover:text-primary hover:bg-red-50 rounded-lg transition-colors"
-                                    aria-label="View job posting"
-                                    title="View job posting"
+                                    aria-label={t("viewJobPosting")}
+                                    title={t("viewJobPosting")}
                                   >
                                     {app.job_id ? (
                                       <HiOutlineBriefcase className="w-4 h-4" />
@@ -975,8 +974,8 @@ export default function AppliedJobsPage() {
                                   type="button"
                                   onClick={() => handleDelete(app.id)}
                                   className="inline-flex items-center justify-center p-2 h-9 w-9 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors cursor-pointer"
-                                  aria-label="Remove application"
-                                  title="Remove application"
+                                  aria-label={t("removeApplication")}
+                                  title={t("removeApplication")}
                                 >
                                   <HiOutlineTrash className="w-4 h-4" />
                                 </button>
@@ -1014,18 +1013,18 @@ export default function AppliedJobsPage() {
         {/* Add External Application Dialog */}
         <EditDialog
           isOpen={showAddDialog}
-          title="Log External Application"
+          title={t("logExternal")}
           onClose={() => setShowAddDialog(false)}
           onSubmit={handleAddSubmit}
-          submitLabel="Log Application"
+          submitLabel={t("log")}
         >
           <div className="space-y-4">
             <p className="text-sm text-gray-600 -mt-2 mb-2">
-              Track a job you applied to outside of Vetriconn.
+              {t("dialog.intro")}
             </p>
             <div>
               <label className={FIELD_LABEL}>
-                Company *
+                {t("dialog.company")}
               </label>
               <input
                 type="text"
@@ -1034,13 +1033,13 @@ export default function AppliedJobsPage() {
                   setAddForm((p) => ({ ...p, company: e.target.value }))
                 }
                 className="form-input"
-                placeholder="e.g. Amazon, Google"
+                placeholder={t("dialog.companyPlaceholder")}
                 required
               />
             </div>
             <div>
               <label className={FIELD_LABEL}>
-                Position *
+                {t("dialog.position")}
               </label>
               <input
                 type="text"
@@ -1049,13 +1048,13 @@ export default function AppliedJobsPage() {
                   setAddForm((p) => ({ ...p, position: e.target.value }))
                 }
                 className="form-input"
-                placeholder="e.g. Operations Manager"
+                placeholder={t("dialog.positionPlaceholder")}
                 required
               />
             </div>
             <div>
               <label className={FIELD_LABEL}>
-                Location
+                {t("dialog.location")}
               </label>
               <input
                 type="text"
@@ -1064,12 +1063,12 @@ export default function AppliedJobsPage() {
                   setAddForm((p) => ({ ...p, location: e.target.value }))
                 }
                 className="form-input"
-                placeholder="e.g. Remote, Austin TX"
+                placeholder={t("dialog.locationPlaceholder")}
               />
             </div>
             <div>
               <label className={FIELD_LABEL}>
-                Application Date
+                {t("dialog.date")}
               </label>
               <input
                 type="date"
@@ -1082,7 +1081,7 @@ export default function AppliedJobsPage() {
             </div>
             <div>
               <label className={FIELD_LABEL}>
-                Job Posting URL
+                {t("dialog.url")}
               </label>
               <input
                 type="url"
@@ -1096,7 +1095,7 @@ export default function AppliedJobsPage() {
             </div>
             <div>
               <label className={FIELD_LABEL}>
-                Notes
+                {t("dialog.notes")}
               </label>
               <textarea
                 value={addForm.notes}
@@ -1105,7 +1104,7 @@ export default function AppliedJobsPage() {
                 }
                 rows={3}
                 className="form-input resize-none"
-                placeholder="Interview prep, contact person, etc."
+                placeholder={t("dialog.notesPlaceholder")}
               />
             </div>
           </div>
@@ -1114,13 +1113,15 @@ export default function AppliedJobsPage() {
         {/* Edit Notes Dialog */}
         <EditDialog
           isOpen={showNotesDialog}
-          title={`Notes \u2014 ${editingApp?.position || ""}`}
+          title={t("notesDialog.title", {
+            position: editingApp?.position || "",
+          })}
           onClose={() => {
             setShowNotesDialog(false);
             setEditingApp(null);
           }}
           onSubmit={handleSaveNotes}
-          submitLabel="Save Notes"
+          submitLabel={t("notesDialog.save")}
         >
           <div>
             <textarea
@@ -1128,11 +1129,11 @@ export default function AppliedJobsPage() {
               onChange={(e) => setNotesValue(e.target.value)}
               rows={6}
               className="form-input resize-none"
-              placeholder="Add notes about this application \u2014 interview prep, key contacts, follow-up dates..."
+              placeholder={t("notesDialog.placeholder")}
               autoFocus
             />
             <p className="text-sm text-gray-500 mt-2">
-              Only you can see your notes.
+              {t("notesDialog.private")}
             </p>
           </div>
         </EditDialog>

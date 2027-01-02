@@ -1,9 +1,10 @@
 "use client";
 
 import React from "react";
+import { useFormatter, useTranslations } from "next-intl";
 import { Job } from "@/types/job";
-import { formatJobPay } from "@/lib/job-display";
-import { fieldLabel, JOB_TYPE_LABELS } from "@/lib/job-fields";
+import { localizedJobPay } from "@/lib/job-display";
+import { localizedFieldLabel } from "@/lib/job-fields";
 import { JobResultCard } from "./JobResultCard";
 import { useUserProfile } from "@/hooks/useUserProfile";
 import { Skeleton } from "./Skeleton";
@@ -56,42 +57,48 @@ const JobResultCardSkeleton = () => (
 );
 
 // Empty state component
-const EmptyState = () => (
+const EmptyState = () => {
+  const t = useTranslations("App.search.results");
+
+  return (
   <div
     className="flex flex-col items-center justify-center py-16 px-8 text-center"
     role="status"
-    aria-label="No jobs found"
+    aria-label={t("emptyLabel")}
   >
     <div className="mb-6" aria-hidden="true">
       <HiOutlineMagnifyingGlass className="w-16 h-16 text-gray-300" />
     </div>
-    <h3 className="text-lg md:text-2xl font-semibold text-gray-700 mb-2">No jobs found</h3>
+    <h3 className="text-lg md:text-2xl font-semibold text-gray-700 mb-2">{t("emptyTitle")}</h3>
           <p className="text-sm md:text-base text-gray-500 max-w-md">
-            We couldn&apos;t find any jobs matching your criteria. Try adjusting your
-      filters or search terms.
+      {t("emptyBody")}
     </p>
   </div>
-);
+  );
+};
 
 // Error state component
 const ErrorState = ({
   onRetry,
 }: {
   onRetry?: () => void;
-}) => (
+}) => {
+  const t = useTranslations("App.search.results");
+
+  return (
   <div
     className="flex flex-col items-center justify-center py-16 px-8 text-center"
     role="alert"
-    aria-label="Error loading jobs"
+    aria-label={t("errorLabel")}
   >
     <div className="mb-6" aria-hidden="true">
       <HiOutlineExclamationTriangle className="text-5xl text-amber-500 opacity-80" />
     </div>
     <h3 className="text-lg md:text-2xl font-semibold text-gray-700 mb-2">
-      Something went wrong
+      {t("errorTitle")}
     </h3>
     <p className="text-gray-500 max-w-md mb-6">
-      We encountered an error while loading jobs. Please try again.
+      {t("errorBody")}
     </p>
     {onRetry && (
       <button
@@ -99,26 +106,12 @@ const ErrorState = ({
         className="inline-flex items-center gap-2 bg-primary text-white py-3 px-6 rounded-lg text-sm font-medium hover:bg-primary-hover transition-colors"
       >
         <HiOutlineArrowPath className="text-sm" aria-hidden="true" />
-        Try Again
+        {t("retry")}
       </button>
     )}
   </div>
-);
-
-// Pay rules live in lib/job-display so the list, the detail page and the
-// recommendations panel can't drift apart again. An unpaid volunteer role
-// reads "Volunteer, unpaid" here: left blank, it was indistinguishable from a
-// listing that simply does not state its pay. Returns "" rather than null
-// because JobResultCard hides the row on an empty string.
-const formatSalary = (job: Job): string => formatJobPay(job, "full") ?? "";
-
-/**
- * The employment type a listing actually states, or null — straight from the
- * job_type column, labelled. Null renders nothing: "Full-time" would be an
- * invented fact for any listing that stayed silent.
- */
-const getJobType = (job: Job): string | null =>
-  fieldLabel(JOB_TYPE_LABELS, job.job_type);
+  );
+};
 
 export const JobResultsList = ({
   jobs,
@@ -129,6 +122,10 @@ export const JobResultsList = ({
   onRetry,
   onApply,
 }: JobResultsListProps) => {
+  const t = useTranslations("App.search.results");
+  const tField = useTranslations("JobFields");
+  const tJobs = useTranslations("Jobs");
+  const format = useFormatter();
   // Read here rather than threaded from every caller: the card needs one
   // boolean, and this hook is cached app-wide on a single key.
   const { userProfile } = useUserProfile();
@@ -137,14 +134,14 @@ export const JobResultsList = ({
   // Show loading skeletons
   if (isLoading && jobs.length === 0) {
     return (
-      <div className="space-y-4" aria-busy="true" aria-label="Loading jobs">
+      <div className="space-y-4" aria-busy="true" aria-label={t("loading")}>
         {/* Results counter skeleton */}
         <div className="mb-4">
           <Skeleton width="120px" height="20px" borderRadius="4px" />
         </div>
         {/* Job card skeletons */}
-        <div role="status" aria-label="Loading job listings">
-          <span className="sr-only">Loading job listings...</span>
+        <div role="status" aria-label={t("loadingListings")}>
+          <span className="sr-only">{t("loadingListingsText")}</span>
           {[...Array(6)].map((_, index) => (
             <JobResultCardSkeleton key={index} />
           ))}
@@ -166,12 +163,12 @@ export const JobResultsList = ({
   return (
     <section
       className="space-y-4"
-      aria-label="Job search results"
+      aria-label={t("resultsLabel")}
     >
       {/* Results counter - aria-live for screen reader announcements.
           Held back while a new query is in flight: the number on hand belongs
-          to the query before it, and stating it — out loud, to a screen reader
-          — as the result of the search just run is worse than saying nothing.
+          to the query before it, and stating it, out loud, to a screen reader
+, as the result of the search just run is worse than saying nothing.
           The caller shows "Searching…" in its place. */}
       <div
         role="status"
@@ -185,13 +182,11 @@ export const JobResultsList = ({
                jobs.length, which was the whole board back when the page
                fetched all of it and sliced in the browser - and would now say
                10 regardless. */
-            `${totalCount ?? jobs.length} ${
-              (totalCount ?? jobs.length) === 1 ? "job" : "jobs"
-            } found`}
+            t("count", { count: totalCount ?? jobs.length })}
       </div>
 
       {/* Job cards list */}
-      <div className="space-y-4" role="list" aria-label="Job listings">
+      <div className="space-y-4" role="list" aria-label={t("listLabel")}>
         {jobs.map((job, index) => (
           <div
             key={job.id}
@@ -204,8 +199,14 @@ export const JobResultsList = ({
               title={job.role}
               company={job.company_name}
               location={job.location}
-              jobType={getJobType(job)}
-              salary={formatSalary(job)}
+              // Null when the listing states no type: "Full-time" would be an
+              // invented fact.
+              jobType={localizedFieldLabel(tField, "jobType", job.job_type)}
+              // An unpaid volunteer role says so; "" hides the row for a
+              // listing that does not state its pay.
+              salary={
+                localizedJobPay(tJobs, format.number, job, "full") ?? ""
+              }
               description={job.summary}
               responsibilities={job.responsibilities}
               isOwnPosting={!!job.poster_id && job.poster_id === viewerId}

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useFormatter, useTranslations } from "next-intl";
 import {
   HiOutlineArrowTopRightOnSquare,
   HiOutlineArrowUturnLeft,
@@ -27,20 +28,16 @@ import {
 import KebabMenu, { type KebabAction } from "./KebabMenu";
 import ConfirmDialog from "./ConfirmDialog";
 import ScraperRunButton from "./ScraperRunButton";
-import { HIDE_NEWS_CONFIRM, RESTORE_NEWS_CONFIRM } from "./confirmCopy";
+import { useConfirmCopy } from "./confirmCopy";
 import { useToaster } from "@/components/ui/Toaster";
 import { useAdminNews, type NewsVisibility } from "@/hooks/useAdminNews";
 import { useUserProfile } from "@/hooks/useUserProfile";
 import { canSeeAdminSurface } from "@/lib/admin-permissions";
 import { adminSetNewsVisibility, triggerNewsScrape } from "@/lib/api/news";
-import { formatDate } from "@/lib/date-utils";
+import { localizedDay } from "@/lib/date-utils";
 import type { AdminNewsItem } from "@/types/news";
 
-const TABS: readonly { value: NewsVisibility; label: string }[] = [
-  { value: "all", label: "All" },
-  { value: "visible", label: "Visible" },
-  { value: "hidden", label: "Hidden" },
-];
+const TABS: readonly NewsVisibility[] = ["all", "visible", "hidden"];
 
 /*
  * The two columns that fold away as the table narrows, each named once so the
@@ -72,6 +69,10 @@ type Pending = { hidden: boolean; item: AdminNewsItem } | null;
  * their name. An item that is wrong gets hidden.
  */
 const NewsManager = () => {
+  const t = useTranslations("Admin.content.news");
+  const format = useFormatter();
+  const confirms = useConfirmCopy();
+  const day = (value?: string) => localizedDay(format.dateTime, value) || "-";
   const [tab, setTab] = useState<NewsVisibility>("all");
   const [page, setPage] = useState(1);
   const { news, pagination, isLoading, isError, mutate } = useAdminNews(
@@ -99,7 +100,7 @@ const NewsManager = () => {
       await adminSetNewsVisibility(item._id, hidden, reason);
       showToast({
         type: "success",
-        title: hidden ? "Headline hidden" : "Headline restored",
+        title: hidden ? t("toasts.hidden") : t("toasts.restored"),
         description: item.title,
       });
       await mutate();
@@ -107,9 +108,7 @@ const NewsManager = () => {
     } catch (caught) {
       showToast({
         type: "error",
-        title: hidden
-          ? "Couldn't hide the headline"
-          : "Couldn't restore the headline",
+        title: hidden ? t("toasts.hideFailed") : t("toasts.restoreFailed"),
         description: caught instanceof Error ? caught.message : undefined,
       });
     } finally {
@@ -119,7 +118,7 @@ const NewsManager = () => {
 
   const rowActions = (item: AdminNewsItem): KebabAction[] => [
     {
-      label: "Open article",
+      label: t("actions.open"),
       icon: HiOutlineArrowTopRightOnSquare,
       // The publisher's own page. The only place the full article exists:
       // nothing here stores it, so there is no internal page to send an
@@ -128,12 +127,12 @@ const NewsManager = () => {
     },
     item.hidden
       ? {
-          label: "Restore",
+          label: t("actions.restore"),
           icon: HiOutlineArrowUturnLeft,
           onClick: () => setPending({ hidden: false, item }),
         }
       : {
-          label: "Hide",
+          label: t("actions.hide"),
           icon: HiOutlineEyeSlash,
           danger: true,
           onClick: () => setPending({ hidden: true, item }),
@@ -143,8 +142,8 @@ const NewsManager = () => {
   return (
     <div className="max-w-7xl mx-auto space-y-6">
       <AdminPageHeader
-        title="News"
-        description="Headlines fetched from Government of Canada feeds. Hiding one takes it off the public list."
+        title={t("title")}
+        description={t("description")}
         actions={
           /*
             Who gets the button: everybody this screen is for.
@@ -168,17 +167,17 @@ const NewsManager = () => {
           canSeeAdminSurface(userProfile, "/admin/news") ? (
             <ScraperRunButton
               run={triggerNewsScrape}
-              idleLabel="Fetch headlines now"
-              runningLabel="Fetching…"
-              subject="News scrape"
+              idleLabel={t("fetchNow")}
+              runningLabel={t("fetching")}
+              subject={t("scrapeSubject")}
             />
           ) : undefined
         }
       />
 
       <AdminFilterTabs
-        label="Headline visibility"
-        tabs={TABS}
+        label={t("visibilityLabel")}
+        tabs={TABS.map((value) => ({ value, label: t(`tabs.${value}`) }))}
         value={tab}
         onChange={changeTab}
       />
@@ -199,11 +198,15 @@ const NewsManager = () => {
             stays on that line throughout.
           */}
           <AdminTableHead>
-            <AdminTableTh>Headline</AdminTableTh>
-            <AdminTableTh className={PUBLISHER_COLUMN}>Publisher</AdminTableTh>
-            <AdminTableTh className={PUBLISHED_COLUMN}>Published</AdminTableTh>
-            <AdminTableTh>Status</AdminTableTh>
-            <AdminTableTh align="right">Actions</AdminTableTh>
+            <AdminTableTh>{t("columns.headline")}</AdminTableTh>
+            <AdminTableTh className={PUBLISHER_COLUMN}>
+              {t("columns.publisher")}
+            </AdminTableTh>
+            <AdminTableTh className={PUBLISHED_COLUMN}>
+              {t("columns.published")}
+            </AdminTableTh>
+            <AdminTableTh>{t("columns.status")}</AdminTableTh>
+            <AdminTableTh align="right">{t("columns.actions")}</AdminTableTh>
           </AdminTableHead>
           <AdminTableBody>
             {isLoading
@@ -240,7 +243,7 @@ const NewsManager = () => {
                           {" · "}
                         </span>
                         <span className="sm:hidden">
-                          <span>{formatDate(item.published_at)}</span>
+                          <span>{day(item.published_at)}</span>
                           {" · "}
                         </span>
                         <span>{item.source_name}</span>
@@ -251,12 +254,12 @@ const NewsManager = () => {
                     </AdminTableTd>
                     <AdminTableTd className={PUBLISHED_COLUMN}>
                       <span className="whitespace-nowrap">
-                        {formatDate(item.published_at)}
+                        {day(item.published_at)}
                       </span>
                     </AdminTableTd>
                     <AdminTableTd>
                       <StatusPill tone={item.hidden ? "rose" : "emerald"}>
-                        {item.hidden ? "hidden" : "visible"}
+                        {item.hidden ? t("pill.hidden") : t("pill.visible")}
                       </StatusPill>
                     </AdminTableTd>
                     <AdminTableTd align="right">
@@ -268,16 +271,14 @@ const NewsManager = () => {
         </AdminTable>
 
         {!isLoading && isError && (
-          <AdminLoadError what="news" onRetry={() => mutate()} />
+          <AdminLoadError what={t("loadErrorWhat")} onRetry={() => mutate()} />
         )}
         {!isLoading && !isError && news.length === 0 && (
           <AdminEmptyState
-            title={tab === "all" ? "No headlines yet" : `No ${tab} headlines`}
-            description={
-              tab === "all"
-                ? "The feeds are fetched every three hours. Nothing has come through yet."
-                : "Nothing in this state. Try another tab."
+            title={
+              tab === "all" ? t("emptyAllTitle") : t(`emptyTitle.${tab}`)
             }
+            description={tab === "all" ? t("emptyAllBody") : t("emptyBody")}
             icon={HiOutlineNewspaper}
           />
         )}
@@ -285,7 +286,7 @@ const NewsManager = () => {
       </AdminTablePanel>
 
       <ConfirmDialog
-        {...HIDE_NEWS_CONFIRM}
+        {...confirms.hideNews}
         open={pending?.hidden === true}
         subject={pending?.item.title}
         busy={busy}
@@ -294,7 +295,7 @@ const NewsManager = () => {
       />
 
       <ConfirmDialog
-        {...RESTORE_NEWS_CONFIRM}
+        {...confirms.restoreNews}
         open={pending?.hidden === false}
         subject={pending?.item.title}
         busy={busy}

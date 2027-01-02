@@ -12,7 +12,8 @@ import DottedBox7 from "@/public/images/dotted_box_7.svg";
 import DottedBox9 from "@/public/images/dotted_box_9.svg";
 import DottedBox4 from "@/public/images/dotted_box_4.svg";
 import DottedBox3 from "@/public/images/dotted_box_3.svg";
-import { signInSchema } from "@/lib/validation";
+import { errorSentence } from "@/lib/api/client";
+import { localizedValidationMessage, signInSchema } from "@/lib/validation";
 import { useToaster } from "@/components/ui/Toaster";
 import { ZodError } from "zod";
 import { loginUser } from "@/lib/api";
@@ -114,7 +115,10 @@ export const SignIn = () => {
         const errorMessages: Record<string, string> = {};
         zodError.issues?.forEach((err) => {
           if (err.path?.length > 0)
-            errorMessages[String(err.path[0])] = err.message;
+            errorMessages[String(err.path[0])] = localizedValidationMessage(
+              t,
+              err.message,
+            );
         });
         setErrors(errorMessages);
         showToast({
@@ -130,7 +134,7 @@ export const SignIn = () => {
           nobody. Only our own fallback and the toast title are translated.
         */
         const errorMessage =
-          error instanceof Error ? error.message : t("loginFailedBody");
+          errorSentence(error, t("loginFailedBody"));
         if (/verify your email/i.test(errorMessage)) {
           // Recoverable without support: show the persistent notice with the
           // resend affordance rather than a toast that vanishes in seconds.

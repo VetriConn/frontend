@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useFormatter, useTranslations } from "next-intl";
 import {
   HiOutlineGlobeAlt,
   HiOutlineArrowTrendingUp,
@@ -110,9 +111,38 @@ const sumOf = (rows: TelemetryCount[]) =>
 const hasRealKeys = (rows: TelemetryCount[]) =>
   rows.some((r) => r.key !== null && r.key !== "");
 
-const num = (n: number) => n.toLocaleString("en-US");
+/** The codes the API reports. Anything else is shown as it arrives. */
+const CODES = [
+  "authenticated",
+  "anonymous",
+  "invalid_token",
+  "desktop",
+  "mobile",
+  "bot",
+  "unknown",
+  "direct",
+  "internal",
+  "search",
+  "social",
+  "email",
+  "paid",
+  "campaign",
+  "referral",
+  "user",
+  "admin",
+] as const;
 
 const AdminTelemetry = () => {
+  const t = useTranslations("Admin.content.telemetry");
+  const format = useFormatter();
+  const num = (n: number) => format.number(n);
+  const percent = (value: number) =>
+    format.number(value / 100, { style: "percent" });
+  const coded = (rows: TelemetryCount[]) =>
+    rows.map((row) => {
+      const code = CODES.find((candidate) => candidate === row.key);
+      return code ? { ...row, key: t(`codes.${code}`) } : row;
+    });
   const [range, setRange] = useState<string>(DEFAULT_TELEMETRY_RANGE);
   const { summary, isLoading, isError, mutate } = useAdminTelemetry(range);
 
@@ -131,24 +161,24 @@ const AdminTelemetry = () => {
 
   return (
     <div className="max-w-6xl mx-auto space-y-6">
-      <AdminBackLink href="/admin/team">Back to team</AdminBackLink>
+      <AdminBackLink href="/admin/team">{t("backToTeam")}</AdminBackLink>
 
       <AdminPageHeader
-        title="Traffic"
-        description="Where traffic comes from, and how much of it is signed in. Anonymised, kept for 90 days."
+        title={t("title")}
+        description={t("description")}
         actions={
           <div className="w-44">
             <CustomDropdown
               name="telemetry-range"
-              label="Window"
+              label={t("window")}
               hideHeader
               value={range}
               onChange={setRange}
               options={TELEMETRY_RANGES.map((r) => ({
                 value: r.value,
-                label: r.label,
+                label: t("range", { days: r.value }),
               }))}
-              placeholder="Last 7 days"
+              placeholder={t("range", { days: DEFAULT_TELEMETRY_RANGE })}
             />
           </div>
         }
@@ -167,29 +197,33 @@ const AdminTelemetry = () => {
 
       {!isLoading && isError && (
         <div className={`${ADMIN_PANEL_SURFACE} p-6`}>
-          <AdminLoadError what="the traffic report" onRetry={() => mutate()} />
+          <AdminLoadError what={t("loadErrorWhat")} onRetry={() => mutate()} />
         </div>
       )}
 
       {!isLoading && !isError && summary && (
         <>
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-            <Stat label="API requests" value={num(requests?.total ?? 0)} />
+            <Stat label={t("apiRequests")} value={num(requests?.total ?? 0)} />
             <Stat
-              label="Unique visitors"
+              label={t("uniqueVisitors")}
               value={num(uniqueVisitors)}
-              hint="Per UTC day; summing days over-counts returners"
+              hint={t("uniqueVisitorsHint")}
             />
-            <Stat label="Signed in" value={`${signedInShare}%`} hint="of requests" />
-            <Stat label="Landing visits" value={num(visits?.total ?? 0)} />
+            <Stat
+              label={t("signedIn")}
+              value={percent(signedInShare)}
+              hint={t("signedInHint")}
+            />
+            <Stat label={t("landingVisits")} value={num(visits?.total ?? 0)} />
           </div>
 
           <Section
             icon={HiOutlineArrowTrendingUp}
-            title="Requests over time"
-            description="Every API call, split by whether the caller was signed in."
+            title={t("overTimeTitle")}
+            description={t("overTimeBody")}
           >
-            <TimeSeries rows={requests?.daily ?? []} label="requests" />
+            <TimeSeries rows={requests?.daily ?? []} label={t("requestsSeries")} />
           </Section>
 
           {/* Visits are the half that needs the landing beacon. Saying so
@@ -197,54 +231,53 @@ const AdminTelemetry = () => {
               whether the product has no traffic or the beacon is not wired. */}
           <Section
             icon={HiOutlineCursorArrowRays}
-            title="Where visitors come from"
-            description="From the landing beacon, which records the original referrer and campaign tags."
+            title={t("sourcesTitle")}
+            description={t("sourcesBody")}
           >
             {(visits?.total ?? 0) === 0 ? (
               <p className="text-sm text-gray-500">
-                No landing visits recorded in this window. These panels stay
-                empty until the web app sends the visit beacon on first load.
+                {t("noVisits")}
               </p>
             ) : (
               <div className="space-y-6">
-                <TimeSeries rows={visits?.daily ?? []} label="visits" />
+                <TimeSeries rows={visits?.daily ?? []} label={t("visitsSeries")} />
                 <Grid>
-                  <Block title="Channel">
+                  <Block title={t("channel")}>
                     <BarList
-                      rows={visits?.by_channel ?? []}
+                      rows={coded(visits?.by_channel ?? [])}
                       total={visits?.total}
                     />
                   </Block>
-                  <Block title="Referrer">
+                  <Block title={t("referrer")}>
                     <BarList
                       rows={visits?.top_referrers ?? []}
                       total={visits?.total}
-                      nullLabel="(direct)"
+                      nullLabel={t("direct")}
                     />
                   </Block>
-                  <Block title="Campaign source">
+                  <Block title={t("campaignSource")}>
                     <BarList
                       rows={visits?.top_utm_sources ?? []}
                       total={visits?.total}
-                      nullLabel="(no campaign)"
+                      nullLabel={t("noCampaign")}
                     />
                   </Block>
-                  <Block title="Campaign">
+                  <Block title={t("campaign")}>
                     <BarList
                       rows={visits?.top_utm_campaigns ?? []}
                       total={visits?.total}
-                      nullLabel="(no campaign)"
+                      nullLabel={t("noCampaign")}
                     />
                   </Block>
-                  <Block title="Landing page">
+                  <Block title={t("landingPage")}>
                     <BarList
                       rows={visits?.top_landing_paths ?? []}
                       total={visits?.total}
                     />
                   </Block>
-                  <Block title="Device">
+                  <Block title={t("device")}>
                     <BarList
-                      rows={visits?.by_client ?? []}
+                      rows={coded(visits?.by_client ?? [])}
                       total={visits?.total}
                     />
                   </Block>
@@ -255,34 +288,34 @@ const AdminTelemetry = () => {
 
           <Section
             icon={HiOutlineUsers}
-            title="Who is calling"
-            description="Auth state, role and device, across every API request."
+            title={t("whoTitle")}
+            description={t("whoBody")}
           >
             <Grid>
-              <Block title="Auth state">
+              <Block title={t("authState")}>
                 <BarList
-                  rows={requests?.by_auth_state ?? []}
+                  rows={coded(requests?.by_auth_state ?? [])}
                   total={requests?.total}
                 />
               </Block>
-              <Block title="Role">
+              <Block title={t("role")}>
                 <BarList
-                  rows={requests?.by_role ?? []}
+                  rows={coded(requests?.by_role ?? [])}
                   total={requests?.total}
-                  nullLabel="(signed out)"
+                  nullLabel={t("signedOut")}
                 />
               </Block>
-              <Block title="Device">
+              <Block title={t("device")}>
                 <BarList
-                  rows={requests?.by_client ?? []}
+                  rows={coded(requests?.by_client ?? [])}
                   total={requests?.total}
                 />
               </Block>
-              <Block title="Calling origin">
+              <Block title={t("callingOrigin")}>
                 <BarList
                   rows={requests?.by_origin ?? []}
                   total={requests?.total}
-                  nullLabel="(no origin header)"
+                  nullLabel={t("noOrigin")}
                 />
               </Block>
             </Grid>
@@ -290,22 +323,22 @@ const AdminTelemetry = () => {
 
           <Section
             icon={HiOutlineServerStack}
-            title="Busiest routes"
-            description="Matched route patterns, never raw URLs. Unmatched paths are grouped as (unmatched)."
+            title={t("routesTitle")}
+            description={t("routesBody")}
           >
             {(requests?.top_routes.length ?? 0) === 0 ? (
               <p className="text-sm text-gray-500">
-                No requests in this window.
+                {t("noRequests")}
               </p>
             ) : (
               <div className="-mx-5 md:-mx-6 overflow-x-auto">
                 <AdminTable>
                   <AdminTableHead>
-                    <AdminTableTh className="whitespace-nowrap">Route</AdminTableTh>
-                    <AdminTableTh className="whitespace-nowrap">Calls</AdminTableTh>
-                    <AdminTableTh className="whitespace-nowrap">Signed in</AdminTableTh>
-                    <AdminTableTh className="whitespace-nowrap">Anonymous</AdminTableTh>
-                    <AdminTableTh className="whitespace-nowrap">Avg</AdminTableTh>
+                    <AdminTableTh>{t("route")}</AdminTableTh>
+                    <AdminTableTh>{t("calls")}</AdminTableTh>
+                    <AdminTableTh>{t("signedIn")}</AdminTableTh>
+                    <AdminTableTh>{t("anonymous")}</AdminTableTh>
+                    <AdminTableTh>{t("average")}</AdminTableTh>
                   </AdminTableHead>
                   <AdminTableBody>
                     {(requests?.top_routes ?? []).map((r) => (
@@ -329,7 +362,10 @@ const AdminTelemetry = () => {
                             the network, so it is a floor on what the caller
                             actually waited. */}
                         <AdminTableTd className="tabular-nums whitespace-nowrap text-gray-600">
-                          {num(r.avg_ms)} ms
+                          {format.number(r.avg_ms, {
+                            style: "unit",
+                            unit: "millisecond",
+                          })}
                         </AdminTableTd>
                       </AdminTableRow>
                     ))}
@@ -341,19 +377,18 @@ const AdminTelemetry = () => {
 
           <Section
             icon={HiOutlineGlobeAlt}
-            title="Country"
-            description="Needs a CDN geo header."
+            title={t("countryTitle")}
+            description={t("countryBody")}
           >
             {!hasRealKeys(requests?.by_country ?? []) ? (
               <p className="text-sm text-gray-500">
-                No country data. The API is served from Render, which sends no
-                geo header, so this stays empty until a CDN sits in front of it.
+                {t("noCountry")}
               </p>
             ) : (
               <BarList
                 rows={requests?.by_country ?? []}
                 total={requests?.total}
-                nullLabel="(unknown)"
+                nullLabel={t("unknownCountry")}
               />
             )}
           </Section>

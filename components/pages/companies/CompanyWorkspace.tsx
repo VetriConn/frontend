@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useTranslations } from "next-intl";
 import { HiOutlineBriefcase, HiOutlineEye } from "react-icons/hi2";
 import { useCompany, useCompanyJobs } from "@/hooks/useCompanies";
 import { useUserProfile } from "@/hooks/useUserProfile";
@@ -15,6 +16,7 @@ import { PANEL_SURFACE } from "@/components/ui/panelStyles";
  * jobs posted under it. Recruiters see the same page with editing disabled.
  */
 const CompanyWorkspace = ({ companyId }: { companyId: string }) => {
+  const t = useTranslations("App.companies.workspace");
   const { company, isLoading, isError, error, mutate } = useCompany(companyId);
   const { jobs, isLoading: jobsLoading } = useCompanyJobs(companyId);
   const { userProfile } = useUserProfile();
@@ -26,18 +28,18 @@ const CompanyWorkspace = ({ companyId }: { companyId: string }) => {
       <div className="max-w-3xl mx-auto px-4 md:px-6 py-8">
         <div className={`${PANEL_SURFACE} p-10 text-center`}>
           <h1 className="text-xl font-bold text-gray-900 mb-2">
-            We couldn&apos;t open this company
+            {t("loadFailedHeading")}
           </h1>
           <p className="text-sm text-gray-500 mb-6">
             {error instanceof Error
               ? error.message
-              : "It may have been removed, or you may no longer be a member."}
+              : t("loadFailedBody")}
           </p>
           <Link
             href="/dashboard/companies"
             className="text-primary font-medium hover:underline no-underline"
           >
-            ← Back to companies
+            {t("back")}
           </Link>
         </div>
       </div>
@@ -52,7 +54,7 @@ const CompanyWorkspace = ({ companyId }: { companyId: string }) => {
         href="/dashboard/companies"
         className="text-sm text-gray-500 hover:text-gray-700 no-underline mb-6 inline-block"
       >
-        ← Back to companies
+        {t("back")}
       </Link>
 
       {/* An owner could upload a banner here and never see it, and had no way
@@ -75,7 +77,7 @@ const CompanyWorkspace = ({ companyId }: { companyId: string }) => {
             className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-gray-300 px-4 text-sm font-semibold text-gray-700 no-underline transition-colors hover:border-primary hover:text-primary"
           >
             <HiOutlineEye className="h-4 w-4" aria-hidden="true" />
-            View public profile
+            {t("viewProfile")}
           </Link>
         )}
       </div>
@@ -83,18 +85,19 @@ const CompanyWorkspace = ({ companyId }: { companyId: string }) => {
       {company.status === "suspended" && (
         <div className="mb-6 rounded-xl border border-amber-200 bg-amber-50 p-5">
           <h2 className="text-sm font-semibold text-amber-900 mb-1">
-            This company is suspended
+            {t("suspendedHeading")}
           </h2>
           <p className="text-sm text-amber-800 leading-relaxed">
-            Your listings are off the board and new postings are paused
-            {company.suspension_reason
-              ? ` - reason given: ${company.suspension_reason}`
-              : ""}
-            . If you believe this is a mistake, write to us through the{" "}
-            <Link href="/#contact-section" className="underline">
-              contact form
-            </Link>{" "}
-            and our team will take another look.
+            {t.rich("suspendedBody", {
+              reason: company.suspension_reason
+                ? t("reasonGiven", { reason: company.suspension_reason })
+                : "",
+              link: (chunks) => (
+                <Link href="/#contact-section" className="underline">
+                  {chunks}
+                </Link>
+              ),
+            })}
           </p>
         </div>
       )}
@@ -115,27 +118,27 @@ const CompanyWorkspace = ({ companyId }: { companyId: string }) => {
 
         <section className={`${PANEL_SURFACE} p-6`}>
           <h2 className="text-lg font-semibold text-gray-900 mb-1">
-            Jobs posted as {company.name}
+            {t("jobsHeading", { company: company.name })}
           </h2>
           <p className="text-sm text-gray-500 mb-5">
-            These stay with the company, not with whoever posted them.
+            {t("jobsHelp")}
           </p>
 
           {jobsLoading && (
-            <p className="text-sm text-gray-400 py-2">Loading jobs…</p>
+            <p className="text-sm text-gray-400 py-2">{t("loadingJobs")}</p>
           )}
 
           {!jobsLoading && jobs.length === 0 && (
             <div className="text-center py-6">
               <HiOutlineBriefcase className="w-8 h-8 text-gray-300 mx-auto mb-3" />
               <p className="text-sm text-gray-500 mb-4">
-                No jobs posted under this company yet.
+                {t("noJobs")}
               </p>
               <Link
                 href="/dashboard/post-job"
                 className="inline-block py-2.5 px-4 bg-primary hover:bg-primary-hover text-white font-semibold text-sm rounded-lg transition-colors no-underline"
               >
-                Post a job
+                {t("postJob")}
               </Link>
             </div>
           )}
@@ -148,25 +151,31 @@ const CompanyWorkspace = ({ companyId }: { companyId: string }) => {
               const moderation = job.moderation_status ?? "pending";
               const badge =
                 job.status === "draft"
-                  ? { label: "Draft", cls: "bg-gray-100 text-gray-600" }
+                  ? ({ key: "draft", cls: "bg-gray-100 text-gray-600" } as const)
                   : moderation === "rejected"
-                    ? { label: "Rejected", cls: "bg-rose-50 text-rose-700" }
+                    ? ({
+                        key: "rejected",
+                        cls: "bg-rose-50 text-rose-700",
+                      } as const)
                     : job.unpublished_reason === "expired"
-                      ? { label: "Expired", cls: "bg-gray-100 text-gray-600" }
+                      ? ({
+                          key: "expired",
+                          cls: "bg-gray-100 text-gray-600",
+                        } as const)
                       : job.unpublished_reason === "company_suspended"
-                        ? {
-                            label: "On hold",
+                        ? ({
+                            key: "onHold",
                             cls: "bg-amber-50 text-amber-700",
-                          }
+                          } as const)
                         : moderation === "approved"
-                          ? {
-                              label: "Published",
+                          ? ({
+                              key: "published",
                               cls: "bg-green-50 text-green-700",
-                            }
-                          : {
-                              label: "Awaiting approval",
+                            } as const)
+                          : ({
+                              key: "awaiting",
                               cls: "bg-yellow-50 text-yellow-700",
-                            };
+                            } as const);
               return (
                 <li
                   key={job._id}
@@ -180,13 +189,13 @@ const CompanyWorkspace = ({ companyId }: { companyId: string }) => {
                       {job.role}
                     </Link>
                     <p className="text-xs text-gray-500 mt-0.5">
-                      {job.location || "Location not set"}
+                      {job.location || t("noLocation")}
                     </p>
                   </div>
                   <span
                     className={`shrink-0 inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold ${badge.cls}`}
                   >
-                    {badge.label}
+                    {t(`jobStatus.${badge.key}`)}
                   </span>
                 </li>
               );

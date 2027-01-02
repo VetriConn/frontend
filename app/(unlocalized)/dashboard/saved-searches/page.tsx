@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useFormatter, useLocale, useTranslations } from "next-intl";
 import {
   HiOutlineMagnifyingGlass,
   HiOutlineTrash,
@@ -18,33 +19,93 @@ import {
 } from "react-icons/hi2";
 import {
   useSavedSearches,
+  buildSearchName,
   buildSearchUrl,
   type SavedSearch,
 } from "@/hooks/useSavedSearches";
 import { AuthGuard } from "@/components/auth/AuthGuard";
 import { PANEL_SURFACE } from "@/components/ui/panelStyles";
+import { localizedFieldLabel } from "@/lib/job-fields";
+import { isProvinceCode } from "@/lib/regions";
+
+/**
+ * The words for a search's stored codes. English shows them as they are, and
+ * keeps the stored name; French names them, and rewords a name nobody typed.
+ */
+function useSearchWords(search: SavedSearch) {
+  const t = useTranslations("App.search.savedSearches");
+  const tField = useTranslations("JobFields");
+  const tProvince = useTranslations("Provinces");
+  const locale = useLocale();
+  const { filters } = search;
+  if (locale !== "fr") {
+    return {
+      name: search.name,
+      location: filters.location,
+      jobType: filters.jobType,
+      level: filters.experienceLevel
+        ? t("level", { level: filters.experienceLevel })
+        : undefined,
+    };
+  }
+
+  const location =
+    filters.location && isProvinceCode(filters.location)
+      ? tProvince(filters.location)
+      : filters.location;
+  const jobType =
+    localizedFieldLabel(tField, "jobType", filters.jobType) ?? undefined;
+  const experience = localizedFieldLabel(
+    tField,
+    "experienceLevel",
+    filters.experienceLevel,
+  );
+  const level = experience ? t("level", { level: experience }) : undefined;
+  const arrangement = localizedFieldLabel(
+    tField,
+    "workArrangement",
+    filters.arrangement,
+  );
+  const parts = [
+    filters.keyword && `« ${filters.keyword} »`,
+    location && t("inLocation", { location }),
+    jobType,
+    level,
+    arrangement,
+  ].filter(Boolean);
+
+  return {
+    name:
+      search.name === buildSearchName(filters)
+        ? parts.join(" · ") || t("allJobsName")
+        : search.name,
+    location,
+    jobType,
+    level,
+  };
+}
 
 // ─── Empty State ────────────────────────────────────────────────────────────────
 
 function EmptyState() {
+  const t = useTranslations("App.search.savedSearches");
   return (
     <div className={`${PANEL_SURFACE} p-16 flex flex-col items-center justify-center text-center`}>
       <div className="w-20 h-20 rounded-full bg-gray-100 flex items-center justify-center mb-6">
         <HiOutlineBookmarkSquare className="w-9 h-9 text-gray-400" />
       </div>
       <h3 className="text-xl font-bold text-gray-900 mb-3">
-        No saved searches yet
+        {t("emptyTitle")}
       </h3>
       <p className="text-sm text-gray-600 max-w-[380px] leading-relaxed mb-8">
-        Save your job searches to quickly access them later. You can also enable
-        alerts to get notified about new matches.
+        {t("emptyBody")}
       </p>
       <Link
         href="/dashboard/find-jobs"
         className="inline-flex items-center gap-2 px-8 py-3 bg-primary hover:bg-primary-hover text-white font-semibold text-sm rounded-lg transition-colors no-underline"
       >
         <HiOutlineMagnifyingGlass className="w-4 h-4 md:w-5 md:h-5" />
-        Search Jobs
+        {t("searchJobs")}
       </Link>
     </div>
   );
@@ -80,10 +141,13 @@ function SavedSearchCard({
   onToggleAlert: (id: string) => void;
   onRun: (search: SavedSearch) => void;
 }) {
+  const t = useTranslations("App.search.savedSearches");
+  const format = useFormatter();
+  const words = useSearchWords(search);
   const [showConfirmDelete, setShowConfirmDelete] = useState(false);
   const { filters } = search;
 
-  const createdDate = new Date(search.createdAt).toLocaleDateString("en-US", {
+  const createdDate = format.dateTime(new Date(search.createdAt), {
     month: "short",
     day: "numeric",
     year: "numeric",
@@ -95,7 +159,7 @@ function SavedSearchCard({
         {/* Search Info */}
         <div className="flex-1 min-w-0">
           <h3 className="text-lg font-bold text-gray-900 mb-2">
-            {search.name}
+            {words.name}
           </h3>
 
           {/* Filter tags */}
@@ -109,19 +173,19 @@ function SavedSearchCard({
             {filters.location && (
               <FilterBadge
                 icon={<HiOutlineMapPin className="w-3 h-3" />}
-                label={filters.location}
+                label={words.location ?? filters.location}
               />
             )}
             {filters.jobType && (
               <FilterBadge
                 icon={<HiOutlineBriefcase className="w-3 h-3" />}
-                label={filters.jobType}
+                label={words.jobType ?? filters.jobType}
               />
             )}
             {filters.experienceLevel && (
               <FilterBadge
                 icon={<HiOutlineAcademicCap className="w-3 h-3" />}
-                label={`${filters.experienceLevel} level`}
+                label={words.level ?? filters.experienceLevel}
               />
             )}
             {!filters.keyword &&
@@ -130,7 +194,7 @@ function SavedSearchCard({
               !filters.experienceLevel && (
                 <FilterBadge
                   icon={<HiOutlineFunnel className="w-3 h-3" />}
-                  label="All jobs"
+                  label={t("allJobs")}
                 />
               )}
           </div>
@@ -139,12 +203,12 @@ function SavedSearchCard({
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-gray-500">
             <span className="inline-flex items-center gap-2">
               <HiOutlineCalendarDays className="w-4 h-4 md:w-5 md:h-5" />
-              Saved on {createdDate}
+              {t("savedOn", { date: createdDate })}
             </span>
             {search.alertEnabled && (
               <span className="inline-flex items-center gap-2 text-emerald-600 font-medium">
                 <HiOutlineBellAlert className="w-4 h-4 md:w-5 md:h-5" />
-                Alerts on
+                {t("alertsOnStatus")}
               </span>
             )}
           </div>
@@ -157,7 +221,7 @@ function SavedSearchCard({
             className="inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-primary hover:bg-primary-hover text-white font-semibold text-sm rounded-lg transition-colors cursor-pointer"
           >
             <HiOutlineArrowTopRightOnSquare className="w-4 h-4 md:w-5 md:h-5" />
-            Run Search
+            {t("run")}
           </button>
           <button
             onClick={() => onToggleAlert(search.id)}
@@ -170,12 +234,12 @@ function SavedSearchCard({
             {search.alertEnabled ? (
               <>
                 <HiOutlineBellSlash className="w-4 h-4 md:w-5 md:h-5" />
-                Alerts On
+                {t("alertsOn")}
               </>
             ) : (
               <>
                 <HiOutlineBellAlert className="w-4 h-4 md:w-5 md:h-5" />
-                Enable Alerts
+                {t("enableAlerts")}
               </>
             )}
           </button>
@@ -185,13 +249,13 @@ function SavedSearchCard({
                 onClick={() => onDelete(search.id)}
                 className="px-3 py-2 text-sm font-medium text-red-600 bg-red-50 border border-red-200 rounded-lg hover:bg-red-100 transition-colors cursor-pointer"
               >
-                Confirm
+                {t("confirm")}
               </button>
               <button
                 onClick={() => setShowConfirmDelete(false)}
                 className="px-3 py-2 text-sm font-medium text-gray-600 bg-white border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors cursor-pointer"
               >
-                Cancel
+                {t("cancel")}
               </button>
             </div>
           ) : (
@@ -200,7 +264,7 @@ function SavedSearchCard({
               className="inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm text-gray-600 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors cursor-pointer"
             >
               <HiOutlineTrash className="w-4 h-4 md:w-5 md:h-5" />
-              Delete
+              {t("delete")}
             </button>
           )}
         </div>
@@ -212,6 +276,7 @@ function SavedSearchCard({
 // ─── Page ───────────────────────────────────────────────────────────────────────
 
 export default function SavedSearchesPage() {
+  const t = useTranslations("App.search.savedSearches");
   const router = useRouter();
   const { searches, isLoaded, removeSearch, toggleAlert, updateLastRun } =
     useSavedSearches();
@@ -240,17 +305,16 @@ export default function SavedSearchesPage() {
         {/* Page Header */}
         <div className="flex items-start justify-between mb-2">
           <h1 className="font-lato text-xl md:text-3xl font-bold text-gray-900">
-            Saved Searches
+            {t("title")}
           </h1>
           {searches.length > 0 && (
             <span className="text-sm text-gray-500 mt-2">
-              {searches.length} search{searches.length !== 1 && "es"} saved
+              {t("count", { count: searches.length })}
             </span>
           )}
         </div>
         <p className="text-gray-600 text-sm mb-8 leading-relaxed">
-          Quickly re-run your favorite searches or enable alerts to get notified
-          about new matching jobs.
+          {t("intro")}
         </p>
 
         {/* Divider */}
@@ -279,12 +343,10 @@ export default function SavedSearchesPage() {
                 <HiOutlineBellAlert className="w-5 h-5 md:w-6 md:h-6 text-red-500 shrink-0 mt-0.5" />
                 <div>
                   <p className="text-sm font-medium text-red-800 mb-1">
-                    About Job Alerts
+                    {t("aboutTitle")}
                   </p>
                   <p className="text-sm text-red-600 leading-relaxed">
-                    With alerts on, we email you new jobs matching this
-                    search once a week. You can also re-run any search from
-                    this page whenever you like.
+                    {t("aboutBody")}
                   </p>
                 </div>
               </div>

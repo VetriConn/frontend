@@ -7,7 +7,7 @@
  * got the green "Scrape complete".
  */
 import React from "react";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { renderWithIntl as render, screen, fireEvent, waitFor } from "@/test-utils/renderWithIntl";
 import ScrapeJobsButton from "@/components/pages/admin/ScrapeJobsButton";
 
 const showToast = jest.fn();

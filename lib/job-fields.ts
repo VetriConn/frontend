@@ -9,11 +9,8 @@
  *
  * Codes are data, names are copy (platform rule R34). The code is what the
  * API stores and validates, so it never changes; the name is a word on a
- * page, so on the bilingual surfaces it comes from the JobFields namespace of
- * the message catalogues. The *_LABELS tables below are the English names,
- * kept for the English-only dashboard and admin console, which read them
- * directly. See localizedFieldLabel at the foot of this file for the
- * translated path.
+ * page, so it comes from the message catalogues. See localizedFieldLabel at
+ * the foot of this file.
  */
 
 import type { Messages } from "@/messages/en";
@@ -30,16 +27,6 @@ export const JOB_TYPES = [
 
 export type JobType = (typeof JOB_TYPES)[number];
 
-export const JOB_TYPE_LABELS: Record<JobType, string> = {
-  "full-time": "Full-time",
-  "part-time": "Part-time",
-  contract: "Contract",
-  temporary: "Temporary",
-  internship: "Internship",
-  casual: "Casual",
-  seasonal: "Seasonal",
-};
-
 /**
  * Where the work happens. Previously mislabelled "employment type" in the
  * form — a phrase every other surface uses for JOB_TYPES.
@@ -47,12 +34,6 @@ export const JOB_TYPE_LABELS: Record<JobType, string> = {
 export const WORK_ARRANGEMENTS = ["onsite", "remote", "hybrid"] as const;
 
 export type WorkArrangement = (typeof WORK_ARRANGEMENTS)[number];
-
-export const WORK_ARRANGEMENT_LABELS: Record<WorkArrangement, string> = {
-  onsite: "On-site",
-  remote: "Remote",
-  hybrid: "Hybrid",
-};
 
 export const EXPERIENCE_LEVELS = [
   "entry",
@@ -64,25 +45,10 @@ export const EXPERIENCE_LEVELS = [
 
 export type ExperienceLevel = (typeof EXPERIENCE_LEVELS)[number];
 
-export const EXPERIENCE_LEVEL_LABELS: Record<ExperienceLevel, string> = {
-  entry: "Entry level",
-  mid: "Mid level",
-  senior: "Senior level",
-  lead: "Lead",
-  executive: "Executive",
-};
-
 /** Physical intensity only; schedule values moved to WORK_SCHEDULES. */
 export const PHYSICAL_DEMANDS = ["none", "light", "moderate", "heavy"] as const;
 
 export type PhysicalDemands = (typeof PHYSICAL_DEMANDS)[number];
-
-export const PHYSICAL_DEMAND_LABELS: Record<PhysicalDemands, string> = {
-  none: "No physical demands",
-  light: "Light - mostly seated or standing",
-  moderate: "Moderate - some lifting or movement",
-  heavy: "Heavy - regular physical activity",
-};
 
 export const WORK_SCHEDULES = [
   "standard-hours",
@@ -94,14 +60,6 @@ export const WORK_SCHEDULES = [
 
 export type WorkSchedule = (typeof WORK_SCHEDULES)[number];
 
-export const WORK_SCHEDULE_LABELS: Record<WorkSchedule, string> = {
-  "standard-hours": "Standard business hours",
-  flexible: "Flexible hours",
-  "shift-based": "Shift work",
-  weekdays: "Weekdays",
-  weekends: "Weekends",
-};
-
 export const PAYMENT_TYPES = [
   "salary",
   "hourly",
@@ -111,14 +69,6 @@ export const PAYMENT_TYPES = [
 ] as const;
 
 export type PaymentType = (typeof PAYMENT_TYPES)[number];
-
-export const PAYMENT_TYPE_LABELS: Record<PaymentType, string> = {
-  salary: "Annual Salary",
-  hourly: "Hourly Rate",
-  commission: "Commission-based",
-  stipend: "Stipend",
-  volunteer: "Volunteer / Unpaid",
-};
 
 /**
  * Industries, shared with the scraper's classifier and the Post-a-Job
@@ -150,27 +100,6 @@ export const INDUSTRIES = [
 
 export type Industry = (typeof INDUSTRIES)[number];
 
-export const INDUSTRY_LABELS: Record<Industry, string> = {
-  "skilled-trades": "Skilled Trades",
-  healthcare: "Healthcare",
-  "driving-logistics": "Driving & Logistics",
-  retail: "Retail",
-  "food-service": "Food Service",
-  security: "Security",
-  administration: "Administration",
-  education: "Education",
-  hospitality: "Hospitality",
-  "cleaning-maintenance": "Cleaning & Maintenance",
-  agriculture: "Agriculture",
-  manufacturing: "Manufacturing",
-  technology: "Technology",
-  finance: "Finance",
-  construction: "Construction",
-  "customer-service": "Customer Service",
-  childcare: "Childcare",
-  "creative-design": "Creative & Design",
-};
-
 /** Canadian provinces and territories, for the posting form and filters. */
 export const PROVINCES = [
   { code: "AB", name: "Alberta" },
@@ -200,32 +129,14 @@ export function toOptions<V extends string>(
 
 /**
  * A value no vocabulary knows, made readable: "some-legacy-value" becomes
- * "Some legacy value". Shared by fieldLabel and localizedFieldLabel so the
- * English-only and the bilingual surfaces degrade the same way.
+ * "Some legacy value".
  */
 function deslug(value: string): string {
   return value.replace(/[-_]/g, " ").replace(/^./, (c) => c.toUpperCase());
 }
 
-/**
- * English label for a possibly-legacy value: exact vocabulary hit first, then
- * a de-slugged fallback so an unknown value degrades to readable rather than
- * disappearing or rendering raw.
- *
- * For the dashboard and the admin console only. A page under app/[locale]
- * calls localizedFieldLabel, at the foot of this file.
- */
-export function fieldLabel<V extends string>(
-  labels: Record<V, string>,
-  value: string | undefined | null,
-): string | null {
-  if (!value) return null;
-  if (value in labels) return labels[value as V];
-  return deslug(value);
-}
-
 // ─── Phase-1 job-builder vocabularies ────────────────────────────────────────
-// Mirrors backend/src/constants/jobFields.ts, with reader-facing labels.
+// Mirrors backend/src/constants/jobFields.ts.
 
 export const MIN_QUALIFICATIONS = [
   "none",
@@ -236,15 +147,6 @@ export const MIN_QUALIFICATIONS = [
   "postgrad",
 ] as const;
 export type MinQualification = (typeof MIN_QUALIFICATIONS)[number];
-export const MIN_QUALIFICATION_LABELS: Record<MinQualification, string> = {
-  none: "No formal requirement",
-  "high-school": "Secondary school",
-  apprenticeship: "Registered apprenticeship / trade certificate",
-  college: "College or CEGEP diploma",
-  bachelor: "Bachelor's degree",
-  postgrad: "Master's or Doctorate",
-};
-
 export const SECURITY_CLEARANCES = [
   "none",
   "reliability",
@@ -252,13 +154,6 @@ export const SECURITY_CLEARANCES = [
   "top-secret",
 ] as const;
 export type SecurityClearance = (typeof SECURITY_CLEARANCES)[number];
-export const SECURITY_CLEARANCE_LABELS: Record<SecurityClearance, string> = {
-  none: "Not required",
-  reliability: "Reliability Status",
-  secret: "Secret (Level II)",
-  "top-secret": "Top Secret (Level III)",
-};
-
 export const LANGUAGES = [
   "english",
   "french",
@@ -271,18 +166,6 @@ export const LANGUAGES = [
   "other",
 ] as const;
 export type Language = (typeof LANGUAGES)[number];
-export const LANGUAGE_LABELS: Record<Language, string> = {
-  english: "English",
-  french: "French",
-  spanish: "Spanish",
-  mandarin: "Mandarin",
-  cantonese: "Cantonese",
-  punjabi: "Punjabi",
-  arabic: "Arabic",
-  tagalog: "Tagalog",
-  other: "Other",
-};
-
 export const BENEFITS = [
   "health",
   "dental",
@@ -302,32 +185,8 @@ export const BENEFITS = [
   "relocation",
 ] as const;
 export type Benefit = (typeof BENEFITS)[number];
-export const BENEFIT_LABELS: Record<Benefit, string> = {
-  health: "Health / Medical",
-  dental: "Dental",
-  vision: "Vision",
-  "life-insurance": "Life insurance",
-  disability: "Disability insurance",
-  pension: "RRSP / pension matching",
-  vacation: "Paid vacation",
-  "sick-leave": "Paid sick leave",
-  "paid-overtime": "Paid overtime",
-  bonus: "Performance bonus",
-  "flexible-hours": "Flexible hours",
-  travel: "Travel / mileage",
-  discount: "Employee discount",
-  wellness: "Wellness / gym",
-  training: "Training & development",
-  relocation: "Relocation assistance",
-};
-
 export const CURRENCIES = ["CAD", "USD"] as const;
 export type Currency = (typeof CURRENCIES)[number];
-export const CURRENCY_LABELS: Record<Currency, string> = {
-  CAD: "CAD ($)",
-  USD: "USD ($)",
-};
-
 /**
  * Phase-2 screening-question types. Mirrors SCREENING_QUESTION_TYPES on the
  * backend. Each attaches to a job; candidates answer at apply time and the
@@ -340,16 +199,6 @@ export const SCREENING_QUESTION_TYPES = [
   "short_text",
 ] as const;
 export type ScreeningQuestionType = (typeof SCREENING_QUESTION_TYPES)[number];
-export const SCREENING_QUESTION_TYPE_LABELS: Record<
-  ScreeningQuestionType,
-  string
-> = {
-  yes_no: "Yes / No",
-  single_choice: "Multiple choice (pick one)",
-  multi_choice: "Multiple choice (pick many)",
-  short_text: "Short answer",
-};
-
 /** A screening question and its scoring hints (mirrors the backend shape). */
 export interface ScreeningQuestion {
   id: string;
@@ -371,11 +220,8 @@ export interface JobFaq {
 // ─── The translated names ────────────────────────────────────────────────────
 
 /**
- * The vocabularies a reader meets on a public page, by the name of their
- * section in the `JobFields` namespace of the message catalogues.
- *
- * The arrays and not the *_LABELS tables, because this is about which codes
- * exist and the tables are English copy.
+ * The vocabularies a reader meets on a listing, by the name of their section
+ * in the `JobFields` namespace of the message catalogues.
  */
 const JOB_VOCABULARIES = {
   jobType: JOB_TYPES,
@@ -438,8 +284,8 @@ const isJobFieldCodeKey = (key: string): key is JobFieldCodeKey =>
 /**
  * A stored code as the reader's language says it.
  *
- * The bilingual twin of fieldLabel above, and the only function that decides
- * what a job-field value is called on a public page. Same three outcomes:
+ * The only function that decides what a job-field value is called. Three
+ * outcomes:
  * null when the listing does not state the field, the name when the value is
  * one of the vocabulary's codes, and the de-slugged value when it is not, so
  * an unknown value degrades to readable rather than to MISSING_MESSAGE.

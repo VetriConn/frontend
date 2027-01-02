@@ -70,28 +70,3 @@ export async function claimAdminTicket(
   void admin;
   await adminClaimTicket(ticketId);
 }
-
-// ─── Display helpers ─────────────────────────────────────────────────────────
-
-export const TICKET_TYPE_LABEL: Record<TicketType, string> = {
-  bug_report: "Bug Report",
-  general_inquiry: "General Inquiry",
-  report: "Report",
-  account_issue: "Account Issue",
-  payment_issue: "Payment Issue",
-  other: "Other",
-};
-
-export const TICKET_STATUS_LABEL: Record<TicketStatus, string> = {
-  open: "Open",
-  in_progress: "In Progress",
-  resolved: "Resolved",
-  closed: "Closed",
-};
-
-export const TICKET_PRIORITY_LABEL: Record<TicketPriority, string> = {
-  low: "Low",
-  medium: "Medium",
-  high: "High",
-  critical: "Critical",
-};

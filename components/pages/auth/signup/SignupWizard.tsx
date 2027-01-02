@@ -23,6 +23,7 @@ import {
 import {
   step2Schema,
   step3Schema,
+  localizedValidationMessage,
 } from "@/lib/validation";
 import { registerUser, resendVerificationEmail } from "@/lib/api/auth";
 import { useToaster } from "@/components/ui/Toaster";
@@ -180,6 +181,7 @@ function clearStateFromStorage(): void {
  */
 export function SignupWizard() {
   const t = useTranslations("Signup");
+  const tAuth = useTranslations("Auth");
   const tNav = useTranslations("Nav");
   const tCommon = useTranslations("Common");
   const [state, dispatch] = useReducer(signupReducer, initialState);
@@ -284,14 +286,14 @@ export function SignupWizard() {
       const newErrors: Record<string, string> = {};
       result.error.issues.forEach((issue) => {
         const field = issue.path[0] as string;
-        newErrors[field] = issue.message;
+        newErrors[field] = localizedValidationMessage(tAuth, issue.message);
       });
       dispatch({ type: "SET_ERRORS", payload: newErrors });
       return false;
     }
 
     return true;
-  }, [currentStep, formData]);
+  }, [currentStep, formData, tAuth]);
 
   /**
    * Handle field change
@@ -341,7 +343,8 @@ export function SignupWizard() {
           title: t("createFailedTitle"),
           // The API message is the backend's own wording and English-only;
           // only our fallback is translated.
-          description: response.message || t("createFailedBody"),
+          description:
+            response.message || t("createFailedBody"),
         });
         dispatch({ type: "SET_SUBMITTING", payload: false });
         return false;
@@ -423,15 +426,17 @@ export function SignupWizard() {
    */
   const handleResendEmail = useCallback(async () => {
     if (!formData.email) {
-      throw new Error("Email not found");
+      throw new Error(t("resendFailedBody"));
     }
 
     const response = await resendVerificationEmail(formData.email);
 
     if (!response.success) {
-      throw new Error(response.message);
+      throw new Error(
+        response.message,
+      );
     }
-  }, [formData.email]);
+  }, [formData.email, t, tAuth]);
 
   /**
    * Navigate to previous step

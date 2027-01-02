@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { useFormatter, useTranslations } from "next-intl";
 import {
   HiOutlineUsers,
   HiOutlineUserPlus,
@@ -24,7 +25,6 @@ import {
   changeAdminRole,
   suspendAdminMember,
   reinstateAdminMember,
-  ROLE_LABEL,
   type AdminMember,
   type AdminInvite,
   type AdminMemberRole,
@@ -56,13 +56,8 @@ import { isApiStatus } from "@/lib/api/client";
 import { useToaster } from "@/components/ui/Toaster";
 import { useUserProfile } from "@/hooks/useUserProfile";
 import { isSuperAdmin } from "@/lib/admin-permissions";
-import { formatDate, formatRelativeTime } from "@/lib/date-utils";
-
-// "Never" is the meaningful absence here (an invite not yet accepted),
-// which the shared helper's "Recently" fallback would misstate.
-const formatRelative = (iso?: string) => (iso ? formatRelativeTime(iso) : "Never");
-
-
+import { useRelativeTime } from "@/components/dashboard/useRelativeTime";
+import { localizedDay } from "@/lib/date-utils";
 
 // ─── Step-up action (suspend/reinstate) ──────────────────────────────────────
 
@@ -79,13 +74,20 @@ type StepUpAction = { kind: "suspend" | "reinstate"; member: AdminMember };
  * email already exists"), and it could not tell a mistyped code from one
  * that had already been used.
  */
-const teamActionError = (caught: unknown): StepUpRefusal =>
-  stepUpRefusal(
-    caught,
-    "Couldn't update the admin team. Check your connection and try again.",
-  );
+const teamActionError = (caught: unknown, fallback: string): StepUpRefusal =>
+  stepUpRefusal(caught, fallback);
 
 const AdminTeam = () => {
+  const t = useTranslations("Admin.people.team");
+  const tRoles = useTranslations("Admin.people.roles");
+  const tRows = useTranslations("Admin.people");
+  const format = useFormatter();
+  const day = (iso?: string) => localizedDay(format.dateTime, iso) || "-";
+
+  const relativeTime = useRelativeTime();
+  // "Never" is the meaningful absence here (an invite not yet accepted).
+  const relative = (iso?: string) => (iso ? relativeTime(iso) : t("never"));
+
   const { userProfile } = useUserProfile();
   const isSuper = isSuperAdmin(userProfile);
 
@@ -153,12 +155,12 @@ const AdminTeam = () => {
       await mutate();
       showToast({
         type: "success",
-        title: "Invite sent",
-        description: `${email} will receive a one-time link.`,
+        title: t("inviteSent"),
+        description: t("inviteSentDescription", { email }),
       });
       setInviteOpen(false);
     } catch (caught) {
-      const refusal = teamActionError(caught);
+      const refusal = teamActionError(caught, t("updateFailed"));
       // The invite route has one conflict: the address already has an
       // account. The API names no field for it, so it is named here, and the
       // dialog says it under Email, the input to correct.
@@ -175,11 +177,11 @@ const AdminTeam = () => {
       await resendAdminInvite(invite.id);
       showToast({
         type: "success",
-        title: "Invite resent",
+        title: t("inviteResent"),
         description: `${invite.email}`,
       });
     } catch {
-      showToast({ type: "error", title: "Couldn't resend invite" });
+      showToast({ type: "error", title: t("resendFailed") });
     }
   };
 
@@ -187,9 +189,9 @@ const AdminTeam = () => {
     try {
       await revokeAdminInvite(invite.id);
       await mutate();
-      showToast({ type: "success", title: "Invite revoked" });
+      showToast({ type: "success", title: t("inviteRevoked") });
     } catch {
-      showToast({ type: "error", title: "Couldn't revoke invite" });
+      showToast({ type: "error", title: t("revokeFailed") });
     }
   };
 
@@ -205,11 +207,14 @@ const AdminTeam = () => {
       await mutate();
       showToast({
         type: "success",
-        title: `${roleTarget.full_name} is now ${ROLE_LABEL[role]}`,
+        title: t("roleChanged", {
+          name: roleTarget.full_name,
+          role: tRoles(`${role}.name`),
+        }),
       });
       setRoleTarget(null);
     } catch (caught) {
-      setRoleRefusal(teamActionError(caught));
+      setRoleRefusal(teamActionError(caught, t("updateFailed")));
     } finally {
       setRoleBusy(false);
     }
@@ -223,15 +228,21 @@ const AdminTeam = () => {
     try {
       if (kind === "suspend") {
         await suspendAdminMember(member.id, creds.reason ?? "", creds);
-        showToast({ type: "success", title: `${member.full_name} suspended` });
+        showToast({
+          type: "success",
+          title: t("suspended", { name: member.full_name }),
+        });
       } else {
         await reinstateAdminMember(member.id, creds);
-        showToast({ type: "success", title: `${member.full_name} reinstated` });
+        showToast({
+          type: "success",
+          title: t("reinstated", { name: member.full_name }),
+        });
       }
       await mutate();
       setStepUp(null);
     } catch (caught) {
-      setStepUpRefusal(teamActionError(caught));
+      setStepUpRefusal(teamActionError(caught, t("updateFailed")));
     } finally {
       setStepUpBusy(false);
     }
@@ -260,8 +271,8 @@ const AdminTeam = () => {
   return (
     <div className="max-w-7xl mx-auto space-y-6">
       <AdminPageHeader
-        title="Admin Team"
-        description="Manage who can access the admin console."
+        title={t("title")}
+        description={t("description")}
         actions={
           isSuper ? (
             <button
@@ -269,7 +280,7 @@ const AdminTeam = () => {
               className="inline-flex items-center gap-2 bg-primary text-white px-4 py-2.5 rounded-xl text-sm font-semibold hover:bg-primary-hover transition-colors shadow-[0_8px_20px_-12px_rgba(229,62,62,0.7)]"
             >
               <HiOutlineUserPlus className="w-4 h-4" />
-              Invite Admin
+              {t("invite")}
             </button>
           ) : undefined
         }
@@ -279,25 +290,25 @@ const AdminTeam = () => {
       <AdminStatRow>
         <AdminStatCard
           icon={HiOutlineUsers}
-          label="Total Admins"
+          label={t("totalAdmins")}
           value={stats.total}
           tone="indigo"
         />
         <AdminStatCard
           icon={HiOutlineShieldCheck}
-          label="Active"
+          label={t("active")}
           value={stats.active}
           tone="emerald"
         />
         <AdminStatCard
           icon={HiOutlineClock}
-          label="Pending Invites"
+          label={t("pendingInvites")}
           value={stats.pendingInvites}
           tone="amber"
         />
         <AdminStatCard
           icon={HiOutlineExclamationTriangle}
-          label="2FA Off"
+          label={t("twoFactorOff")}
           value={stats.twoFactorOff}
           tone="rose"
         />
@@ -312,14 +323,14 @@ const AdminTeam = () => {
             href="/admin/team/audit-log"
             className="group inline-flex items-center gap-2 text-sm font-semibold text-primary hover:text-primary-hover"
           >
-            View audit log
+            {t("viewAuditLog")}
             <HiOutlineArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-0.5" />
           </Link>
           <Link
             href="/admin/telemetry"
             className="group inline-flex items-center gap-2 text-sm font-semibold text-primary hover:text-primary-hover"
           >
-            View traffic
+            {t("viewTraffic")}
             <HiOutlineArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-0.5" />
           </Link>
         </div>
@@ -327,17 +338,17 @@ const AdminTeam = () => {
 
       {/* Members */}
       <section className="space-y-3">
-        <h2 className="text-sm font-semibold text-gray-700">Members</h2>
+        <h2 className="text-sm font-semibold text-gray-700">{t("members")}</h2>
         <AdminTablePanel>
           <AdminTable>
             <AdminTableHead>
-              <AdminTableTh>Name</AdminTableTh>
-              <AdminTableTh>Email</AdminTableTh>
-              <AdminTableTh>Role</AdminTableTh>
-              <AdminTableTh>Status</AdminTableTh>
-              <AdminTableTh>2FA</AdminTableTh>
-              <AdminTableTh>Last Sign-in</AdminTableTh>
-              <AdminTableTh align="right">Actions</AdminTableTh>
+              <AdminTableTh>{t("columns.name")}</AdminTableTh>
+              <AdminTableTh>{t("columns.email")}</AdminTableTh>
+              <AdminTableTh>{t("columns.role")}</AdminTableTh>
+              <AdminTableTh>{t("columns.status")}</AdminTableTh>
+              <AdminTableTh>{t("columns.twoFactor")}</AdminTableTh>
+              <AdminTableTh>{t("columns.lastSignIn")}</AdminTableTh>
+              <AdminTableTh align="right">{t("columns.actions")}</AdminTableTh>
             </AdminTableHead>
             <AdminTableBody>
               {isLoading
@@ -356,29 +367,33 @@ const AdminTeam = () => {
                         <StatusPill
                           tone={m.role === "super_admin" ? "indigo" : "gray"}
                         >
-                          {ROLE_LABEL[m.role]}
+                          {tRoles(`${m.role}.name`)}
                         </StatusPill>
                       </AdminTableTd>
                       <AdminTableTd>
                         <StatusPill
                           tone={m.status === "active" ? "emerald" : "rose"}
                         >
-                          {m.status === "active" ? "Active" : "Suspended"}
+                          {t(
+                            m.status === "active"
+                              ? "status.active"
+                              : "status.suspended",
+                          )}
                         </StatusPill>
                       </AdminTableTd>
                       <AdminTableTd>
                         {m.two_factor_enabled ? (
                           <span className="text-xs font-semibold text-emerald-600">
-                            On
+                            {t("on")}
                           </span>
                         ) : (
                           <span className="text-xs font-semibold text-rose-600">
-                            Off
+                            {t("off")}
                           </span>
                         )}
                       </AdminTableTd>
                       <AdminTableTd className="text-gray-600 tabular-nums">
-                        {formatRelative(m.lastSignInAt)}
+                        {relative(m.lastSignInAt)}
                       </AdminTableTd>
                       <AdminTableTd align="right">
                         <RowActions>
@@ -404,12 +419,12 @@ const AdminTeam = () => {
             </AdminTableBody>
           </AdminTable>
           {!isLoading && isError && (
-            <AdminLoadError what="the team" onRetry={() => mutate()} />
+            <AdminLoadError what={t("loadWhat")} onRetry={() => mutate()} />
           )}
           {!isLoading && !isError && members.length === 0 && (
             <AdminEmptyState
-              title="No admins yet"
-              description="Invite your first admin to get started."
+              title={t("emptyMembersTitle")}
+              description={t("emptyMembersDescription")}
               icon={HiOutlineUsers}
             />
           )}
@@ -418,17 +433,17 @@ const AdminTeam = () => {
 
       {/* Invites */}
       <section className="space-y-3">
-        <h2 className="text-sm font-semibold text-gray-700">Invites</h2>
+        <h2 className="text-sm font-semibold text-gray-700">{t("invites")}</h2>
         <AdminTablePanel>
           <AdminTable>
             <AdminTableHead>
-              <AdminTableTh>Email</AdminTableTh>
-              <AdminTableTh>Role</AdminTableTh>
-              <AdminTableTh>Status</AdminTableTh>
-              <AdminTableTh>Invited By</AdminTableTh>
-              <AdminTableTh>Sent</AdminTableTh>
-              <AdminTableTh>Expires</AdminTableTh>
-              <AdminTableTh align="right">Actions</AdminTableTh>
+              <AdminTableTh>{t("columns.email")}</AdminTableTh>
+              <AdminTableTh>{t("columns.role")}</AdminTableTh>
+              <AdminTableTh>{t("columns.status")}</AdminTableTh>
+              <AdminTableTh>{t("columns.invitedBy")}</AdminTableTh>
+              <AdminTableTh>{t("columns.sent")}</AdminTableTh>
+              <AdminTableTh>{t("columns.expires")}</AdminTableTh>
+              <AdminTableTh align="right">{t("columns.actions")}</AdminTableTh>
             </AdminTableHead>
             <AdminTableBody>
               {isLoading
@@ -440,33 +455,35 @@ const AdminTeam = () => {
                       <AdminTableTd className="font-semibold text-gray-900">
                         {inv.email}
                       </AdminTableTd>
-                      <AdminTableTd>{ROLE_LABEL[inv.role]}</AdminTableTd>
+                      <AdminTableTd>{tRoles(`${inv.role}.name`)}</AdminTableTd>
                       <AdminTableTd>
                         <StatusPill tone={inviteStatusTone(inv.status)}>
-                          {inviteStatusLabel(inv.status)}
+                          {inv.status === "pending" || inv.status === "expired"
+                            ? t(`inviteStatus.${inv.status}`)
+                            : inv.status}
                         </StatusPill>
                       </AdminTableTd>
                       <AdminTableTd className="text-gray-600">
                         {inv.invitedBy.name}
                       </AdminTableTd>
                       <AdminTableTd className="text-gray-600">
-                        {formatDate(inv.invitedAt)}
+                        {day(inv.invitedAt)}
                       </AdminTableTd>
                       <AdminTableTd className="text-gray-600">
-                        {formatDate(inv.expiresAt)}
+                        {day(inv.expiresAt)}
                       </AdminTableTd>
                       <AdminTableTd align="right">
                         {isSuper ? (
                           <KebabMenu
-                            label={`Actions for ${inv.email}`}
+                            label={tRows("rowActionsFor", { name: inv.email })}
                             actions={[
                               {
-                                label: "Resend invite",
+                                label: t("resendInvite"),
                                 icon: HiOutlineEnvelopeOpen,
                                 onClick: () => handleResend(inv),
                               },
                               {
-                                label: "Revoke invite",
+                                label: t("revokeInvite"),
                                 icon: HiOutlineTrash,
                                 danger: true,
                                 onClick: () => handleRevoke(inv),
@@ -483,8 +500,8 @@ const AdminTeam = () => {
           </AdminTable>
           {!isLoading && !isError && invites.length === 0 && (
             <AdminEmptyState
-              title="No invites"
-              description="When you invite admins, they'll show up here."
+              title={t("emptyInvitesTitle")}
+              description={t("emptyInvitesDescription")}
               icon={HiOutlineEnvelope}
             />
           )}
@@ -518,16 +535,18 @@ const AdminTeam = () => {
           open
           title={
             stepUp.kind === "suspend"
-              ? "Suspend this admin?"
-              : "Reinstate this admin?"
+              ? t("suspendTitle")
+              : t("reinstateTitle")
           }
           description={
             stepUp.kind === "suspend"
-              ? `${stepUp.member.full_name} will be signed out everywhere and unable to sign back in.`
-              : `${stepUp.member.full_name} will regain admin access.`
+              ? t("suspendDescription", { name: stepUp.member.full_name })
+              : t("reinstateDescription", { name: stepUp.member.full_name })
           }
           confirmLabel={
-            stepUp.kind === "suspend" ? "Suspend Admin" : "Reinstate"
+            stepUp.kind === "suspend"
+              ? t("suspendConfirm")
+              : t("reinstateConfirm")
           }
           // Every action behind a step-up prompt is high risk by
           // definition, including the reversals. Reinstating used to record
@@ -568,39 +587,38 @@ const MemberRowMenu = ({
   onSuspend,
   onReinstate,
 }: MemberRowMenuProps) => {
+  const t = useTranslations("Admin.people.team");
+  const tRows = useTranslations("Admin.people");
   if (!isSuper) return <span className="text-xs text-gray-400"> - </span>;
   const isSelf = currentUserId && member.id === currentUserId;
-  if (isSelf) return <span className="text-xs text-gray-400">You</span>;
+  if (isSelf) return <span className="text-xs text-gray-400">{t("you")}</span>;
 
-  // The last super admin can't be demoted or suspended — that would lock the
+  // The last super admin can't be demoted or suspended, that would lock the
   // org out of team management.
-  const lockedReason = isLastSuperAdmin
-    ? "Can't change the last super admin"
-    : null;
 
   const actions: KebabAction[] = [
     {
-      label: "Change role",
+      label: t("changeRole"),
       icon: HiOutlineAdjustmentsHorizontal,
       onClick: onChangeRole,
-      disabled: !!lockedReason,
+      disabled: isLastSuperAdmin,
     },
     member.status === "active"
       ? {
-          label: "Suspend",
+          label: t("suspend"),
           icon: HiOutlineNoSymbol,
           danger: true,
           onClick: onSuspend,
-          disabled: !!lockedReason,
+          disabled: isLastSuperAdmin,
         }
       : {
-          label: "Reinstate",
+          label: t("reinstate"),
           icon: HiOutlineCheckCircle,
           onClick: onReinstate,
         },
   ];
 
-  return <KebabMenu actions={actions} label={`Actions for ${member.full_name}`} />;
+  return <KebabMenu actions={actions} label={tRows("rowActionsFor", { name: member.full_name })} />;
 };
 
 const inviteStatusTone = (
@@ -613,17 +631,6 @@ const inviteStatusTone = (
       return "gray";
     default:
       return "gray";
-  }
-};
-
-const inviteStatusLabel = (status: AdminInvite["status"]) => {
-  switch (status) {
-    case "pending":
-      return "Pending";
-    case "expired":
-      return "Expired";
-    default:
-      return status;
   }
 };
 

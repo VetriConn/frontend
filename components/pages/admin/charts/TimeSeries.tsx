@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { useFormatter, useTranslations } from "next-intl";
 import { CHART_AXIS_TEXT, CHART_GRID, seriesColour } from "./chartTokens";
 import type { TelemetryDaily } from "@/lib/api/telemetry";
 
@@ -14,12 +15,7 @@ const W = 760;
 const H = 240;
 const PAD = { top: 12, right: 12, bottom: 28, left: 44 };
 
-const dayLabel = (iso: string) =>
-  new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-US", {
-    month: "short",
-    day: "numeric",
-    timeZone: "UTC",
-  });
+const STATES = ["anonymous", "authenticated", "unknown"] as const;
 
 /**
  * Daily volume, split by auth state.
@@ -44,7 +40,19 @@ export default function TimeSeries({
   rows: TelemetryDaily[];
   label: string;
 }) {
+  const t = useTranslations("Admin.people.charts");
+  const format = useFormatter();
   const [hover, setHover] = useState<number | null>(null);
+  const dayLabel = (iso: string) =>
+    format.dateTime(new Date(`${iso}T00:00:00Z`), {
+      month: "short",
+      day: "numeric",
+      timeZone: "UTC",
+    });
+  const stateLabel = (state: string) => {
+    const known = STATES.find((candidate) => candidate === state);
+    return known ? t(`states.${known}`) : state;
+  };
 
   const { points, keys, peak } = useMemo(() => {
     const byDay = new Map<string, Record<string, number>>();
@@ -86,7 +94,7 @@ export default function TimeSeries({
   }, [rows]);
 
   if (points.length === 0) {
-    return <p className="text-sm text-gray-500">No {label} in this window.</p>;
+    return <p className="text-sm text-gray-500">{t("noSeries", { label })}</p>;
   }
 
   const innerW = W - PAD.left - PAD.right;
@@ -114,7 +122,7 @@ export default function TimeSeries({
               aria-hidden="true"
             />
             <span className="text-xs font-medium text-gray-600 capitalize">
-              {k}
+              {stateLabel(k)}
             </span>
           </span>
         ))}
@@ -125,27 +133,27 @@ export default function TimeSeries({
           viewBox={`0 0 ${W} ${H}`}
           className="w-full min-w-[520px] h-auto"
           role="img"
-          aria-label={`Daily ${label} by auth state. Table of the same data follows.`}
+          aria-label={t("description", { label })}
           onMouseLeave={() => setHover(null)}
         >
-          {uniqueTicks.map((t) => (
-            <g key={t}>
+          {uniqueTicks.map((tick) => (
+            <g key={tick}>
               <line
                 x1={PAD.left}
                 x2={W - PAD.right}
-                y1={y(t)}
-                y2={y(t)}
+                y1={y(tick)}
+                y2={y(tick)}
                 stroke={CHART_GRID}
                 strokeWidth={1}
               />
               <text
                 x={PAD.left - 8}
-                y={y(t) + 4}
+                y={y(tick) + 4}
                 textAnchor="end"
                 fontSize={11}
                 fill={CHART_AXIS_TEXT}
               >
-                {t.toLocaleString("en-US")}
+                {format.number(tick)}
               </text>
             </g>
           ))}
@@ -255,9 +263,9 @@ export default function TimeSeries({
                     style={{ backgroundColor: seriesColour(k) }}
                     aria-hidden="true"
                   />
-                  <span className="capitalize">{k}</span>{" "}
+                  <span className="capitalize">{stateLabel(k)}</span>{" "}
                   <span className="tabular-nums font-semibold text-gray-900">
-                    {active.values[k].toLocaleString("en-US")}
+                    {format.number(active.values[k])}
                   </span>
                 </p>
               ))}
@@ -270,16 +278,16 @@ export default function TimeSeries({
           cannot separate the two lines by colour. */}
       <details className="mt-3">
         <summary className="text-xs font-semibold text-gray-500 cursor-pointer hover:text-gray-700">
-          View as table
+          {t("viewAsTable")}
         </summary>
         <div className="mt-2 max-h-56 overflow-y-auto">
           <table className="w-full text-xs">
             <thead className="text-gray-500">
               <tr>
-                <th className="text-left font-semibold py-1">Day</th>
+                <th className="text-left font-semibold py-1">{t("day")}</th>
                 {keys.map((k) => (
                   <th key={k} className="text-right font-semibold py-1 capitalize">
-                    {k}
+                    {stateLabel(k)}
                   </th>
                 ))}
               </tr>
@@ -290,7 +298,7 @@ export default function TimeSeries({
                   <td className="py-1 whitespace-nowrap">{dayLabel(p.day)}</td>
                   {keys.map((k) => (
                     <td key={k} className="py-1 text-right tabular-nums">
-                      {p.values[k].toLocaleString("en-US")}
+                      {format.number(p.values[k])}
                     </td>
                   ))}
                 </tr>

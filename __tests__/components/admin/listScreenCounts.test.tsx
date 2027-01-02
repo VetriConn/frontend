@@ -9,7 +9,8 @@
  * count it does not have, and these two now do too.
  */
 
-import { render, screen, within } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
+import { renderWithIntl as render } from "@/test-utils/renderWithIntl";
 import "@testing-library/jest-dom";
 import SupportTickets from "@/components/pages/admin/SupportTickets";
 import UserManagement from "@/components/pages/admin/UserManagement";

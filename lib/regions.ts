@@ -7,11 +7,10 @@
  * since "province or state" does not mean the same thing everywhere.
  *
  * Codes are data, names are copy. The code is what the API stores and
- * validates, so it never changes; the name is a word on a page, so on the
- * bilingual surfaces it comes from the message catalogue. The `name` field
- * below is the English one, kept for the English-only console and dashboard,
- * which have no translator above them. See localizedRegionName at the foot of
- * this file for the translated path.
+ * validates, so it never changes; the name is a word on a page, so for a
+ * province it comes from the message catalogue. The `name` field below is the
+ * English one, which is what a US state is still called in both languages. See
+ * localizedRegionName at the foot of this file.
  */
 
 import { PROVINCES, type ProvinceCode } from "@/lib/job-fields";
@@ -88,15 +87,7 @@ export const regionsFor = (country: string | undefined): Region[] =>
 export const hasRegions = (country: string | undefined): boolean =>
   regionsFor(country).length > 0;
 
-/** What to call the region in this country. */
-/**
- * Which of the three region labels a country takes.
- *
- * A catalogue key rather than a word, so the translated surfaces (the sign-up
- * wizard) and the English-only ones (regionLabelFor below, used by the
- * dashboard's shared form kit) cannot disagree about which country gets
- * which label. Change the branching here and both follow.
- */
+/** Which of the three region labels a country takes, as a catalogue key. */
 export type RegionLabelKey =
   | "regionState"
   | "regionProvince"
@@ -109,26 +100,6 @@ export const regionLabelKeyFor = (
   if (country === CANADA) return "regionProvince";
   return "regionProvinceOrState";
 };
-
-/** The English label. Used where there is no translator in scope. */
-export const regionLabelFor = (country: string | undefined): string => {
-  const ENGLISH: Record<RegionLabelKey, string> = {
-    regionState: "State",
-    regionProvince: "Province",
-    regionProvinceOrState: "Province or state",
-  };
-  return ENGLISH[regionLabelKeyFor(country)];
-};
-
-/** Display name for a stored code, falling back to the raw value. */
-export const regionName = (
-  country: string | undefined,
-  code: string | undefined,
-): string => {
-  if (!code) return "";
-  return regionsFor(country).find((r) => r.code === code)?.name ?? code;
-};
-
 
 // ─── The translated names ────────────────────────────────────────────────────
 
@@ -159,6 +130,29 @@ const PROVINCE_CODES: ReadonlySet<string> = new Set(
   PROVINCES.map((province) => province.code),
 );
 
+/** The US states with a French name of their own. */
+const TRANSLATED_STATES = [
+  "US_CA",
+  "US_DC",
+  "US_FL",
+  "US_GA",
+  "US_HI",
+  "US_LA",
+  "US_NC",
+  "US_ND",
+  "US_NM",
+  "US_PA",
+  "US_SC",
+  "US_SD",
+  "US_VA",
+  "US_WV",
+] as const satisfies readonly ProvincesKey[];
+
+const isTranslatedState = (
+  key: string,
+): key is (typeof TRANSLATED_STATES)[number] =>
+  (TRANSLATED_STATES as readonly string[]).includes(key);
+
 /** Whether a stored value is one of the thirteen Canadian codes. */
 export const isProvinceCode = (value: string): value is ProvinceCode =>
   PROVINCE_CODES.has(value);
@@ -166,12 +160,11 @@ export const isProvinceCode = (value: string): value is ProvinceCode =>
 /**
  * A stored code as the reader's language says it.
  *
- * The bilingual twin of regionName above, and the only function that decides
- * what a region is called on a public page.
+ * The only function that decides what a region is called.
  *
- * Canadian codes come from the catalogue. Everything else falls back to
- * regionName, which covers the two other shapes this field takes: a US state,
- * enumerated but English-only (platform gap G19), and the free text a profile
+ * Canadian codes come from the catalogue. Everything else falls back to the
+ * region list, which covers the two other shapes this field takes: a US state
+ * whose name is the same in French, and the free text a profile
  * outside Canada and the US holds, where there is no code to look up and the
  * stored string is already what the member typed. One call handles all three,
  * so a surface cannot be written for one shape and break on another.
@@ -188,7 +181,9 @@ export function localizedRegionName(
 ): string {
   if (!code) return "";
   if (country === CANADA && isProvinceCode(code)) return t(code);
-  return regionName(country, code);
+  const key = `US_${code}`;
+  if (country === UNITED_STATES && isTranslatedState(key)) return t(key);
+  return regionsFor(country).find((r) => r.code === code)?.name ?? code;
 }
 
 /**
@@ -211,8 +206,7 @@ export function localizedRegionName(
  * depend on which.
  *
  * Mapped before it is sorted: regionsFor hands back the module's own array,
- * and sorting that in place would reorder it for every later caller, the
- * English-only ones included.
+ * and sorting that in place would reorder it for every later caller.
  */
 export function localizedRegionOptions(
   country: string | undefined,

@@ -62,6 +62,7 @@ export type ProfileUpdate = Partial<
   Pick<
     UserProfile,
     | "full_name"
+    | "locale"
     | "bio"
     | "phone_number"
     | "city"

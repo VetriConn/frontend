@@ -1,11 +1,15 @@
 import type { Metadata } from "next";
+import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 import AcceptCompanyInvite from "@/components/pages/companies/AcceptCompanyInvite";
 
-export const metadata: Metadata = {
-  title: "Accept Company Invite",
-  robots: { index: false, follow: false },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("App.companies.meta");
+  return {
+    title: t("acceptInvite"),
+    robots: { index: false, follow: false },
+  };
+}
 
 /**
  * Destination for company hiring-team invite emails, which link here as

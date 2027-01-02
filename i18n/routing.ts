@@ -51,6 +51,9 @@ export const localeShortNames: Record<Locale, string> = {
   fr: "FR",
 };
 
+/** Where the choice is kept: next-intl's own cookie, read by both trees. */
+export const LOCALE_COOKIE = "NEXT_LOCALE";
+
 export const routing = defineRouting({
   locales,
   defaultLocale,
@@ -67,4 +70,5 @@ export const routing = defineRouting({
    * the choice survives navigation even when a link omits the prefix.
    */
   localeDetection: true,
+  localeCookie: { name: LOCALE_COOKIE, maxAge: 60 * 60 * 24 * 365 },
 });

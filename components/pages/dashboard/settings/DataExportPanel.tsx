@@ -6,12 +6,14 @@ import {
   HiOutlineArrowDownTray,
   HiOutlineExclamationTriangle,
 } from "react-icons/hi2";
+import { useFormatter, useTranslations } from "next-intl";
 import {
   requestDataExport,
   getDataExportStatus,
   dataExportDownloadUrl,
   type DataExportRecord,
 } from "@/lib/api";
+import { errorSentence } from "@/lib/api/client";
 import { useToaster } from "@/components/ui/Toaster";
 
 /**
@@ -33,27 +35,35 @@ const POLL_CEILING_MS = 15 * 60 * 1000;
 
 const IN_PROGRESS: DataExportRecord["status"][] = ["requested", "building"];
 
-const formatBytes = (bytes?: number): string => {
-  if (!bytes) return "";
-  const units = ["B", "KB", "MB", "GB"];
-  const order = Math.min(
-    units.length - 1,
-    Math.floor(Math.log(bytes) / Math.log(1024)),
-  );
-  return `${(bytes / 1024 ** order).toFixed(order ? 1 : 0)} ${units[order]}`;
-};
-
-const formatDate = (value?: string): string =>
-  value
-    ? new Date(value).toLocaleDateString(undefined, {
-        year: "numeric",
-        month: "long",
-        day: "numeric",
-      })
-    : "";
+const SIZE_UNITS = ["bytes", "kilobytes", "megabytes", "gigabytes"] as const;
 
 export default function DataExportPanel() {
+  const t = useTranslations("App.settings");
+  const format = useFormatter();
   const { showToast } = useToaster();
+
+  const formatBytes = (bytes?: number): string => {
+    if (!bytes) return "";
+    const order = Math.min(
+      SIZE_UNITS.length - 1,
+      Math.floor(Math.log(bytes) / Math.log(1024)),
+    );
+    const digits = order ? 1 : 0;
+    const value = format.number(bytes / 1024 ** order, {
+      minimumFractionDigits: digits,
+      maximumFractionDigits: digits,
+      useGrouping: false,
+    });
+    return t(`dataExport.sizes.${SIZE_UNITS[order]}`, { value });
+  };
+
+  const formatDate = (value: string): string =>
+    format.dateTime(new Date(value), {
+      year: "numeric",
+      month: "long",
+      day: "numeric",
+    });
+
   const [record, setRecord] = useState<DataExportRecord | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isRequesting, setIsRequesting] = useState(false);
@@ -128,17 +138,15 @@ export default function DataExportPanel() {
       setRecord(response.data);
       showToast({
         type: "success",
-        title: "Archive requested",
+        title: t("dataExport.requestedTitle"),
         description: response.message,
       });
     } catch (err) {
       showToast({
         type: "error",
-        title: "Couldn't request your archive",
-        description:
-          err instanceof Error
-            ? err.message
-            : "Something went wrong. Please try again.",
+        title: t("dataExport.requestFailedTitle"),
+        description: errorSentence(err, t("dataExport.requestFailedBody"),
+        ),
       });
     } finally {
       setIsRequesting(false);
@@ -163,13 +171,10 @@ export default function DataExportPanel() {
 
       <div className="min-w-0 flex-1">
         <h4 className="text-sm font-semibold text-gray-900 mb-1">
-          Download Your Data
+          {t("dataExport.heading")}
         </h4>
         <p className="text-sm text-gray-600 leading-relaxed mb-3">
-          A complete archive of your account. It covers your profile, applications, postings,
-          messages, uploaded files and account activity, with an offline page
-          for reading it. It contains other people&apos;s messages and
-          applications as well as your own, so keep it somewhere private.
+          {t("dataExport.body")}
         </p>
 
         {isLoading ? (
@@ -180,11 +185,10 @@ export default function DataExportPanel() {
               <div className="mb-3 rounded-lg border border-gray-200 bg-gray-50 px-4 py-3">
                 <p className="flex items-center gap-2 text-sm font-medium text-gray-700">
                   <span className="w-4 h-4 border-2 border-gray-300 border-t-gray-600 rounded-full animate-spin" />
-                  Putting your archive together
+                  {t("dataExport.buildingTitle")}
                 </p>
                 <p className="mt-1 text-xs text-gray-500">
-                  This usually takes a few minutes. We&apos;ll email you when
-                  it&apos;s ready. You don&apos;t need to stay on this page.
+                  {t("dataExport.buildingBody")}
                 </p>
               </div>
             )}
@@ -192,13 +196,15 @@ export default function DataExportPanel() {
             {ready && (
               <div className="mb-3 rounded-lg border border-emerald-200 bg-emerald-50/60 px-4 py-3">
                 <p className="text-sm font-medium text-emerald-900">
-                  Your archive is ready
+                  {t("dataExport.readyTitle")}
                 </p>
                 <p className="mt-1 text-xs text-emerald-800">
                   {[
                     formatBytes(record?.size_bytes),
                     record?.expires_at
-                      ? `available until ${formatDate(record.expires_at)}`
+                      ? t("dataExport.availableUntil", {
+                          date: formatDate(record.expires_at),
+                        })
                       : "",
                   ]
                     .filter(Boolean)
@@ -208,10 +214,9 @@ export default function DataExportPanel() {
                   <p className="mt-2 flex items-start gap-1.5 text-xs text-amber-800">
                     <HiOutlineExclamationTriangle className="w-4 h-4 shrink-0 mt-px" />
                     <span>
-                      {record.omitted_count}{" "}
-                      {record.omitted_count === 1 ? "file" : "files"} could
-                      not be included. The archive&apos;s README lists which,
-                      and why.
+                      {t("dataExport.omitted", {
+                        count: record.omitted_count ?? 0,
+                      })}
                     </span>
                   </p>
                 )}
@@ -221,19 +226,17 @@ export default function DataExportPanel() {
             {status === "failed" && (
               <div className="mb-3 rounded-lg border border-red-200 bg-red-50/60 px-4 py-3">
                 <p className="text-sm font-medium text-red-900">
-                  We couldn&apos;t build your archive
+                  {t("dataExport.failedTitle")}
                 </p>
                 <p className="mt-1 text-xs text-red-800">
-                  Your data is untouched. This was a problem on our side.
-                  Try again, and contact support if it fails twice.
+                  {t("dataExport.failedBody")}
                 </p>
               </div>
             )}
 
             {status === "expired" && (
               <p className="mb-3 text-sm text-gray-500">
-                Your last archive has expired and been deleted. Request a new
-                one whenever you need it.
+                {t("dataExport.expired")}
               </p>
             )}
 
@@ -247,7 +250,7 @@ export default function DataExportPanel() {
                   className="inline-flex items-center gap-2 px-4 py-2.5 bg-primary text-white font-semibold text-sm rounded-lg hover:bg-primary-hover transition-colors"
                 >
                   <HiOutlineArrowDownTray className="w-4 h-4" />
-                  Download archive
+                  {t("dataExport.download")}
                 </a>
               )}
 
@@ -259,14 +262,14 @@ export default function DataExportPanel() {
                 {isRequesting ? (
                   <>
                     <span className="w-4 h-4 border-2 border-gray-300 border-t-gray-600 rounded-full animate-spin" />
-                    Requesting…
+                    {t("dataExport.requesting")}
                   </>
                 ) : ready ? (
-                  "Request a new one"
+                  t("dataExport.requestNew")
                 ) : status === "failed" ? (
-                  "Try again"
+                  t("dataExport.tryAgain")
                 ) : (
-                  "Request your archive"
+                  t("dataExport.request")
                 )}
               </button>
             </div>

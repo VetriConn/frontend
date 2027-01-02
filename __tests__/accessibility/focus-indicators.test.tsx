@@ -8,7 +8,7 @@
  * Task: 23.1 Verify focus indicators at all breakpoints
  */
 
-import { render, screen } from '@testing-library/react';
+import { renderWithIntl as render, screen } from "@/test-utils/renderWithIntl";
 import '@testing-library/jest-dom';
 import { Button } from '@/components/ui/Button';
 import { EditDialog } from '@/components/ui/EditDialog';

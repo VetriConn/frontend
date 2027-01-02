@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { companyIndustryLabel } from "@/lib/company-fields";
+import { localizedCompanyIndustryLabel } from "@/lib/company-fields";
+import { useFormatter, useTranslations } from "next-intl";
 import { useSearchParams } from "next/navigation";
 import {
   HiOutlineBuildingOffice2,
@@ -44,18 +45,18 @@ import KebabMenu, { type KebabAction } from "./KebabMenu";
 import DetailDrawer from "./DetailDrawer";
 import CompanyDetail from "./CompanyDetail";
 import StepUpDialog, { type StepUpCreds } from "./StepUpDialog";
-import type { StepUpRefusal } from "./StepUpFields";
-import { applyCompanyStanding, companyStandingError } from "./companyStanding";
+import { stepUpRefusal as refusalFor, type StepUpRefusal } from "./StepUpFields";
+import { applyCompanyStanding } from "./companyStanding";
 import ConfirmDialog from "./ConfirmDialog";
-import { REJECT_COMPANY_CONFIRM } from "./confirmCopy";
-import { formatDate } from "@/lib/date-utils";
+import { useConfirmCopy } from "./confirmCopy";
+import { localizedDay } from "@/lib/date-utils";
 
-const FILTERS: { value: CompanyStatus | "all"; label: string }[] = [
-  { value: "all", label: "All" },
-  { value: "pending", label: "Pending" },
-  { value: "approved", label: "Approved" },
-  { value: "rejected", label: "Rejected" },
-  { value: "suspended", label: "Suspended" },
+const FILTERS: readonly (CompanyStatus | "all")[] = [
+  "all",
+  "pending",
+  "approved",
+  "rejected",
+  "suspended",
 ];
 
 const STATUS_TONE: Record<CompanyStatus, "amber" | "emerald" | "rose" | "gray"> =
@@ -67,6 +68,10 @@ const STATUS_TONE: Record<CompanyStatus, "amber" | "emerald" | "rose" | "gray"> 
   };
 
 const CompanyReviewQueue = () => {
+  const t = useTranslations("Admin.moderation.companies");
+  const tVocabulary = useTranslations("App.companies.vocabulary");
+  const confirm = useConfirmCopy();
+  const format = useFormatter();
   const searchParams = useSearchParams();
   // One page for every company; standing is a filter, not a separate route.
   const [status, setStatus] = useState<CompanyStatus | "all">("all");
@@ -108,12 +113,12 @@ const CompanyReviewQueue = () => {
     setBusyId(company._id);
     try {
       await adminApproveCompany(company._id);
-      showToast({ type: "success", title: "Company approved" });
+      showToast({ type: "success", title: t("approved") });
       refresh();
     } catch (err) {
       showToast({
         type: "error",
-        title: "Couldn't approve company",
+        title: t("approveFailed"),
         description: err instanceof Error ? err.message : undefined,
       });
     } finally {
@@ -126,13 +131,13 @@ const CompanyReviewQueue = () => {
     setRejectBusy(true);
     try {
       await adminRejectCompany(rejecting._id, reason.trim());
-      showToast({ type: "success", title: "Company rejected" });
+      showToast({ type: "success", title: t("rejected") });
       setRejecting(null);
       refresh();
     } catch (err) {
       showToast({
         type: "error",
-        title: "Couldn't reject company",
+        title: t("rejectFailed"),
         description: err instanceof Error ? err.message : undefined,
       });
     } finally {
@@ -155,7 +160,7 @@ const CompanyReviewQueue = () => {
       await applyCompanyStanding(company._id, action, creds);
       showToast({
         type: "success",
-        title: action === "suspend" ? "Company suspended" : "Company reinstated",
+        title: action === "suspend" ? t("suspended") : t("reinstated"),
       });
       setStepUp(null);
       refresh();
@@ -163,7 +168,7 @@ const CompanyReviewQueue = () => {
       // In the dialog, beside the fields, and the dialog stays open: the
       // usual cause is a mistyped password or a code that was already used,
       // and the admin's reason is still typed.
-      setStepUpRefusal(companyStandingError(caught));
+      setStepUpRefusal(refusalFor(caught, t("standingFailed")));
     } finally {
       setStepUpBusy(false);
     }
@@ -172,34 +177,34 @@ const CompanyReviewQueue = () => {
   const rowActions = (company: Company): KebabAction[] => {
     const actions: KebabAction[] = [
       {
-        label: "View details",
+        label: t("viewDetails"),
         icon: HiOutlineEye,
         onClick: () => setDrawerId(company._id),
       },
     ];
     if (company.status === "pending") {
       actions.push({
-        label: "Approve",
+        label: t("approve"),
         icon: HiOutlineCheck,
         onClick: () => handleApprove(company),
         disabled: busyId === company._id,
       });
       actions.push({
-        label: "Reject",
+        label: t("reject"),
         icon: HiOutlineXMark,
         danger: true,
         onClick: () => setRejecting(company),
       });
     } else if (company.status === "approved") {
       actions.push({
-        label: "Suspend",
+        label: t("suspend"),
         icon: HiOutlinePauseCircle,
         danger: true,
         onClick: () => setStepUp({ company, action: "suspend" }),
       });
     } else if (company.status === "suspended") {
       actions.push({
-        label: "Reinstate",
+        label: t("reinstate"),
         icon: HiOutlinePlayCircle,
         onClick: () => setStepUp({ company, action: "reinstate" }),
       });
@@ -210,33 +215,33 @@ const CompanyReviewQueue = () => {
   return (
     <div className="max-w-7xl mx-auto space-y-6">
       <AdminPageHeader
-        title="Companies"
-        description="Vet company applications and manage organisations that post jobs"
+        title={t("title")}
+        description={t("description")}
       />
 
       {/* Summary cards */}
       <AdminStatRow>
         <AdminStatCard
           icon={HiOutlineClock}
-          label="Pending"
+          label={t("stats.pending")}
           value={counts?.pending ?? "-"}
           tone="amber"
         />
         <AdminStatCard
           icon={HiOutlineCheckCircle}
-          label="Approved"
+          label={t("stats.approved")}
           value={counts?.approved ?? "-"}
           tone="emerald"
         />
         <AdminStatCard
           icon={HiOutlinePauseCircle}
-          label="Suspended"
+          label={t("stats.suspended")}
           value={counts?.suspended ?? "-"}
           tone="gray"
         />
         <AdminStatCard
           icon={HiOutlineBuildingOffice2}
-          label="Total"
+          label={t("stats.total")}
           value={counts?.total ?? "-"}
           tone="indigo"
         />
@@ -244,27 +249,30 @@ const CompanyReviewQueue = () => {
 
       {/* Status filter */}
       <AdminFilterTabs
-        label="Company status"
+        label={t("tabsLabel")}
         value={status}
         onChange={(next) => {
           setStatus(next);
           setPage(1);
         }}
-        tabs={FILTERS.map((f) => ({
-          ...f,
-          count: f.value === "all" ? counts?.total : counts?.[f.value],
+        tabs={FILTERS.map((value) => ({
+          value,
+          label: t(`tabs.${value}`),
+          count: value === "all" ? counts?.total : counts?.[value],
         }))}
       />
 
       <AdminTablePanel>
         <AdminTable>
           <AdminTableHead>
-            <AdminTableTh>Company</AdminTableTh>
-            <AdminTableTh>Industry</AdminTableTh>
-            <AdminTableTh>Location</AdminTableTh>
-            <AdminTableTh>Status</AdminTableTh>
-            <AdminTableTh>Submitted</AdminTableTh>
-            <AdminTableTh align="right">Actions</AdminTableTh>
+            <AdminTableTh>{t("columns.company")}</AdminTableTh>
+            <AdminTableTh>{t("columns.industry")}</AdminTableTh>
+            <AdminTableTh>{t("columns.location")}</AdminTableTh>
+            <AdminTableTh>{t("columns.status")}</AdminTableTh>
+            <AdminTableTh>{t("columns.submitted")}</AdminTableTh>
+            <AdminTableTh align="right">
+              {t("columns.actions")}
+            </AdminTableTh>
           </AdminTableHead>
           <AdminTableBody>
             {isLoading
@@ -296,7 +304,8 @@ const CompanyReviewQueue = () => {
                       </div>
                     </AdminTableTd>
                     <AdminTableTd className="text-gray-600">
-                      {companyIndustryLabel(company.industry) || "-"}
+                      {localizedCompanyIndustryLabel(tVocabulary, company.industry) ||
+                        "-"}
                     </AdminTableTd>
                     <AdminTableTd className="text-gray-600">
                       {[company.city, company.country]
@@ -305,11 +314,11 @@ const CompanyReviewQueue = () => {
                     </AdminTableTd>
                     <AdminTableTd>
                       <StatusPill tone={STATUS_TONE[company.status]}>
-                        {company.status}
+                        {t(`status.${company.status}`)}
                       </StatusPill>
                     </AdminTableTd>
                     <AdminTableTd className="text-gray-600 tabular-nums">
-                      {formatDate(company.createdAt)}
+                      {localizedDay(format.dateTime, company.createdAt) || "-"}
                     </AdminTableTd>
                     <AdminTableTd align="right">
                       <KebabMenu actions={rowActions(company)} />
@@ -320,15 +329,13 @@ const CompanyReviewQueue = () => {
         </AdminTable>
 
         {!isLoading && isError && (
-          <AdminLoadError what="companies" onRetry={() => mutate()} />
+          <AdminLoadError what={t("what")} onRetry={() => mutate()} />
         )}
         {!isLoading && !isError && companies.length === 0 && (
           <AdminEmptyState
-            title="No companies"
+            title={t("emptyTitle")}
             description={
-              status === "all"
-                ? "No companies have applied yet."
-                : `No ${status} companies.`
+              status === "all" ? t("emptyAll") : t(`emptyByStatus.${status}`)
             }
             icon={HiOutlineBuildingOffice2}
           />
@@ -340,7 +347,7 @@ const CompanyReviewQueue = () => {
       {/* Detail drawer */}
       <DetailDrawer
         open={!!drawerId}
-        title="Company details"
+        title={t("drawerTitle")}
         onClose={() => setDrawerId(null)}
       >
         {drawerId && <CompanyDetail companyId={drawerId} onChanged={refresh} />}
@@ -348,7 +355,7 @@ const CompanyReviewQueue = () => {
 
       {/* Reject dialog */}
       <ConfirmDialog
-        {...REJECT_COMPANY_CONFIRM}
+        {...confirm.rejectCompany}
         open={!!rejecting}
         subject={rejecting?.name}
         busy={rejectBusy}
@@ -362,15 +369,17 @@ const CompanyReviewQueue = () => {
           open
           title={
             stepUp.action === "suspend"
-              ? "Suspend this company?"
-              : "Reinstate this company?"
+              ? t("suspendTitle")
+              : t("reinstateTitle")
           }
           description={
             stepUp.action === "suspend"
-              ? `${stepUp.company.name} will stop being able to post jobs.`
-              : `${stepUp.company.name} can post jobs again.`
+              ? t("suspendDescription", { name: stepUp.company.name })
+              : t("reinstateDescription", { name: stepUp.company.name })
           }
-          confirmLabel={stepUp.action === "suspend" ? "Suspend" : "Reinstate"}
+          confirmLabel={
+            stepUp.action === "suspend" ? t("suspend") : t("reinstate")
+          }
           // Every action behind a step-up prompt is high risk by
           // definition, including the reversals. Reinstating used to record
           // nothing, so the trail could say why an account was suspended and

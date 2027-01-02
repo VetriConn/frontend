@@ -1,12 +1,14 @@
 "use client";
 
 import Link from "next/link";
+import { useFormatter, useTranslations } from "next-intl";
 import { ListLoadError } from "@/components/ui/ListLoadError";
 import { useState, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import useSWR from "swr";
 import { deletePosting, getMyPostings, updatePosting } from "@/lib/api";
 import { ApiError } from "@/lib/api/client";
+import { EmptyResponseError } from "@/lib/api/postings";
 import { useToaster } from "@/components/ui/Toaster";
 import { AuthGuard } from "@/components/auth/AuthGuard";
 import { useModalFocus } from "@/hooks/useModalFocus";
@@ -25,12 +27,15 @@ import {
   HiOutlineChevronLeft,
   HiOutlineChevronRight,
 } from "react-icons/hi2";
-import { formatDate } from "@/lib/date-utils";
+import { localizedDay } from "@/lib/date-utils";
 import { PANEL_SURFACE } from "@/components/ui/panelStyles";
 
 // ─── Page Component ──────────────────────────────────────────────────────────
 
 export default function ManageJobsPage() {
+  const t = useTranslations("App.postings.list");
+  const tErrors = useTranslations("App.postings.errors");
+  const format = useFormatter();
   const { showToast } = useToaster();
   const router = useRouter();
   const [busyJobId, setBusyJobId] = useState<string | null>(null);
@@ -76,18 +81,26 @@ export default function ManageJobsPage() {
       await mutate();
       showToast({
         type: "success",
-        title:
-          nextStatus === "published" ? "Job published" : "Job moved to draft",
-        description: "Job status updated successfully",
+        title: t(
+          nextStatus === "published"
+            ? "toasts.published"
+            : "toasts.movedToDraft",
+        ),
+        description: t("toasts.statusUpdated"),
       });
     } catch (err) {
       // A draft can be short of something a published job needs. The server
       // names it, under a message that only says "Validation failed".
       const [refused] = err instanceof ApiError ? err.fieldErrors : [];
-      const message = err instanceof Error ? err.message : "Couldn't update job";
+      const message =
+        err instanceof EmptyResponseError
+          ? tErrors(err.code)
+          : err instanceof Error
+            ? err.message
+            : t("toasts.updateFailedBody");
       showToast({
         type: "error",
-        title: "Update failed",
+        title: t("toasts.updateFailed"),
         description: refused?.message ?? message,
       });
     } finally {
@@ -109,14 +122,15 @@ export default function ManageJobsPage() {
       await mutate();
       showToast({
         type: "success",
-        title: "Posting deleted",
-        description: "Applicants with open applications have been notified.",
+        title: t("toasts.deleted"),
+        description: t("toasts.deletedBody"),
       });
     } catch (err) {
       showToast({
         type: "error",
-        title: "Delete failed",
-        description: err instanceof Error ? err.message : "Couldn't delete job",
+        title: t("toasts.deleteFailed"),
+        description:
+          err instanceof Error ? err.message : t("toasts.deleteFailedBody"),
       });
     } finally {
       setBusyJobId(null);
@@ -129,28 +143,25 @@ export default function ManageJobsPage() {
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
           <div>
             <h1 className="text-2xl font-bold text-gray-900 mb-1">
-              My Postings
+              {t("heading")}
             </h1>
-            <p className="text-gray-600">
-              You have {totalJobs} posting
-              {totalJobs !== 1 && "s"}.
-            </p>
+            <p className="text-gray-600">{t("count", { count: totalJobs })}</p>
           </div>
           <Link
             href="/dashboard/post-job"
             className="inline-flex items-center justify-center gap-2 bg-primary text-white px-5 py-2.5 rounded-lg font-medium hover:bg-primary-hover transition-colors shadow-sm shadow-primary/20"
           >
             <HiOutlinePlusCircle className="w-5 h-5" />
-            Post a Job
+            {t("postJob")}
           </Link>
         </div>
 
         {showLoadError ? (
-          <ListLoadError what="your postings" onRetry={() => mutate()} />
+          <ListLoadError what={t("loadErrorWhat")} onRetry={() => mutate()} />
         ) : isLoading ? (
           <div className="flex flex-col items-center justify-center py-20">
             <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-primary mb-4"></div>
-            <p className="text-sm text-gray-600 font-medium">Loading jobs...</p>
+            <p className="text-sm text-gray-600 font-medium">{t("loading")}</p>
           </div>
         ) : totalJobs > 0 ? (
           <>
@@ -160,19 +171,19 @@ export default function ManageJobsPage() {
                   <thead>
                     <tr className="bg-gray-50 border-b border-gray-200">
                       <th className="px-6 py-4 text-sm font-semibold text-gray-600 uppercase tracking-wider">
-                        Job Details
+                        {t("columns.details")}
                       </th>
                       <th className="px-6 py-4 text-sm font-semibold text-gray-600 uppercase tracking-wider">
-                        Status
+                        {t("columns.status")}
                       </th>
                       <th className="px-6 py-4 text-sm font-semibold text-gray-600 uppercase tracking-wider">
-                        Applicants
+                        {t("columns.applicants")}
                       </th>
                       <th className="px-6 py-4 text-sm font-semibold text-gray-600 uppercase tracking-wider">
-                        Date Posted
+                        {t("columns.datePosted")}
                       </th>
                       <th className="px-6 py-4 text-sm font-semibold text-gray-600 uppercase tracking-wider text-right">
-                        Actions
+                        {t("columns.actions")}
                       </th>
                     </tr>
                   </thead>
@@ -226,32 +237,32 @@ export default function ManageJobsPage() {
                             const badge =
                               job.status === "draft"
                                 ? {
-                                    label: "Draft",
+                                    label: t("status.draft"),
                                     cls: "bg-gray-100 text-gray-600",
                                   }
                                 : moderation === "rejected"
                                   ? {
-                                      label: "Rejected",
+                                      label: t("status.rejected"),
                                       cls: "bg-rose-50 text-rose-700",
                                     }
                                   : job.unpublished_reason === "expired"
                                     ? {
-                                        label: "Expired",
+                                        label: t("status.expired"),
                                         cls: "bg-gray-100 text-gray-600",
                                       }
                                     : job.unpublished_reason ===
                                         "company_suspended"
                                       ? {
-                                          label: "On hold",
+                                          label: t("status.onHold"),
                                           cls: "bg-amber-50 text-amber-700",
                                         }
                                       : moderation === "approved"
                                         ? {
-                                            label: "Published",
+                                            label: t("status.published"),
                                             cls: "bg-green-50 text-green-700",
                                           }
                                         : {
-                                            label: "Awaiting approval",
+                                            label: t("status.awaitingApproval"),
                                             cls: "bg-yellow-50 text-yellow-700",
                                           };
                             return (
@@ -265,8 +276,9 @@ export default function ManageJobsPage() {
                           {job.moderation_status === "rejected" &&
                             job.rejection_reason && (
                               <p className="mt-1.5 max-w-[16rem] text-sm text-rose-700">
-                                {job.rejection_reason} Edit the job to fix this
-                                and resubmit it for review.
+                                {t("rejectionNext", {
+                                  reason: job.rejection_reason,
+                                })}
                               </p>
                             )}
                         </td>
@@ -279,7 +291,7 @@ export default function ManageJobsPage() {
                         <td className="px-6 py-4 text-sm text-gray-600">
                           <div className="flex items-center gap-2">
                             <HiOutlineCalendar className="w-4 h-4 text-gray-400" />
-                            {formatDate(job.createdAt)}
+                            {localizedDay(format.dateTime, job.createdAt) || "-"}
                           </div>
                         </td>
                         <td className="px-6 py-4 text-right">
@@ -290,10 +302,10 @@ export default function ManageJobsPage() {
                               near-identical glyphs meant "publish". Named
                               items in a menu say what they do. */}
                           <KebabMenu
-                            label={`Actions for ${job.role}`}
+                            label={t("actionsFor", { role: job.role })}
                             actions={[
                               {
-                                label: "Edit posting",
+                                label: t("actions.edit"),
                                 icon: HiOutlinePencilSquare,
                                 onClick: () =>
                                   router.push(
@@ -301,27 +313,27 @@ export default function ManageJobsPage() {
                                   ),
                               },
                               {
-                                label: "View public posting",
+                                label: t("actions.view"),
                                 icon: HiOutlineArrowTopRightOnSquare,
                                 onClick: () => router.push(`/jobs/${job._id}`),
                               },
                               job.status === "published"
                                 ? {
-                                    label: "Move to drafts",
+                                    label: t("actions.moveToDrafts"),
                                     icon: HiOutlineEyeSlash,
                                     disabled: busyJobId === job._id,
                                     onClick: () =>
                                       handleToggleStatus(job._id, "draft"),
                                   }
                                 : {
-                                    label: "Publish posting",
+                                    label: t("actions.publish"),
                                     icon: HiOutlineEye,
                                     disabled: busyJobId === job._id,
                                     onClick: () =>
                                       handleToggleStatus(job._id, "published"),
                                   },
                               {
-                                label: "Delete posting",
+                                label: t("actions.delete"),
                                 icon: HiOutlineTrash,
                                 danger: true,
                                 disabled: busyJobId === job._id,
@@ -342,7 +354,7 @@ export default function ManageJobsPage() {
             {totalPages > 1 && (
               <div className="mt-6 flex items-center justify-between">
                 <p className="text-sm text-gray-600 font-medium">
-                  Showing page {page} of {totalPages}
+                  {t("page", { page, total: totalPages })}
                 </p>
                 <div className="flex items-center gap-2">
                   <button
@@ -373,18 +385,17 @@ export default function ManageJobsPage() {
               <HiOutlineBriefcase className="w-8 h-8 text-gray-300" />
             </div>
             <h3 className="text-lg font-semibold text-gray-900 mb-2">
-              No postings yet
+              {t("emptyTitle")}
             </h3>
             <p className="text-sm text-gray-600 max-w-sm mx-auto mb-8">
-              Post your first job opening to start receiving applications from
-              qualified candidates.
+              {t("emptyBody")}
             </p>
             <Link
               href="/dashboard/post-job"
               className="inline-flex items-center gap-2 bg-primary text-white px-6 py-3 rounded-lg font-medium hover:bg-primary-hover transition-colors"
             >
               <HiOutlinePlusCircle className="w-5 h-5" />
-              Post a Job
+              {t("postJob")}
             </Link>
           </div>
         )}
@@ -420,6 +431,7 @@ function DeletePostingDialog({
   onCancel: () => void;
   onConfirm: () => Promise<void>;
 }) {
+  const t = useTranslations("App.postings.list.deleteDialog");
   const panelRef = useModalFocus(true, onCancel, { closeDisabled: busy });
   return (
     <div
@@ -437,12 +449,10 @@ function DeletePostingDialog({
           id="delete-posting-title"
           className="text-lg font-semibold text-gray-900"
         >
-          Delete this posting?
+          {t("title")}
         </h2>
         <p className="mt-2 text-gray-600">
-          &ldquo;{role}&rdquo; will be removed permanently. Anyone with an open
-          application will be told the listing is gone. This can&apos;t be
-          undone.
+          {t("body", { role })}
         </p>
         <div className="mt-6 flex items-center justify-end gap-2">
           <button
@@ -451,7 +461,7 @@ function DeletePostingDialog({
             disabled={busy}
             className="px-4 py-2.5 min-h-[44px] rounded-lg text-sm font-semibold text-gray-700 hover:bg-gray-100 disabled:opacity-50"
           >
-            Cancel
+            {t("cancel")}
           </button>
           <button
             type="button"
@@ -459,7 +469,7 @@ function DeletePostingDialog({
             disabled={busy}
             className="px-4 py-2.5 min-h-[44px] rounded-lg text-sm font-semibold text-white bg-rose-600 hover:bg-rose-700 disabled:opacity-50"
           >
-            {busy ? "Deleting…" : "Delete posting"}
+            {busy ? t("deleting") : t("confirm")}
           </button>
         </div>
       </div>

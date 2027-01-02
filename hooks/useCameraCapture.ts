@@ -17,6 +17,15 @@ import { JPEG_QUALITY } from "@/lib/image/imageEdit";
  * are fixed in capture().
  */
 
+export type CameraError =
+  | "blocked"
+  | "notFound"
+  | "inUse"
+  | "failed"
+  | "unavailable"
+  | "starting"
+  | "capture";
+
 /**
  * facingMode is fixed rather than a parameter: the one caller that offers the
  * camera is the profile photo, where the subject is the person holding the
@@ -58,17 +67,17 @@ function rejectionName(cause: unknown): string {
  * camera is held by a video call in another window, into browser settings to
  * hunt for a permission they already granted.
  */
-function startFailureMessage(cause: unknown): string {
+function startFailureCode(cause: unknown): CameraError {
   switch (rejectionName(cause)) {
     case "NotAllowedError":
     case "SecurityError":
-      return "Your browser is blocking the camera. Allow camera access for this site, then try again.";
+      return "blocked";
     case "NotFoundError":
-      return "No camera was found on this device. You can choose a photo from your files instead.";
+      return "notFound";
     case "NotReadableError":
-      return "Another app is using your camera. Close it, then try again.";
+      return "inUse";
     default:
-      return "The camera could not be started. You can choose a photo from your files instead.";
+      return "failed";
   }
 }
 
@@ -97,7 +106,8 @@ function shouldMirror(stream: MediaStream | null): boolean {
 interface UseCameraCaptureResult {
   videoRef: React.RefObject<HTMLVideoElement | null>;
   isActive: boolean;
-  error: string | null;
+  /** A key under App.profile.camera. */
+  error: CameraError | null;
   start: () => Promise<void>;
   /** Idempotent. Called on capture, on back, on close and on unmount. */
   stop: () => void;
@@ -115,7 +125,7 @@ export function useCameraCapture(): UseCameraCaptureResult {
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const [isActive, setIsActive] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<CameraError | null>(null);
 
   const stop = useCallback(() => {
     const stream = streamRef.current;
@@ -143,9 +153,7 @@ export function useCameraCapture(): UseCameraCaptureResult {
     if (!navigator.mediaDevices?.getUserMedia) {
       // Absent on plain http and inside some in-app browsers, so this is not
       // a failure the person can fix by granting anything.
-      setError(
-        "This browser cannot open the camera on this page. You can choose a photo from your files instead.",
-      );
+      setError("unavailable");
       return;
     }
 
@@ -154,7 +162,7 @@ export function useCameraCapture(): UseCameraCaptureResult {
         await navigator.mediaDevices.getUserMedia(CAMERA_CONSTRAINTS);
       setIsActive(true);
     } catch (cause) {
-      setError(startFailureMessage(cause));
+      setError(startFailureCode(cause));
     }
   }, [stop]);
 
@@ -176,9 +184,7 @@ export function useCameraCapture(): UseCameraCaptureResult {
     // videoWidth is 0 until the first frame arrives. Pressing Capture in that
     // gap used to return silently, which reads as a dead button.
     if (!video || video.videoWidth === 0 || video.videoHeight === 0) {
-      setError(
-        "The camera is still starting. Give it a moment, then try again.",
-      );
+      setError("starting");
       return null;
     }
 
@@ -195,7 +201,7 @@ export function useCameraCapture(): UseCameraCaptureResult {
     canvas.height = side;
     const ctx = canvas.getContext("2d");
     if (!ctx) {
-      setError("The photo could not be taken. Try again.");
+      setError("capture");
       return null;
     }
 
@@ -219,7 +225,7 @@ export function useCameraCapture(): UseCameraCaptureResult {
       canvas.toBlob(resolve, "image/jpeg", JPEG_QUALITY);
     });
     if (!blob) {
-      setError("The photo could not be taken. Try again.");
+      setError("capture");
       return null;
     }
 

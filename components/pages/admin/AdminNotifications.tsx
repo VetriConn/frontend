@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import clsx from "clsx";
+import { useTranslations } from "next-intl";
 import {
   HiOutlineBell,
   HiOutlineBriefcase,
@@ -18,7 +19,7 @@ import {
 } from "@/hooks/useAdminNotifications";
 import { AdminPageHeader } from "./AdminTablePanel";
 import { useToaster } from "@/components/ui/Toaster";
-import { formatRelativeTime } from "@/lib/date-utils";
+import { useRelativeTime } from "@/components/dashboard/useRelativeTime";
 import { ADMIN_PANEL_SURFACE } from "@/components/ui/panelStyles";
 
 const ICONS: Record<
@@ -74,6 +75,8 @@ const NotificationRow = ({
   n: AdminNotification;
   onMarkRead: (id: string) => void;
 }) => {
+  const t = useTranslations("Admin.content.notifications");
+  const relativeTime = useRelativeTime();
   const Icon = ICONS[n.type];
   const href = notificationHref(n.id);
 
@@ -98,7 +101,7 @@ const NotificationRow = ({
           {n.message}
         </p>
         <p className="text-xs text-gray-500 mt-0.5">
-          {formatRelativeTime(n.createdAt)}
+          {relativeTime(n.createdAt)}
         </p>
       </div>
     </>
@@ -133,8 +136,8 @@ const NotificationRow = ({
         <button
           onClick={() => onMarkRead(n.id)}
           className="shrink-0 inline-flex items-center justify-center w-2.5 h-2.5 rounded-full bg-primary"
-          aria-label="Mark as read"
-          title="Mark as read"
+          aria-label={t("markRead")}
+          title={t("markRead")}
         />
       )}
     </li>
@@ -142,6 +145,7 @@ const NotificationRow = ({
 };
 
 const AdminNotifications = () => {
+  const t = useTranslations("Admin.content.notifications");
   const { notifications, isLoading, mutate } = useAdminNotifications();
   const { showToast } = useToaster();
 
@@ -155,7 +159,7 @@ const AdminNotifications = () => {
         false,
       );
     } catch {
-      showToast({ type: "error", title: "Couldn't mark as read" });
+      showToast({ type: "error", title: t("toasts.markReadFailed") });
     }
   };
 
@@ -166,24 +170,24 @@ const AdminNotifications = () => {
         notifications.map((n) => ({ ...n, read: true })),
         false,
       );
-      showToast({ type: "success", title: "All caught up" });
+      showToast({ type: "success", title: t("toasts.allCaughtUp") });
     } catch {
-      showToast({ type: "error", title: "Couldn't update notifications" });
+      showToast({ type: "error", title: t("toasts.updateFailed") });
     }
   };
 
   return (
     <div className="max-w-4xl mx-auto space-y-6">
       <AdminPageHeader
-        title="Notifications"
-        description="Stay updated on platform activity"
+        title={t("title")}
+        description={t("description")}
         actions={
           unread.length > 0 ? (
             <button
               onClick={handleMarkAll}
               className="inline-flex items-center gap-2 bg-white text-gray-800 px-4 py-2.5 rounded-xl text-sm font-semibold border border-gray-200 hover:bg-gray-50 transition-colors"
             >
-              Mark all as read
+              {t("markAllRead")}
             </button>
           ) : undefined
         }
@@ -208,10 +212,10 @@ const AdminNotifications = () => {
               <HiOutlineBell className="w-6 h-6" />
             </div>
             <h2 className="text-base font-semibold text-gray-900">
-              You&apos;re all caught up
+              {t("emptyTitle")}
             </h2>
             <p className="mt-1 text-sm text-gray-500">
-              New platform activity will show up here.
+              {t("emptyBody")}
             </p>
           </div>
         ) : (

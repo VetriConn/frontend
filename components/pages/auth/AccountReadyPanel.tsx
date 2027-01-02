@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 import { HiArrowRight, HiCheckCircle } from "react-icons/hi2";
 import GreenCheckCircle from "@/public/images/green_check_circle.svg";
 
@@ -20,11 +21,7 @@ import GreenCheckCircle from "@/public/images/green_check_circle.svg";
  */
 
 /** What the account can do now. Deliberately modest. */
-const NEXT_STEPS = [
-  "Browse roles matched to your experience",
-  "Message the people hiring, directly",
-  "Build a profile that speaks for you",
-];
+const NEXT_STEPS = ["browse", "message", "profile"] as const;
 
 export function AccountReadyPanel({
   /**
@@ -38,6 +35,7 @@ export function AccountReadyPanel({
 }: {
   redirectAfter?: number;
 }) {
+  const t = useTranslations("App.settings.accountReady");
   const router = useRouter();
   const [firstName, setFirstName] = useState("");
   const [remaining, setRemaining] = useState(redirectAfter ?? 0);
@@ -79,22 +77,22 @@ export function AccountReadyPanel({
         {/* The first name was already being read out of session storage and
             then thrown away. Using it costs nothing and this is the one
             moment the greeting is worth something. */}
-        {firstName ? `You're all set, ${firstName}!` : "You're all set to get started!"}
+        {firstName ? t("titleNamed", { name: firstName }) : t("title")}
       </h1>
 
       <p className="text-gray-600 mb-6">
-        Your email is verified and your account is ready.
+        {t("body")}
       </p>
 
       {/* Neutral, not red. A red-tinted panel directly under a green tick
           reads as a warning and undercuts the thing the page exists to say. */}
       <div className="bg-gray-50 border border-gray-200 rounded-xl p-5 md:p-6 mb-6 text-left">
-        <h2 className="text-sm font-semibold text-gray-900 mb-3">You can now</h2>
+        <h2 className="text-sm font-semibold text-gray-900 mb-3">{t("nextHeading")}</h2>
         <ul className="flex flex-col gap-2.5">
           {NEXT_STEPS.map((step) => (
             <li key={step} className="flex items-start gap-3">
               <HiCheckCircle className="w-5 h-5 text-emerald-500 mt-px shrink-0" />
-              <span className="text-sm text-gray-700">{step}</span>
+              <span className="text-sm text-gray-700">{t(step)}</span>
             </li>
           ))}
         </ul>
@@ -106,13 +104,13 @@ export function AccountReadyPanel({
         href="/signin"
         className="w-full py-3 px-6 bg-primary hover:bg-primary-hover text-white font-semibold rounded-lg transition-colors no-underline inline-flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
       >
-        Sign in to your account
+        {t("signIn")}
         <HiArrowRight className="w-5 h-5" aria-hidden="true" />
       </Link>
 
       {redirectAfter ? (
         <p className="mt-4 text-sm text-gray-500" role="status">
-          Taking you there in {remaining} second{remaining === 1 ? "" : "s"}…
+          {t("countdown", { count: remaining })}
         </p>
       ) : null}
     </div>

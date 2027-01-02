@@ -7,7 +7,11 @@
  * could only be seen from the public job board.
  */
 
-import { render as rtlRender, screen, waitFor } from "@testing-library/react";
+import {
+  renderWithIntl as rtlRender,
+  screen,
+  waitFor,
+} from "@/test-utils/renderWithIntl";
 import { SWRConfig } from "swr";
 import userEvent from "@testing-library/user-event";
 import "@testing-library/jest-dom";

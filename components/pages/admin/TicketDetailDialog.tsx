@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import clsx from "clsx";
+import { useFormatter, useTranslations } from "next-intl";
 import { useModalFocus } from "@/hooks/useModalFocus";
 import {
   HiOutlineXMark,
@@ -12,15 +13,12 @@ import {
   type AdminTicket,
   type TicketStatus,
   type TicketPriority,
-  TICKET_TYPE_LABEL,
-  TICKET_STATUS_LABEL,
-  TICKET_PRIORITY_LABEL,
   replyToAdminTicket,
   resolveAdminTicket,
   closeAdminTicket,
 } from "@/hooks/useAdminSupport";
 import { useToaster } from "@/components/ui/Toaster";
-import { formatDate } from "@/lib/date-utils";
+import { localizedDay } from "@/lib/date-utils";
 import { PANEL_SURFACE } from "@/components/ui/panelStyles";
 
 // ─── Pill styles (match the rest of the admin shell) ────────────────────────
@@ -53,6 +51,10 @@ const TicketDetailDialog = ({
   onClose,
   onTicketChange,
 }: TicketDetailDialogProps) => {
+  const t = useTranslations("Admin.people.ticket");
+  const tCommon = useTranslations("Admin.people");
+  const format = useFormatter();
+  const day = (value: string) => localizedDay(format.dateTime, value) || "-";
   const { showToast } = useToaster();
   const [reply, setReply] = useState("");
   const [busy, setBusy] = useState<null | "reply" | "resolve" | "close">(null);
@@ -95,9 +97,9 @@ const TicketDetailDialog = ({
           behavior: "smooth",
         });
       }, 0);
-      showToast({ type: "success", title: "Reply sent" });
+      showToast({ type: "success", title: t("replySent") });
     } catch {
-      showToast({ type: "error", title: "Couldn't send reply" });
+      showToast({ type: "error", title: t("replyFailed") });
     } finally {
       setBusy(null);
     }
@@ -109,9 +111,9 @@ const TicketDetailDialog = ({
     try {
       await resolveAdminTicket(ticket.id);
       onTicketChange({ ...ticket, status: "resolved" });
-      showToast({ type: "success", title: "Marked as resolved" });
+      showToast({ type: "success", title: t("resolved") });
     } catch {
-      showToast({ type: "error", title: "Couldn't update ticket" });
+      showToast({ type: "error", title: t("updateFailed") });
     } finally {
       setBusy(null);
     }
@@ -123,9 +125,9 @@ const TicketDetailDialog = ({
     try {
       await closeAdminTicket(ticket.id);
       onTicketChange({ ...ticket, status: "closed" });
-      showToast({ type: "success", title: "Ticket closed" });
+      showToast({ type: "success", title: t("closed") });
     } catch {
-      showToast({ type: "error", title: "Couldn't close ticket" });
+      showToast({ type: "error", title: t("closeFailed") });
     } finally {
       setBusy(null);
     }
@@ -159,7 +161,7 @@ const TicketDetailDialog = ({
                   STATUS_TONE[ticket.status],
                 )}
               >
-                {TICKET_STATUS_LABEL[ticket.status]}
+                {t(`status.${ticket.status}`)}
               </span>
               <span
                 className={clsx(
@@ -167,7 +169,7 @@ const TicketDetailDialog = ({
                   PRIORITY_TONE[ticket.priority],
                 )}
               >
-                {TICKET_PRIORITY_LABEL[ticket.priority]}
+                {t(`priority.${ticket.priority}`)}
               </span>
             </div>
             <h2
@@ -180,7 +182,7 @@ const TicketDetailDialog = ({
           <button
             onClick={() => busy === null && onClose()}
             className="shrink-0 p-1.5 rounded-lg text-gray-400 hover:bg-gray-100 hover:text-gray-700 disabled:opacity-50"
-            aria-label="Close"
+            aria-label={tCommon("close")}
             disabled={busy !== null}
           >
             <HiOutlineXMark className="w-5 h-5" />
@@ -191,15 +193,15 @@ const TicketDetailDialog = ({
         <div className="flex-1 overflow-y-auto px-5 md:px-6 py-5 space-y-5">
           {/* Meta grid */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2 text-sm rounded-xl bg-gray-50 border border-gray-100 px-4 py-3">
-            <MetaRow label="Submitted by" value={ticket.submitter.name} />
-            <MetaRow label="Email" value={ticket.submitter.email} />
-            <MetaRow label="Type" value={TICKET_TYPE_LABEL[ticket.type]} />
-            <MetaRow label="Date" value={formatDate(ticket.createdAt)} />
+            <MetaRow label={t("submittedBy")} value={ticket.submitter.name} />
+            <MetaRow label={t("email")} value={ticket.submitter.email} />
+            <MetaRow label={t("typeLabel")} value={t(`type.${ticket.type}`)} />
+            <MetaRow label={t("date")} value={day(ticket.createdAt)} />
           </div>
 
           {/* Description */}
           <section>
-            <h3 className="text-sm font-semibold text-gray-900">Description</h3>
+            <h3 className="text-sm font-semibold text-gray-900">{t("description")}</h3>
             <div className={`${PANEL_SURFACE} mt-1.5 px-3.5 py-3 text-sm text-gray-700 leading-relaxed whitespace-pre-line`}>
               {ticket.description}
             </div>
@@ -207,11 +209,11 @@ const TicketDetailDialog = ({
 
           {/* Responses */}
           <section>
-            <h3 className="text-sm font-semibold text-gray-900">Responses</h3>
+            <h3 className="text-sm font-semibold text-gray-900">{t("responses")}</h3>
             <div ref={responsesRef} className="mt-1.5 space-y-2.5">
               {ticket.responses.length === 0 ? (
                 <p className="text-xs text-gray-500 italic">
-                  No responses yet.
+                  {t("noResponses")}
                 </p>
               ) : (
                 ticket.responses.map((r) => (
@@ -236,7 +238,7 @@ const TicketDetailDialog = ({
                         {r.authorName}
                       </span>
                       <span className="text-[0.6875rem] text-gray-500 tabular-nums">
-                        {formatDate(r.createdAt)}
+                        {day(r.createdAt)}
                       </span>
                     </div>
                     <p className="text-sm text-gray-700 leading-relaxed whitespace-pre-line">
@@ -251,12 +253,12 @@ const TicketDetailDialog = ({
           {/* Reply */}
           {!isClosed && (
             <section>
-              <h3 className="text-sm font-semibold text-gray-900">Reply</h3>
+              <h3 className="text-sm font-semibold text-gray-900">{t("reply")}</h3>
               <textarea
                 value={reply}
                 onChange={(e) => setReply(e.target.value)}
                 rows={4}
-                placeholder="Type your response…"
+                placeholder={t("replyPlaceholder")}
                 className="mt-1.5 w-full px-3.5 py-2.5 text-sm border border-rose-200 rounded-xl outline-none focus:border-primary focus:ring-2 focus:ring-primary/30 resize-none"
               />
             </section>
@@ -276,14 +278,14 @@ const TicketDetailDialog = ({
               className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-sm font-semibold border border-gray-200 bg-white text-gray-800 hover:bg-gray-100 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
             >
               <HiOutlineCheckCircle className="w-4 h-4 text-emerald-500" />
-              {busy === "resolve" ? "Saving…" : "Mark Resolved"}
+              {busy === "resolve" ? t("saving") : t("markResolved")}
             </button>
             <button
               onClick={handleClose}
               disabled={busy !== null || isClosed}
               className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-sm font-semibold bg-rose-600 text-white hover:bg-rose-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
             >
-              {busy === "close" ? "Closing…" : "Close Ticket"}
+              {busy === "close" ? t("closing") : t("closeTicket")}
             </button>
           </div>
           <button
@@ -292,7 +294,7 @@ const TicketDetailDialog = ({
             className="inline-flex items-center gap-2 bg-primary text-white px-4 py-2 rounded-lg text-sm font-semibold hover:bg-primary-hover transition-colors shadow-[0_8px_20px_-12px_rgba(229,62,62,0.7)] disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <HiOutlineChatBubbleLeftRight className="w-4 h-4" />
-            {busy === "reply" ? "Sending…" : "Send Reply"}
+            {busy === "reply" ? t("sending") : t("sendReply")}
           </button>
         </div>
       </div>
@@ -303,7 +305,7 @@ const TicketDetailDialog = ({
 const MetaRow = ({ label, value }: { label: string; value: string }) => (
   <div className="flex items-baseline gap-2">
     <span className="text-xs font-semibold text-gray-500 shrink-0">
-      {label}:
+      {label}
     </span>
     <span className="text-sm text-gray-900 truncate">{value}</span>
   </div>

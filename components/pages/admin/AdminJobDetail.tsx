@@ -1,11 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import {
-  REJECT_JOB_CONFIRM,
-  UNPUBLISH_JOB_CONFIRM,
-} from "./confirmCopy";
+import { useConfirmCopy } from "./confirmCopy";
+import { scamSignalLabel } from "./scamSignals";
 import clsx from "clsx";
+import { useFormatter, useTranslations } from "next-intl";
 import {
   HiOutlineBriefcase,
   HiOutlineBuildingOffice2,
@@ -26,10 +25,16 @@ import {
   unpublishAdminJob,
   type AdminJob,
   type AdminJobStatus,
+  type PostingValue,
 } from "@/hooks/useAdminJobQueue";
 import { useToaster } from "@/components/ui/Toaster";
 import ConfirmDialog from "./ConfirmDialog";
-import { formatFullDateTime } from "@/lib/date-utils";
+import { localizedDay } from "@/lib/date-utils";
+import {
+  localizedFieldLabel,
+  type ScreeningQuestionType,
+} from "@/lib/job-fields";
+import { localizedJobPay } from "@/lib/job-display";
 import { ADMIN_PANEL_SURFACE } from "@/components/ui/panelStyles";
 
 interface AdminJobDetailProps {
@@ -41,28 +46,23 @@ interface AdminJobDetailProps {
 const STATUS_META: Record<
   AdminJobStatus,
   {
-    label: string;
     pillClass: string;
     icon: React.ComponentType<{ className?: string }>;
   }
 > = {
   pending: {
-    label: "Pending Review",
     pillClass: "bg-amber-50 text-amber-700 ring-amber-200/70",
     icon: HiOutlineClock,
   },
   approved: {
-    label: "Approved",
     pillClass: "bg-emerald-50 text-emerald-700 ring-emerald-200/70",
     icon: HiOutlineCheckCircle,
   },
   rejected: {
-    label: "Rejected",
     pillClass: "bg-rose-50 text-rose-700 ring-rose-200/70",
     icon: HiOutlineXCircle,
   },
 };
-
 
 /**
  * What a reviewer must confirm before a listing can go live. Ticking is
@@ -70,22 +70,48 @@ const STATUS_META: Record<
  * are made explicit rather than assumed.
  */
 const REVIEW_CHECKS = [
-  "Job description is clear and professional",
-  "Requirements are reasonable",
-  "Salary information is provided",
-  "Employer is verified",
-  "No discriminatory language",
+  "description",
+  "requirements",
+  "salary",
+  "employer",
+  "language",
 ] as const;
 
+type ReviewCheck = (typeof REVIEW_CHECKS)[number];
+
+/** As toLocaleString() wrote it: the day and the time, to the second. */
+const FULL_DATE_TIME = {
+  year: "numeric",
+  month: "numeric",
+  day: "numeric",
+  hour: "numeric",
+  minute: "2-digit",
+  second: "2-digit",
+} as const;
+
+const SCREENING_TYPES = [
+  "yes_no",
+  "single_choice",
+  "multi_choice",
+  "short_text",
+] as const satisfies readonly ScreeningQuestionType[];
+
 const AdminJobDetail = ({ jobId, onChanged }: AdminJobDetailProps) => {
+  const t = useTranslations("Admin.moderation.jobDetail");
+  const tJobs = useTranslations("Admin.moderation.jobs");
+  const tSignal = useTranslations("Admin.moderation.scamSignal");
+  const tFields = useTranslations("JobFields");
+  const tPay = useTranslations("Jobs");
+  const format = useFormatter();
+  const confirm = useConfirmCopy();
   const { showToast } = useToaster();
   const { job, isLoading, mutate } = useAdminJob(jobId);
 
   const [rejectOpen, setRejectOpen] = useState(false);
   const [unpublishOpen, setUnpublishOpen] = useState(false);
-  const [checked, setChecked] = useState<string[]>([]);
+  const [checked, setChecked] = useState<ReviewCheck[]>([]);
 
-  // A fresh job means a fresh review — never carry ticks across listings.
+  // A fresh job means a fresh review, never carry ticks across listings.
   useEffect(() => {
     setChecked([]);
   }, [jobId]);
@@ -98,6 +124,40 @@ const AdminJobDetail = ({ jobId, onChanged }: AdminJobDetailProps) => {
 
   const meta = job ? STATUS_META[job.status] : null;
   const StatusIcon = meta?.icon;
+
+  const fullDateTime = (value: string): string => {
+    const date = new Date(value);
+    return !value || Number.isNaN(date.getTime())
+      ? t("recently")
+      : format.dateTime(date, FULL_DATE_TIME);
+  };
+
+  const fieldName = (
+    vocabulary: Parameters<typeof localizedFieldLabel>[1],
+    code: string,
+  ) => localizedFieldLabel(tFields, vocabulary, code) ?? code;
+
+  const detailValue = (value: PostingValue): string => {
+    switch (value.kind) {
+      case "code":
+        return fieldName(value.vocabulary, value.code);
+      case "codes":
+        return value.codes
+          .map((code) => fieldName(value.vocabulary, code))
+          .join(", ");
+      case "text":
+        return value.text;
+      case "date":
+        return localizedDay(format.dateTime, value.date) || "-";
+      case "yes":
+        return t("yes");
+    }
+  };
+
+  const screeningType = (type: string): string => {
+    const known = SCREENING_TYPES.find((code) => code === type);
+    return known ? t(`screeningType.${known}`) : type;
+  };
 
   const handleApprove = async () => {
     if (!job) return;
@@ -113,10 +173,10 @@ const AdminJobDetail = ({ jobId, onChanged }: AdminJobDetailProps) => {
       onChanged?.();
       showToast({
         type: "success",
-        title: "Job approved",
+        title: tJobs("approved"),
         // Approval is the verdict, not the publish switch: a draft stays a
         // draft and a suspension hold keeps the listing down.
-        description: `${job.role} is approved.`,
+        description: t("approvedBody", { role: job.role }),
       });
     } catch (err) {
       // The 409 from a stale expected_version carries the message that
@@ -124,7 +184,7 @@ const AdminJobDetail = ({ jobId, onChanged }: AdminJobDetailProps) => {
       // defeated the whole precondition.
       showToast({
         type: "error",
-        title: "Couldn't approve job",
+        title: tJobs("approveFailed"),
         description: err instanceof Error ? err.message : undefined,
       });
       await mutate();
@@ -148,14 +208,14 @@ const AdminJobDetail = ({ jobId, onChanged }: AdminJobDetailProps) => {
       onChanged?.();
       showToast({
         type: "success",
-        title: "Job rejected",
-        description: `${job.role} was rejected.`,
+        title: tJobs("rejected"),
+        description: t("rejectedBody", { role: job.role }),
       });
       setRejectOpen(false);
     } catch (err) {
       showToast({
         type: "error",
-        title: "Couldn't reject job",
+        title: tJobs("rejectFailed"),
         description: err instanceof Error ? err.message : undefined,
       });
       await mutate();
@@ -179,14 +239,14 @@ const AdminJobDetail = ({ jobId, onChanged }: AdminJobDetailProps) => {
       onChanged?.();
       showToast({
         type: "success",
-        title: "Listing unpublished",
-        description: `${job.role} is no longer live.`,
+        title: t("unpublishedTitle"),
+        description: t("unpublishedBody", { role: job.role }),
       });
       setUnpublishOpen(false);
     } catch (err) {
       showToast({
         type: "error",
-        title: "Couldn't unpublish listing",
+        title: t("unpublishFailed"),
         description: err instanceof Error ? err.message : undefined,
       });
       await mutate();
@@ -225,20 +285,22 @@ const AdminJobDetail = ({ jobId, onChanged }: AdminJobDetailProps) => {
             <HiOutlineBriefcase className="w-6 h-6" />
           </div>
           <h1 className="text-base font-semibold text-gray-900">
-            Job not found
+            {t("notFoundTitle")}
           </h1>
           <p className="mt-1 text-sm text-gray-500">
-            The listing you&apos;re looking for may have been removed.
+            {t("notFoundBody")}
           </p>
         </div>
       </div>
     );
   }
 
+  const pay = localizedJobPay(tPay, format.number, job, "full");
+
   return (
     <div className="space-y-6">
       <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_320px] gap-8 items-start">
-        {/* Detail panel — no card chrome: the drawer is already the surface. */}
+        {/* Detail panel, no card chrome: the drawer is already the surface. */}
         <article className="max-w-[70ch] animate-slide-up">
           {meta && StatusIcon && (
             <span
@@ -248,7 +310,7 @@ const AdminJobDetail = ({ jobId, onChanged }: AdminJobDetailProps) => {
               )}
             >
               <StatusIcon className="w-3.5 h-3.5" />
-              {meta.label}
+              {t(`status.${job.status}`)}
             </span>
           )}
 
@@ -257,8 +319,7 @@ const AdminJobDetail = ({ jobId, onChanged }: AdminJobDetailProps) => {
               <div className="flex items-center gap-2">
                 <HiOutlineExclamationTriangle className="w-4 h-4 text-amber-600 shrink-0" />
                 <p className="text-xs font-bold text-amber-800 uppercase tracking-wide">
-                  {job.scam_flags.length} scam signal
-                  {job.scam_flags.length === 1 ? "" : "s"} detected
+                  {t("scamDetected", { count: job.scam_flags.length })}
                 </p>
               </div>
               <ul className="mt-2 flex flex-wrap gap-1.5">
@@ -267,7 +328,7 @@ const AdminJobDetail = ({ jobId, onChanged }: AdminJobDetailProps) => {
                     key={flag}
                     className="px-2 py-0.5 rounded-md bg-white/70 border border-amber-200 text-[0.6875rem] font-medium text-amber-900"
                   >
-                    {flag.replace(/_/g, " ")}
+                    {scamSignalLabel(tSignal, flag)}
                   </li>
                 ))}
               </ul>
@@ -284,7 +345,7 @@ const AdminJobDetail = ({ jobId, onChanged }: AdminJobDetailProps) => {
               {job.company_name}
               {job.employer.verified && (
                 <HiOutlineShieldCheck
-                  title="Verified employer"
+                  title={t("verifiedEmployer")}
                   className="w-4 h-4 text-emerald-500"
                 />
               )}
@@ -295,12 +356,13 @@ const AdminJobDetail = ({ jobId, onChanged }: AdminJobDetailProps) => {
             </span>
             <span className="inline-flex items-center gap-1.5">
               <HiOutlineBriefcase className="w-4 h-4 text-gray-400" />
-              {job.employment_type}
+              {localizedFieldLabel(tFields, "jobType", job.employment_type) ??
+                "-"}
             </span>
-            {job.pay && (
+            {pay && (
               <span className="inline-flex items-center gap-1.5">
                 <HiOutlineBanknotes className="w-4 h-4 text-gray-400" />
-                {job.pay}
+                {pay}
               </span>
             )}
           </div>
@@ -308,11 +370,11 @@ const AdminJobDetail = ({ jobId, onChanged }: AdminJobDetailProps) => {
           <div className="mt-6 space-y-5">
             <section>
               <h3 className="text-[0.6875rem] font-semibold text-gray-500 uppercase tracking-wide">
-                Job Description
+                {t("description")}
               </h3>
               {!job.description?.trim() ? (
                 <p className="mt-1.5 text-sm text-gray-400 italic">
-                  No description supplied.
+                  {t("noDescription")}
                 </p>
               ) : /<\/?(p|ul|ol|li|br|strong|b|em|i|u|a)\b/i.test(job.description) ? (
                 <div
@@ -330,7 +392,7 @@ const AdminJobDetail = ({ jobId, onChanged }: AdminJobDetailProps) => {
             {job.responsibilities?.length > 0 && (
               <section>
                 <h3 className="text-[0.6875rem] font-semibold text-gray-500 uppercase tracking-wide">
-                  Responsibilities
+                  {t("responsibilities")}
                 </h3>
                 <ul className="mt-1.5 space-y-1.5 text-sm text-gray-600">
                   {job.responsibilities.map((r, i) => (
@@ -346,10 +408,10 @@ const AdminJobDetail = ({ jobId, onChanged }: AdminJobDetailProps) => {
             {job.requirements?.length === 0 && (
               <section>
                 <h3 className="text-[0.6875rem] font-semibold text-gray-500 uppercase tracking-wide">
-                  Requirements
+                  {t("requirements")}
                 </h3>
                 <p className="mt-1.5 text-sm text-gray-400 italic">
-                  None listed.
+                  {t("none")}
                 </p>
               </section>
             )}
@@ -357,7 +419,7 @@ const AdminJobDetail = ({ jobId, onChanged }: AdminJobDetailProps) => {
             {job.requirements?.length > 0 && (
               <section>
                 <h3 className="text-[0.6875rem] font-semibold text-gray-500 uppercase tracking-wide">
-                  Requirements
+                  {t("requirements")}
                 </h3>
                 <ul className="mt-1.5 space-y-1.5 text-sm text-gray-600">
                   {job.requirements.map((r, i) => (
@@ -373,13 +435,15 @@ const AdminJobDetail = ({ jobId, onChanged }: AdminJobDetailProps) => {
             {job.details.length > 0 && (
               <section>
                 <h3 className="text-[0.6875rem] font-semibold text-gray-500 uppercase tracking-wide">
-                  Posting details
+                  {t("postingDetails")}
                 </h3>
                 <dl className="mt-1.5 grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-1.5">
                   {job.details.map((d) => (
-                    <div key={d.label} className="flex justify-between gap-3 text-sm">
-                      <dt className="text-gray-500 shrink-0">{d.label}</dt>
-                      <dd className="text-gray-800 text-right">{d.value}</dd>
+                    <div key={d.field} className="flex justify-between gap-3 text-sm">
+                      <dt className="text-gray-500">{t(`fields.${d.field}`)}</dt>
+                      <dd className="text-gray-800 text-right">
+                        {detailValue(d.value)}
+                      </dd>
                     </div>
                   ))}
                 </dl>
@@ -389,11 +453,11 @@ const AdminJobDetail = ({ jobId, onChanged }: AdminJobDetailProps) => {
             {job.screening.length > 0 && (
               <section>
                 <h3 className="text-[0.6875rem] font-semibold text-gray-500 uppercase tracking-wide">
-                  Screening questions
+                  {t("screening")}
                 </h3>
                 {/* What every applicant is made to answer before they can
                     apply. A reviewer approving a posting is approving these
-                    too — a question can be intrusive or disqualifying in ways
+                    too, a question can be intrusive or disqualifying in ways
                     the description never hints at. */}
                 <ol className="mt-1.5 space-y-2 text-sm text-gray-600">
                   {job.screening.map((q, i) => (
@@ -402,8 +466,11 @@ const AdminJobDetail = ({ jobId, onChanged }: AdminJobDetailProps) => {
                       <span>
                         {q.question}
                         <span className="ml-1.5 text-xs text-gray-400">
-                          ({q.type}
-                          {q.required ? ", required" : ""})
+                          {q.required
+                            ? t("screeningRequired", {
+                                type: screeningType(q.type),
+                              })
+                            : `(${screeningType(q.type)})`}
                         </span>
                       </span>
                     </li>
@@ -415,7 +482,7 @@ const AdminJobDetail = ({ jobId, onChanged }: AdminJobDetailProps) => {
             {job.rejection_reason && (
               <section className="rounded-xl bg-rose-50/60 border border-rose-200/60 p-3.5">
                 <h3 className="text-xs font-semibold text-rose-700 uppercase tracking-wide">
-                  Rejection reason
+                  {t("rejectionReason")}
                 </h3>
                 <p className="mt-1 text-sm text-rose-900/80">
                   {job.rejection_reason}
@@ -425,28 +492,28 @@ const AdminJobDetail = ({ jobId, onChanged }: AdminJobDetailProps) => {
           </div>
 
           {/* Time of day, not just the date. A moderation record is an audit
-              trail — "Sep 9" cannot tell you whether a decision came before or
+              trail, "Sep 9" cannot tell you whether a decision came before or
               after the report that prompted it. */}
           <dl className="mt-8 pt-5 border-t border-gray-100 grid grid-cols-2 sm:grid-cols-4 gap-x-6 gap-y-4 text-xs text-gray-500">
             <div>
-              <dt className="font-semibold text-gray-600">Submitted</dt>
-              <dd className="tabular-nums text-sm font-semibold text-gray-900 mt-0.5">{formatFullDateTime(job.submittedAt)}</dd>
+              <dt className="font-semibold text-gray-600">{t("submitted")}</dt>
+              <dd className="tabular-nums text-sm font-semibold text-gray-900 mt-0.5">{fullDateTime(job.submittedAt)}</dd>
             </div>
             {job.approvedAt && (
               <div>
-                <dt className="font-semibold text-gray-600">Approved</dt>
-                <dd className="tabular-nums text-sm font-semibold text-gray-900 mt-0.5">{formatFullDateTime(job.approvedAt)}</dd>
+                <dt className="font-semibold text-gray-600">{t("approvedOn")}</dt>
+                <dd className="tabular-nums text-sm font-semibold text-gray-900 mt-0.5">{fullDateTime(job.approvedAt)}</dd>
               </div>
             )}
             {job.rejectedAt && (
               <div>
-                <dt className="font-semibold text-gray-600">Rejected</dt>
-                <dd className="tabular-nums text-sm font-semibold text-gray-900 mt-0.5">{formatFullDateTime(job.rejectedAt)}</dd>
+                <dt className="font-semibold text-gray-600">{t("rejectedOn")}</dt>
+                <dd className="tabular-nums text-sm font-semibold text-gray-900 mt-0.5">{fullDateTime(job.rejectedAt)}</dd>
               </div>
             )}
             {typeof job.applications === "number" && (
               <div>
-                <dt className="font-semibold text-gray-600">Applications</dt>
+                <dt className="font-semibold text-gray-600">{t("applications")}</dt>
                 <dd className="tabular-nums text-sm font-semibold text-gray-900 mt-0.5">{job.applications}</dd>
               </div>
             )}
@@ -456,12 +523,12 @@ const AdminJobDetail = ({ jobId, onChanged }: AdminJobDetailProps) => {
         {/* Decision sidebar */}
         <aside className={`${ADMIN_PANEL_SURFACE} shadow-[0_1px_2px_rgba(15,23,42,0.04)] p-5 md:p-6 lg:sticky lg:top-20`}>
           <h2 className="text-base font-semibold text-gray-900">
-            Admin Decision
+            {t("decision")}
           </h2>
 
           <div className="mt-4 rounded-xl bg-gray-50 border border-gray-100 px-3.5 py-3">
             <p className="text-[0.6875rem] font-semibold text-gray-500 uppercase tracking-wide">
-              Reviewing
+              {t("reviewing")}
             </p>
             <p className="mt-0.5 text-sm font-semibold text-gray-900 truncate">
               {job.role}
@@ -473,10 +540,10 @@ const AdminJobDetail = ({ jobId, onChanged }: AdminJobDetailProps) => {
 
           {job.status === "pending" && (
             <fieldset className="mt-5 pt-4 border-t border-gray-100">
-              <legend className="sr-only">Review checklist</legend>
+              <legend className="sr-only">{t("checklist")}</legend>
               <div className="flex items-center justify-between gap-2">
                 <p className="text-[0.6875rem] font-semibold text-gray-500 uppercase tracking-wide">
-                  Review checklist
+                  {t("checklist")}
                 </p>
                 <span
                   className={clsx(
@@ -529,7 +596,7 @@ const AdminJobDetail = ({ jobId, onChanged }: AdminJobDetailProps) => {
                             isOn ? "text-gray-500 line-through" : "text-gray-700",
                           )}
                         >
-                          {item}
+                          {t(`checks.${item}`)}
                         </span>
                       </label>
                     </li>
@@ -543,7 +610,7 @@ const AdminJobDetail = ({ jobId, onChanged }: AdminJobDetailProps) => {
             <div className="mt-4 space-y-2.5">
               {!allChecked && (
                 <p className="text-[0.6875rem] text-gray-500 leading-snug">
-                  Complete the checklist to approve. You can reject at any time.
+                  {t("checklistHint")}
                 </p>
               )}
               <button
@@ -551,13 +618,13 @@ const AdminJobDetail = ({ jobId, onChanged }: AdminJobDetailProps) => {
                 title={
                   allChecked
                     ? undefined
-                    : "Tick every checklist item before approving"
+                    : t("tickFirst")
                 }
                 disabled={busy !== null || !allChecked}
                 className="w-full inline-flex items-center justify-center gap-2 bg-primary text-white px-4 py-2.5 rounded-xl text-sm font-semibold hover:bg-primary-hover transition-colors shadow-[0_8px_20px_-12px_rgba(229,62,62,0.7)] disabled:opacity-60 disabled:cursor-not-allowed"
               >
                 <HiOutlineCheck className="w-4 h-4" />
-                {busy === "approve" ? "Approving…" : "Approve Job"}
+                {busy === "approve" ? t("approving") : t("approveJob")}
               </button>
               <button
                 onClick={() => setRejectOpen(true)}
@@ -565,7 +632,7 @@ const AdminJobDetail = ({ jobId, onChanged }: AdminJobDetailProps) => {
                 className="w-full inline-flex items-center justify-center gap-2 bg-white text-rose-600 border border-rose-200 px-4 py-2.5 rounded-xl text-sm font-semibold hover:bg-rose-50 transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
               >
                 <HiOutlineXMark className="w-4 h-4" />
-                Reject Job
+                {t("rejectJob")}
               </button>
             </div>
           )}
@@ -577,14 +644,14 @@ const AdminJobDetail = ({ jobId, onChanged }: AdminJobDetailProps) => {
                 disabled={busy !== null}
                 className="w-full inline-flex items-center justify-center gap-2 bg-white text-rose-600 border border-rose-200 px-4 py-2.5 rounded-xl text-sm font-semibold hover:bg-rose-50 transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
               >
-                Unpublish Listing
+                {t("unpublishListing")}
               </button>
             </div>
           )}
 
           {job.status === "rejected" && (
             <p className="mt-4 text-xs text-gray-500">
-              This listing is rejected. No further action required.
+              {t("rejectedNote")}
             </p>
           )}
 
@@ -592,7 +659,7 @@ const AdminJobDetail = ({ jobId, onChanged }: AdminJobDetailProps) => {
       </div>
 
       <ConfirmDialog
-        {...REJECT_JOB_CONFIRM}
+        {...confirm.rejectJob}
         open={rejectOpen}
         subject={job.role}
         busy={busy === "reject"}
@@ -600,7 +667,7 @@ const AdminJobDetail = ({ jobId, onChanged }: AdminJobDetailProps) => {
         onConfirm={handleReject}
       />
       <ConfirmDialog
-        {...UNPUBLISH_JOB_CONFIRM}
+        {...confirm.unpublishJob}
         open={unpublishOpen}
         subject={job.role}
         busy={busy === "unpublish"}

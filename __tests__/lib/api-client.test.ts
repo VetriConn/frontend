@@ -169,7 +169,7 @@ describe("apiFetch", () => {
       );
     });
 
-    it("should throw a descriptive error for a non-JSON response", async () => {
+    it("should keep a proxy's page out of the message a reader sees", async () => {
       mockFetch.mockResolvedValue(
         mockResponse({
           contentType: "text/html",
@@ -178,7 +178,7 @@ describe("apiFetch", () => {
       );
 
       await expect(apiFetch("/api/v1/jobs")).rejects.toThrow(
-        /Server returned non-JSON response/,
+        /^We couldn't reach the server/,
       );
     });
 
@@ -186,7 +186,7 @@ describe("apiFetch", () => {
       mockFetch.mockRejectedValue(new TypeError("Failed to fetch"));
 
       await expect(apiFetch("/api/v1/jobs")).rejects.toThrow(
-        /Unable to connect to the server/,
+        /^We couldn't reach the server/,
       );
     });
 

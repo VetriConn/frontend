@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import clsx from "clsx";
+import { useLocale, useTranslations } from "next-intl";
 import { HiOutlineExclamationTriangle } from "react-icons/hi2";
 import { EditDialog } from "@/components/ui/EditDialog";
 import { FormField } from "@/components/ui/FormField";
@@ -32,9 +33,10 @@ import {
 } from "@/types/event";
 import {
   DEFAULT_EVENT_TIME_ZONE,
+  EVENT_CATEGORY_KEYS,
+  EVENT_FORMAT_KEYS,
   EVENT_FORM_FIELDS,
   EVENT_TIME_ZONES,
-  adminEventLabel,
   eventFormProblems,
   type EventFormField,
   type EventFormProblem,
@@ -44,7 +46,9 @@ import {
   timeZoneAbbreviation,
   zonedWallTimeToIso,
 } from "@/lib/event-datetime";
-import { regionsFor } from "@/lib/regions";
+import { localizedRegionOptions } from "@/lib/regions";
+import { localeTags } from "@/i18n/routing";
+import type { Messages } from "@/messages/en";
 
 /**
  * What the form holds while it is being filled in.
@@ -162,30 +166,22 @@ function optionalPatch(
   return trimmed === "" ? null : trimmed;
 }
 
-/** The sentence for each problem a field can have. */
-const PROBLEM_COPY: Record<
+type ProblemKey = keyof Messages["Admin"]["content"]["eventForm"]["problems"];
+
+/** The catalogue key for each problem a field can have. */
+const PROBLEM_KEYS: Record<
   EventFormField,
-  Partial<Record<EventFormProblem, string>>
+  Partial<Record<EventFormProblem, ProblemKey>>
 > = {
-  title: { required: "Give the event a title." },
-  organizer_name: { required: "Say who is organizing it." },
-  description: { required: "Add a description." },
-  starts_at: { required: "Choose when it starts." },
-  ends_at: {
-    required: "Choose when it ends.",
-    end_before_start: "The end has to be after the start.",
-  },
-  city: { needs_city: "An event held in person needs a city." },
-  online_url: {
-    needs_link: "A virtual event needs a join link or a registration link.",
-    not_a_link: "Use a full link that starts with https:// or http://.",
-  },
-  registration_url: {
-    not_a_link: "Use a full link that starts with https:// or http://.",
-  },
-  image_url: {
-    not_a_link: "Use a full link that starts with https:// or http://.",
-  },
+  title: { required: "titleRequired" },
+  organizer_name: { required: "organizerRequired" },
+  description: { required: "descriptionRequired" },
+  starts_at: { required: "startRequired" },
+  ends_at: { required: "endRequired", end_before_start: "endBeforeStart" },
+  city: { needs_city: "needsCity" },
+  online_url: { needs_link: "needsLink", not_a_link: "notALink" },
+  registration_url: { not_a_link: "notALink" },
+  image_url: { not_a_link: "notALink" },
 };
 
 /** The element to send focus to for each field, when a save is refused. */
@@ -230,6 +226,10 @@ const EventFormDialog = ({
     leaving abandoned edits in place for an admin who closed one event and
     reopened the same one, and it would cascade a render on every open.
   */
+  const t = useTranslations("Admin.content.eventForm");
+  const tEvents = useTranslations("Events");
+  const tProvinces = useTranslations("Provinces");
+  const locale = useLocale();
   const [form, setForm] = useState<EventFormState>(() =>
     event ? seed(event) : EMPTY,
   );
@@ -332,11 +332,12 @@ const EventFormDialog = ({
     const problem = problems[field];
     if (!problem) return undefined;
     if (!attempted && !touched.has(field)) return undefined;
-    return PROBLEM_COPY[field][problem];
+    const key = PROBLEM_KEYS[field][problem];
+    return key ? t(`problems.${key}`) : undefined;
   };
 
   const zoneName = startsAt
-    ? timeZoneAbbreviation(startsAt, form.timezone)
+    ? timeZoneAbbreviation(startsAt, form.timezone, localeTags[locale])
     : "";
   const virtual = form.format === "virtual";
 
@@ -355,9 +356,7 @@ const EventFormDialog = ({
       // The newer copy could not be fetched: the event may have been deleted,
       // or the request failed. Either way there is nothing to carry on from,
       // and saving again would only be refused again, so say that plainly.
-      setError(
-        "Somebody else changed this event while you were editing it, and its latest version could not be loaded. Nothing you typed has been lost, but it cannot be saved from here. Close this dialog and open the event again.",
-      );
+      setError(t("reloadFailed"));
     }
   };
 
@@ -404,7 +403,7 @@ const EventFormDialog = ({
           ...(form.image_url.trim() && { image_url: form.image_url.trim() }),
         });
         onSaved(
-          form.publishNow ? "Event created and published" : "Draft event created",
+          form.publishNow ? t("createdPublished") : t("createdDraft"),
           created,
         );
         return;
@@ -475,7 +474,7 @@ const EventFormDialog = ({
       // The version this dialog last saw, so the API can refuse the save if
       // the event has been saved since instead of writing over that.
       const saved = await adminUpdateEvent(stored._id, patch, stored.__v);
-      onSaved("Event updated", saved);
+      onSaved(t("updated"), saved);
     } catch (caught) {
       /*
         409: another admin saved this event between this dialog loading it and
@@ -497,7 +496,7 @@ const EventFormDialog = ({
         await reloadAfterConflict(stored);
       } else {
         setError(
-          caught instanceof Error ? caught.message : "Couldn't save the event",
+          caught instanceof Error ? caught.message : t("saveFailed"),
         );
       }
     } finally {
@@ -506,11 +505,8 @@ const EventFormDialog = ({
   };
 
   const provinceOptions = [
-    { value: "", label: "Not set" },
-    ...regionsFor("Canada").map((region) => ({
-      value: region.code,
-      label: region.name,
-    })),
+    { value: "", label: t("notSet") },
+    ...localizedRegionOptions("Canada", tProvinces, locale),
   ];
 
   const descriptionError = shown("description");
@@ -521,7 +517,7 @@ const EventFormDialog = ({
     <EditDialog
       isOpen={open}
       size="lg"
-      title={event ? "Edit event" : "New event"}
+      title={event ? t("editTitle") : t("newTitle")}
       onClose={onClose}
       onSubmit={handleSubmit}
       isSubmitting={submitting}
@@ -533,7 +529,7 @@ const EventFormDialog = ({
             disabled={submitting}
             className="bg-gray-100 text-gray-700 rounded-lg py-2.5 px-5 text-sm font-medium transition-colors hover:bg-gray-200 disabled:opacity-50 min-h-[44px]"
           >
-            Cancel
+            {t("cancel")}
           </button>
           {!event && (
             <label className="inline-flex items-center gap-2 text-sm text-gray-700 mr-auto">
@@ -543,7 +539,7 @@ const EventFormDialog = ({
                 onChange={(e) => set("publishNow", e.target.checked)}
                 className="w-4 h-4 rounded border-gray-300 text-primary focus:ring-primary/30"
               />
-              Publish straight away
+              {t("publishNow")}
             </label>
           )}
           <button
@@ -552,10 +548,10 @@ const EventFormDialog = ({
             className="bg-primary text-white rounded-lg py-2.5 px-5 text-sm font-medium transition-colors hover:bg-primary-hover disabled:opacity-50 disabled:cursor-not-allowed min-h-[44px]"
           >
             {submitting
-              ? "Saving..."
+              ? t("saving")
               : event
-                ? "Save changes"
-                : "Create event"}
+                ? t("saveChanges")
+                : t("create")}
           </button>
         </>
       }
@@ -572,13 +568,10 @@ const EventFormDialog = ({
             />
             <div className="text-sm text-amber-900">
               <p className="font-semibold">
-                Somebody else changed this event while you were editing it
+                {t("conflictHeading")}
               </p>
               <p className="mt-1">
-                Your changes were not saved, and nothing you typed has been
-                lost. The fields you changed are as you left them. Every other
-                field now shows the latest saved version. Check the event over,
-                then save again.
+                {t("conflictBody")}
               </p>
             </div>
           </div>
@@ -599,38 +592,38 @@ const EventFormDialog = ({
           onBlur bubbles. */}
       <div onBlur={leaving("title")}>
         <FormField
-          label="Title"
+          label={t("title")}
           name="title"
           required
           value={form.title}
           onChange={(value) => set("title", value)}
-          placeholder="Veterans career fair, Ottawa"
+          placeholder={t("titlePlaceholder")}
           error={shown("title")}
         />
       </div>
 
       <div onBlur={leaving("organizer_name")}>
         <FormField
-          label="Organizer"
+          label={t("organizer")}
           name="organizer_name"
           required
           value={form.organizer_name}
           onChange={(value) => set("organizer_name", value)}
-          placeholder="Royal Canadian Legion"
+          placeholder={t("organizerPlaceholder")}
           error={shown("organizer_name")}
         />
       </div>
 
       <div className={FIELD_WRAPPER} onBlur={leaving("description")}>
         <label htmlFor="event-description" className={FIELD_LABEL}>
-          Description <RequiredMark />
+          {t("description")} <RequiredMark />
         </label>
         <RichTextEditor
           id="event-description"
-          ariaLabel="Event description"
+          ariaLabel={t("descriptionAria")}
           value={form.description}
           onChange={(html) => set("description", html)}
-          placeholder="What is happening, who it is for, what to bring..."
+          placeholder={t("descriptionPlaceholder")}
           hasError={Boolean(descriptionError)}
           // Whichever line is under the editor is its description, so a
           // screen reader hears the problem with the field it belongs to and
@@ -647,7 +640,7 @@ const EventFormDialog = ({
           </p>
         ) : (
           <p id="event-description-helper" className={FIELD_HELPER}>
-            Formatting is kept. Anything else is stripped when it is saved.
+            {t("descriptionHelper")}
           </p>
         )}
       </div>
@@ -655,14 +648,14 @@ const EventFormDialog = ({
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <CustomDropdown
           name="category"
-          label="Category"
+          label={t("category")}
           required
-          placeholder="Choose a category"
+          placeholder={t("categoryPlaceholder")}
           value={form.category}
           onChange={(value) => set("category", value as EventCategory)}
           options={EVENT_CATEGORIES.map((category) => ({
             value: category,
-            label: adminEventLabel(category),
+            label: tEvents(EVENT_CATEGORY_KEYS[category]),
           }))}
         />
         {/* No helper text here. It used to carry the city and link rules,
@@ -672,14 +665,14 @@ const EventFormDialog = ({
             broken. */}
         <CustomDropdown
           name="format"
-          label="Format"
+          label={tEvents("filterFormat")}
           required
-          placeholder="Choose a format"
+          placeholder={t("formatPlaceholder")}
           value={form.format}
           onChange={(value) => set("format", value as EventFormat)}
           options={EVENT_FORMATS.map((format) => ({
             value: format,
-            label: adminEventLabel(format),
+            label: tEvents(EVENT_FORMAT_KEYS[format]),
           }))}
         />
       </div>
@@ -695,13 +688,13 @@ const EventFormDialog = ({
       */}
       <fieldset className="mt-2 mb-4 rounded-xl border border-gray-200 p-4">
         <legend className="px-2 text-xs font-semibold uppercase tracking-wider text-gray-500">
-          When
+          {t("whenLegend")}
         </legend>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div className={FIELD_WRAPPER}>
             <label htmlFor="event-starts" className={FIELD_LABEL}>
-              Starts <RequiredMark />
+              {t("starts")} <RequiredMark />
             </label>
             <input
               id="event-starts"
@@ -722,7 +715,7 @@ const EventFormDialog = ({
 
           <div className={FIELD_WRAPPER}>
             <label htmlFor="event-ends" className={FIELD_LABEL}>
-              Ends <RequiredMark />
+              {t("ends")} <RequiredMark />
             </label>
             <input
               id="event-ends"
@@ -744,46 +737,51 @@ const EventFormDialog = ({
 
         <CustomDropdown
           name="timezone"
-          label="Time zone"
+          label={t("timeZone")}
           required
-          placeholder="Choose a time zone"
+          placeholder={t("timeZonePlaceholder")}
           value={form.timezone}
           onChange={(value) => set("timezone", value)}
           options={EVENT_TIME_ZONES.map((zone) => ({
             value: zone.value,
-            label: zone.label,
+            label: t(`timeZones.${zone.key}`),
           }))}
-          helperText="The zone the event is read in. Readers everywhere see these times, not their own."
+          helperText={t("timeZoneHelper")}
         />
 
         {startsAt && endsAt && (
           <p className={FIELD_HELPER}>
-            Stored as {startsAt} to {endsAt}
-            {zoneName ? ` (${zoneName})` : ""}.
+            {zoneName
+              ? t("storedAsZone", {
+                  start: startsAt,
+                  end: endsAt,
+                  zone: zoneName,
+                })
+              : t("storedAs", { start: startsAt, end: endsAt })}
           </p>
         )}
       </fieldset>
 
       <fieldset className="mt-2 mb-4 rounded-xl border border-gray-200 p-4">
         <legend className="px-2 text-xs font-semibold uppercase tracking-wider text-gray-500">
-          Where
+          {t("whereLegend")}
         </legend>
 
         <FormField
-          label="Venue"
+          label={t("venue")}
           name="venue_name"
           optional
           value={form.venue_name}
           onChange={(value) => set("venue_name", value)}
-          placeholder="Shaw Centre"
+          placeholder={t("venuePlaceholder")}
         />
         <FormField
-          label="Address"
+          label={t("address")}
           name="address"
           optional
           value={form.address}
           onChange={(value) => set("address", value)}
-          placeholder="55 Colonel By Drive"
+          placeholder={t("addressPlaceholder")}
         />
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -791,7 +789,7 @@ const EventFormDialog = ({
               do not, and the label says which. */}
           <div onBlur={leaving("city")}>
             <FormField
-              label="City"
+              label={t("city")}
               name="city"
               required={!virtual}
               optional={virtual}
@@ -804,9 +802,9 @@ const EventFormDialog = ({
 
           <CustomDropdown
             name="state_province"
-            label="Province"
+            label={tEvents("filterProvince")}
             optional
-            placeholder="Not set"
+            placeholder={t("notSet")}
             value={form.state_province}
             onChange={(value) => set("state_province", value)}
             options={provinceOptions}
@@ -816,7 +814,7 @@ const EventFormDialog = ({
 
       <fieldset className="mt-2 mb-2 rounded-xl border border-gray-200 p-4">
         <legend className="px-2 text-xs font-semibold uppercase tracking-wider text-gray-500">
-          Links
+          {t("linksLegend")}
         </legend>
 
         {/*
@@ -827,7 +825,7 @@ const EventFormDialog = ({
         */}
         <div onBlur={leaving("online_url")}>
           <FormField
-            label="Join link"
+            label={t("onlineUrl")}
             name="online_url"
             optional={!virtual}
             value={form.online_url}
@@ -835,7 +833,7 @@ const EventFormDialog = ({
             placeholder="https://..."
             helperText={
               virtual
-                ? "A virtual event needs a join link or a registration link."
+                ? t("problems.needsLink")
                 : undefined
             }
             error={shown("online_url")}
@@ -844,7 +842,7 @@ const EventFormDialog = ({
 
         <div onBlur={leaving("registration_url")}>
           <FormField
-            label="Registration link"
+            label={t("registrationUrl")}
             name="registration_url"
             optional
             value={form.registration_url}
@@ -856,10 +854,10 @@ const EventFormDialog = ({
 
         <div onBlur={leaving("image_url")}>
           <FormField
-            label="Image link"
+            label={t("imageUrl")}
             name="image_url"
             optional
-            helperText="A link to an image. Nothing uploads one yet."
+            helperText={t("imageUrlHelper")}
             value={form.image_url}
             onChange={(value) => set("image_url", value)}
             placeholder="https://..."

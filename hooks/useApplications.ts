@@ -41,7 +41,6 @@ export interface ApplicationEntry {
 export const APPLICATION_STATUS_CONFIG: Record<
   ApplicationStatus,
   {
-    label: string;
     textColor: string;
     bgColor: string;
     borderColor: string;
@@ -49,49 +48,42 @@ export const APPLICATION_STATUS_CONFIG: Record<
   }
 > = {
   saved: {
-    label: "Saved",
     textColor: "text-gray-600",
     bgColor: "bg-gray-50",
     borderColor: "border-gray-200",
     icon: "📌",
   },
   applied: {
-    label: "Applied",
     textColor: "text-blue-700",
     bgColor: "bg-blue-50",
     borderColor: "border-blue-200",
     icon: "📤",
   },
   viewed: {
-    label: "Viewed",
     textColor: "text-purple-700",
     bgColor: "bg-purple-50",
     borderColor: "border-purple-200",
     icon: "👁️",
   },
   interview: {
-    label: "Interview",
     textColor: "text-amber-700",
     bgColor: "bg-amber-50",
     borderColor: "border-amber-200",
     icon: "🎯",
   },
   offer: {
-    label: "Offer",
     textColor: "text-emerald-700",
     bgColor: "bg-emerald-50",
     borderColor: "border-emerald-200",
     icon: "🎉",
   },
   rejected: {
-    label: "Not Selected",
     textColor: "text-red-700",
     bgColor: "bg-red-50",
     borderColor: "border-red-200",
     icon: "✕",
   },
   withdrawn: {
-    label: "Withdrawn",
     textColor: "text-gray-500",
     bgColor: "bg-gray-50",
     borderColor: "border-gray-200",

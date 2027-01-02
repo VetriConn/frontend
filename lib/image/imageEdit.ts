@@ -66,33 +66,6 @@ export function validateImageFile(
   return null;
 }
 
-/**
- * The ceiling as a person reads it. The three real caps are whole megabytes;
- * the decimal is only there so a caller passing something else does not get
- * "2.86102294921875 MB".
- */
-function formatByteCeiling(maxBytes: number): string {
-  const megabytes = maxBytes / (1024 * 1024);
-  return `${Number.isInteger(megabytes) ? megabytes : megabytes.toFixed(1)} MB`;
-}
-
-/** The one place the rejection wording is written. No em dashes. */
-export function imageRejectionMessage(
-  rejection: ImageRejection,
-  maxBytes: number,
-): string {
-  switch (rejection) {
-    case "too-large":
-      // The limit is named rather than implied, because it differs per asset
-      // and "too large" on its own leaves the user guessing at the target.
-      return `That image is larger than ${formatByteCeiling(maxBytes)}. Please choose a smaller file.`;
-    case "unsupported-type":
-      return "That file type is not supported. Please choose a JPG, PNG or WebP image.";
-    case "empty":
-      return "That file is empty. Please choose another image.";
-  }
-}
-
 /** Pixel size of the exported image. Its ratio is also the crop frame's. */
 export interface ImageOutputSize {
   width: number;
@@ -310,12 +283,6 @@ export function computeDrawGeometry(input: GeometryInput): DrawGeometry {
   };
 }
 
-/** Wording for the three ways a source can fail to become a file. */
-const CANNOT_DECODE_MESSAGE =
-  "That image could not be opened. Please choose another file.";
-const CANNOT_ENCODE_MESSAGE =
-  "That image could not be saved. Please try again.";
-
 /** Decodes, or rejects. Attaches onerror before assigning src. */
 export function loadImageElement(src: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
@@ -325,7 +292,7 @@ export function loadImageElement(src: string): Promise<HTMLImageElement> {
     // source that cannot decode fires nothing anyone is listening for: no
     // spinner stops, no message appears, Save simply does nothing.
     image.onload = () => resolve(image);
-    image.onerror = () => reject(new Error(CANNOT_DECODE_MESSAGE));
+    image.onerror = () => reject(new Error("image decode failed"));
     // No crossOrigin dance. Every source reaching here is an object URL,
     // which is same-origin by construction; toLocalObjectUrl is what keeps
     // remote images from tainting the canvas.
@@ -421,7 +388,7 @@ function canvasToBlob(
         // encode uploads the uncropped, unrotated, unfiltered picture and
         // reports it as saved.
         if (blob) resolve(blob);
-        else reject(new Error(CANNOT_ENCODE_MESSAGE));
+        else reject(new Error("image encode failed"));
       },
       encoded,
       // PNG ignores the quality argument; passing it anyway would read as if
@@ -457,7 +424,7 @@ export async function renderEditedImage(
   canvas.height = args.output.height;
 
   const ctx = canvas.getContext("2d");
-  if (!ctx) throw new Error(CANNOT_ENCODE_MESSAGE);
+  if (!ctx) throw new Error("image encode failed");
 
   // Left transparent on purpose. Filling white first is the usual reflex and
   // it would put an opaque background behind every logo, which also makes the

@@ -3,6 +3,7 @@
 import { useState, useRef, useEffect } from "react";
 import { createPortal } from "react-dom";
 import clsx from "clsx";
+import { useTranslations } from "next-intl";
 import { useAnchoredMenu } from "@/hooks/useAnchoredMenu";
 import {
   FIELD_BASE,
@@ -19,7 +20,7 @@ interface DropdownOption {
   value: string;
   /**
    * A string, or a node when the option should render something the trigger
-   * cannot spell — the job-seeking statuses show the same badge here that
+   * cannot spell, the job-seeking statuses show the same badge here that
    * lands on the profile, so choosing one previews the result.
    */
   label: React.ReactNode;
@@ -33,7 +34,7 @@ interface DropdownOption {
 interface CustomDropdownProps {
   /**
    * Overrides the shared FIELD_LABEL. For rows that need every label on one
-   * baseline — FIELD_LABEL's `md:mb-2` differs from the mb-1.5 hand-rolled
+   * baseline, FIELD_LABEL's `md:mb-2` differs from the mb-1.5 hand-rolled
    * labels use, which is enough to knock a filter row out of alignment.
    */
   labelClassName?: string;
@@ -71,6 +72,8 @@ export const CustomDropdown = ({
   disabled = false,
   hideHeader = false,
 }: CustomDropdownProps) => {
+  const t = useTranslations("Shared.dropdown");
+  const tField = useTranslations("Shared.field");
   const [isOpen, setIsOpen] = useState(false);
   // Keyboard model: focus never enters the portaled menu. The trigger keeps
   // focus and steers a highlighted option via aria-activedescendant - the
@@ -88,7 +91,7 @@ export const CustomDropdown = ({
    * trigger. The trigger is FIELD_BASE, which is rem all the way down: it
    * measures 50px at the default text size, 56px at 112% and 62px at 125%.
    * So the menu opened 14px up inside its own trigger for the default
-   * reader, and 26px inside it for anyone who had scaled their text — the
+   * reader, and 26px inside it for anyone who had scaled their text, the
    * accessibility panel moves html font-size and nothing else, so the gap
    * widened with every step, and the menu covered the label of the control
    * that had just been clicked. rect.bottom is right at every size.
@@ -250,10 +253,10 @@ export const CustomDropdown = ({
     // accumulate for half a second and jump to the first match.
     if (!showSearch && e.key.length === 1 && /\S/.test(e.key)) {
       const now = Date.now();
-      const t = typeahead.current;
-      t.buffer = now - t.at > 500 ? e.key : t.buffer + e.key;
-      t.at = now;
-      const needle = t.buffer.toLowerCase();
+      const typed = typeahead.current;
+      typed.buffer = now - typed.at > 500 ? e.key : typed.buffer + e.key;
+      typed.at = now;
+      const needle = typed.buffer.toLowerCase();
       const idx = filteredOptions.findIndex((o) =>
         optionText(o).toLowerCase().startsWith(needle),
       );
@@ -284,7 +287,7 @@ export const CustomDropdown = ({
         </div>
       )}
 
-      {/* Search — long lists only */}
+      {/* Search, long lists only */}
       {showSearch && (
         <div className="border-b border-gray-100 p-2">
           {/* eslint-disable-next-line jsx-a11y/no-autofocus */}
@@ -294,8 +297,10 @@ export const CustomDropdown = ({
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={handleOpenMenuKeys}
-            placeholder="Search…"
-            aria-label={`Search ${label ?? "options"}`}
+            placeholder={t("searchPlaceholder")}
+            aria-label={
+              label ? t("searchLabel", { label }) : t("searchOptions")
+            }
             aria-controls={listboxId}
             aria-activedescendant={
               activeIndex >= 0 ? optionId(activeIndex) : undefined
@@ -305,11 +310,11 @@ export const CustomDropdown = ({
         </div>
       )}
 
-      {/* Options — this element is the listbox; the popover around it also
+      {/* Options, this element is the listbox; the popover around it also
           holds the search textbox, which must not sit inside the role. */}
       <div id={listboxId} role="listbox" className="max-h-60 overflow-y-auto">
         {filteredOptions.length === 0 ? (
-          <p className="px-4 py-3 text-sm text-gray-400">No matches</p>
+          <p className="px-4 py-3 text-sm text-gray-400">{t("noMatches")}</p>
         ) : (
           filteredOptions.map((option, i) => (
             <button
@@ -344,7 +349,7 @@ export const CustomDropdown = ({
         <label htmlFor={name} className={labelClassName ?? FIELD_LABEL}>
           {label}
           {optional && (
-            <span className="text-gray-400 font-normal ml-1">(optional)</span>
+            <span className="text-gray-400 font-normal ml-1">{tField("optional")}</span>
           )}
           {required && <RequiredMark />}
         </label>
@@ -361,7 +366,7 @@ export const CustomDropdown = ({
           onClick={() => setIsOpen(!isOpen)}
           onKeyDown={handleKeyDown}
           className={clsx(
-            // Same box as a text input — see fieldStyles.
+            // Same box as a text input, see fieldStyles.
             FIELD_BASE,
             "text-left flex items-center justify-between gap-2",
             disabled ? FIELD_DISABLED : fieldBorder(!!error),

@@ -3,6 +3,7 @@
 import React, { useMemo } from "react";
 import Link from "next/link";
 import useSWR from "swr";
+import { useFormatter, useTranslations } from "next-intl";
 import {
   HiOutlineMapPin,
   HiOutlineEnvelope,
@@ -18,9 +19,9 @@ import {
 } from "react-icons/hi2";
 import { getReceivedApplication } from "@/lib/api";
 import type { CandidateProfile } from "@/lib/api/postings";
-import { formatDate } from "@/lib/date-utils";
+import { localizedDay } from "@/lib/date-utils";
 import { getInitials } from "@/lib/initials";
-import { regionName } from "@/lib/regions";
+import { localizedRegionName } from "@/lib/regions";
 import {
   splitSkills,
   skillMatch,
@@ -28,17 +29,13 @@ import {
 } from "@/lib/candidate-match";
 import { PANEL_SURFACE } from "@/components/ui/panelStyles";
 
-const STATUS_LABEL: Record<string, string> = {
-  pending: "Pending review",
-  reviewed: "Reviewed",
-  accepted: "Accepted",
-  rejected: "Rejected",
-};
+const STATUSES = ["pending", "reviewed", "accepted", "rejected"] as const;
 
 function ScoreBar({ label, value }: { label: string; value: number }) {
+  const t = useTranslations("App.hiring.candidate");
   return (
     <div className="flex items-center gap-3">
-      <span className="w-32 shrink-0 text-sm text-gray-600">{label}</span>
+      <span className="w-32 shrink-0 break-words text-sm text-gray-600">{label}</span>
       <div className="h-2 flex-1 overflow-hidden rounded-full bg-gray-100">
         <div
           className="h-full rounded-full bg-primary"
@@ -46,7 +43,7 @@ function ScoreBar({ label, value }: { label: string; value: number }) {
         />
       </div>
       <span className="w-10 shrink-0 text-right text-sm font-semibold text-gray-800">
-        {Math.round(value)}%
+        {t("percent", { value: Math.round(value) })}
       </span>
     </div>
   );
@@ -66,6 +63,9 @@ function EmptyNote({ children }: { children: React.ReactNode }) {
 }
 
 export function CandidateDetail({ applicationId }: { applicationId: string }) {
+  const t = useTranslations("App.hiring.candidate");
+  const tProvinces = useTranslations("Provinces");
+  const format = useFormatter();
   const { data, isLoading, error } = useSWR(
     applicationId ? ["received-application", applicationId] : null,
     () => getReceivedApplication(applicationId),
@@ -95,7 +95,7 @@ export function CandidateDetail({ applicationId }: { applicationId: string }) {
       <div
         className="w-full animate-pulse"
         aria-busy="true"
-        aria-label="Loading candidate"
+        aria-label={t("loading")}
       >
         {/* Breadcrumb */}
         <div className="mb-4 flex items-center gap-2">
@@ -183,17 +183,16 @@ export function CandidateDetail({ applicationId }: { applicationId: string }) {
           href="/dashboard/applications"
           className="mb-4 inline-flex items-center gap-1.5 text-sm text-gray-600 hover:text-gray-700"
         >
-          <HiOutlineArrowLeft className="h-4 w-4" /> Back to applications
+          <HiOutlineArrowLeft className="h-4 w-4 shrink-0" /> {t("back")}
         </Link>
         <p className="text-sm text-gray-600">
-          We couldn&apos;t load this candidate. They may have withdrawn, or the
-          application isn&apos;t one of yours.
+          {t("loadError")}
         </p>
       </div>
     );
   }
 
-  const name = application.full_name || "Candidate";
+  const name = application.full_name || t("fallbackName");
   // Populated by the detail endpoint, as the list endpoint already did.
   const picture =
     typeof application.user_id === "object"
@@ -202,11 +201,18 @@ export function CandidateDetail({ applicationId }: { applicationId: string }) {
   const currentRole = candidate?.work_experience?.[0];
   const headline =
     candidate?.job_title && currentRole?.company
-      ? `${candidate.job_title} at ${currentRole.company}`
-      : candidate?.job_title || currentRole?.position || "Applicant";
+      ? t("headline", {
+          title: candidate.job_title,
+          company: currentRole.company,
+        })
+      : candidate?.job_title || currentRole?.position || t("fallbackHeadline");
   const location = [
     candidate?.city,
-    regionName(candidate?.country, candidate?.state_province),
+    localizedRegionName(
+      tProvinces,
+      candidate?.country,
+      candidate?.state_province,
+    ),
     candidate?.country,
   ]
     .filter(Boolean)
@@ -224,9 +230,17 @@ export function CandidateDetail({ applicationId }: { applicationId: string }) {
   const overall = signals.length
     ? signals.reduce((a, b) => a + b, 0) / signals.length
     : null;
-  const stars = overall !== null ? (overall / 20).toFixed(1) : null;
+  const stars =
+    overall !== null
+      ? format.number(overall / 20, {
+          minimumFractionDigits: 1,
+          maximumFractionDigits: 1,
+        })
+      : null;
 
   const professionalSkills = candidate?.skills ?? [];
+  // A status with no words here is shown as stored.
+  const status = STATUSES.find((s) => s === application.status);
 
   return (
     <div className="w-full">
@@ -280,7 +294,7 @@ export function CandidateDetail({ applicationId }: { applicationId: string }) {
               className="mt-4 inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-primary-hover no-underline"
             >
               <HiOutlineEnvelope className="h-5 w-5" />
-              Send Email
+              {t("sendEmail")}
             </a>
           </div>
         </div>
@@ -288,15 +302,22 @@ export function CandidateDetail({ applicationId }: { applicationId: string }) {
         {/* Meta row */}
         <div className="mt-6 grid grid-cols-2 gap-4 border-t border-gray-100 pt-5 md:grid-cols-4">
           {[
-            { label: "Applied on", value: formatDate(application.createdAt) },
-            { label: "Job Applied", value: job?.role ?? "-" },
             {
-              label: "Status",
-              value: STATUS_LABEL[application.status] ?? application.status,
+              label: t("appliedOn"),
+              value:
+                localizedDay(format.dateTime, application.createdAt) || "-",
+            },
+            { label: t("jobApplied"), value: job?.role ?? "-" },
+            {
+              label: t("statusLabel"),
+              value: status ? t(`status.${status}`) : application.status,
             },
             {
-              label: "Match Score",
-              value: match.percent !== null ? `${match.percent}%` : "-",
+              label: t("matchScore"),
+              value:
+                match.percent !== null
+                  ? t("percent", { value: match.percent })
+                  : "-",
             },
           ].map((item) => (
             <div key={item.label}>
@@ -314,8 +335,7 @@ export function CandidateDetail({ applicationId }: { applicationId: string }) {
           role="note"
           className={`${PANEL_SURFACE} mb-6 p-4 text-sm text-gray-600`}
         >
-          This applicant keeps their profile private. You are seeing what they
-          sent with this application.
+          {t("privateProfile")}
         </p>
       )}
 
@@ -324,15 +344,14 @@ export function CandidateDetail({ applicationId }: { applicationId: string }) {
         <div className="space-y-6">
           {/* About */}
           <section className={`${PANEL_SURFACE} p-6`}>
-            <h2 className="mb-3 text-lg font-bold text-gray-900">About</h2>
+            <h2 className="mb-3 text-lg font-bold text-gray-900">{t("about")}</h2>
             {candidate?.bio ? (
               <p className="text-sm leading-relaxed text-gray-600 whitespace-pre-line">
                 {candidate.bio}
               </p>
             ) : (
               <EmptyNote>
-                This candidate hasn&apos;t written an About section on their
-                profile.
+                {t("noAbout")}
               </EmptyNote>
             )}
           </section>
@@ -340,12 +359,11 @@ export function CandidateDetail({ applicationId }: { applicationId: string }) {
           {/* Work Experience */}
           <section className={`${PANEL_SURFACE} p-6`}>
             <h2 className="mb-4 text-lg font-bold text-gray-900">
-              Work Experience
+              {t("workExperience")}
             </h2>
             {(candidate?.work_experience?.length ?? 0) === 0 ? (
               <EmptyNote>
-                No work history on their profile yet. Their application
-                answers below may still tell you what you need.
+                {t("noWork")}
               </EmptyNote>
             ) : (
               <ol className="relative space-y-5">
@@ -359,13 +377,16 @@ export function CandidateDetail({ applicationId }: { applicationId: string }) {
                     </div>
                     <div className="pb-1">
                       <p className="text-sm font-semibold text-gray-900">
-                        {exp.position || "Role"}
+                        {exp.position || t("role")}
                       </p>
                       <p className="text-sm text-gray-600">{exp.company}</p>
                       <p className="text-sm text-gray-500">
-                        {[exp.start_date, exp.end_date || "Present"]
-                          .filter(Boolean)
-                          .join(" to ")}
+                        {exp.start_date
+                          ? t("dateRange", {
+                              start: exp.start_date,
+                              end: exp.end_date || t("present"),
+                            })
+                          : exp.end_date || t("present")}
                       </p>
                       {exp.description && (
                         <p className="mt-1 text-sm text-gray-600">
@@ -382,18 +403,18 @@ export function CandidateDetail({ applicationId }: { applicationId: string }) {
           {/* The free-text parts of the application itself */}
           <section className={`${PANEL_SURFACE} p-6 space-y-4`}>
             <h2 className="text-lg font-bold text-gray-900">
-              From their application
+              {t("fromApplication")}
             </h2>
             {!application.relevant_experience &&
               !application.additional_info && (
                 <EmptyNote>
-                  They didn&apos;t add any written notes to this application.
+                  {t("noNotes")}
                 </EmptyNote>
               )}
             {application.relevant_experience && (
               <div>
                 <p className="mb-1 text-sm font-semibold text-gray-800">
-                  Relevant experience
+                  {t("relevantExperience")}
                 </p>
                 <p className="text-sm text-gray-600 whitespace-pre-line">
                   {application.relevant_experience}
@@ -403,7 +424,7 @@ export function CandidateDetail({ applicationId }: { applicationId: string }) {
             {application.additional_info && (
               <div>
                 <p className="mb-1 text-sm font-semibold text-gray-800">
-                  Additional information
+                  {t("additionalInfo")}
                 </p>
                 <p className="text-sm text-gray-600 whitespace-pre-line">
                   {application.additional_info}
@@ -421,11 +442,11 @@ export function CandidateDetail({ applicationId }: { applicationId: string }) {
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-2 text-sm font-medium text-primary hover:text-primary-hover"
               >
-                <HiOutlineDocumentArrowDown className="h-5 w-5" />
-                Download résumé
+                <HiOutlineDocumentArrowDown className="h-5 w-5 shrink-0" />
+                {t("downloadResume")}
               </a>
             ) : (
-              <EmptyNote>No résumé attached.</EmptyNote>
+              <EmptyNote>{t("noResume")}</EmptyNote>
             )}
           </section>
         </div>
@@ -435,11 +456,11 @@ export function CandidateDetail({ applicationId }: { applicationId: string }) {
           {/* Professional Skills */}
           <section className={`${PANEL_SURFACE} p-6`}>
             <h2 className="mb-3 text-lg font-bold text-gray-900">
-              Professional Skills
+              {t("skills")}
             </h2>
             {professionalSkills.length === 0 ? (
               <EmptyNote>
-                No skills listed, on their profile or in this application.
+                {t("noSkills")}
               </EmptyNote>
             ) : (
               <div className="flex flex-wrap gap-2">
@@ -458,24 +479,26 @@ export function CandidateDetail({ applicationId }: { applicationId: string }) {
           {/* Skill and Experience Matching */}
           <section className={`${PANEL_SURFACE} p-6`}>
             <h2 className="mb-3 text-lg font-bold text-gray-900">
-              Skill &amp; Experience Matching
+              {t("matching")}
             </h2>
             {match.required.length === 0 ? (
               /* Explains the dash in the header's Match Score, which
                  otherwise reads as a score of zero. */
               <EmptyNote>
-                This job doesn&apos;t list required skills, so there is nothing
-                to match against.
+                {t("noRequired")}
               </EmptyNote>
             ) : (
               <>
                 <div className="mb-4 flex items-baseline gap-2">
                   <span className="text-3xl font-extrabold text-primary">
-                    {match.percent}%
+                    {match.percent !== null &&
+                      t("percent", { value: match.percent })}
                   </span>
                   <span className="text-sm text-gray-600">
-                    Matched · {match.matched.length} of {match.required.length}{" "}
-                    skills
+                    {t("matched", {
+                      matched: match.matched.length,
+                      required: match.required.length,
+                    })}
                   </span>
                 </div>
                 <div className="flex flex-wrap gap-2">
@@ -501,9 +524,15 @@ export function CandidateDetail({ applicationId }: { applicationId: string }) {
                 <div className="mt-4 flex items-start gap-2.5 rounded-xl border border-primary/15 bg-primary/5 p-3">
                   <HiOutlineSparkles className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
                   <p className="text-sm text-gray-600">
-                    {match.percent !== null && match.percent >= 70
-                      ? `Strong fit - meets ${match.matched.length} of ${match.required.length} required skills.`
-                      : `Partial fit - meets ${match.matched.length} of ${match.required.length} required skills.`}
+                    {t(
+                      match.percent !== null && match.percent >= 70
+                        ? "strongFit"
+                        : "partialFit",
+                      {
+                        matched: match.matched.length,
+                        required: match.required.length,
+                      },
+                    )}
                   </p>
                 </div>
               </>
@@ -513,15 +542,15 @@ export function CandidateDetail({ applicationId }: { applicationId: string }) {
           {/* Screening answers */}
           <section className={`${PANEL_SURFACE} p-6`}>
             <h2 className="mb-3 text-lg font-bold text-gray-900">
-              Screening Answers
+              {t("screeningAnswers")}
             </h2>
             {/* Two different absences, and they are not the same news: a job
                 that asked nothing, versus an applicant who answered nothing. */}
             {(job?.screening_questions?.length ?? 0) === 0 ? (
-              <EmptyNote>This job had no screening questions.</EmptyNote>
+              <EmptyNote>{t("noQuestions")}</EmptyNote>
             ) : (application.screening_answers?.length ?? 0) === 0 ? (
               <EmptyNote>
-                They didn&apos;t answer the screening questions.
+                {t("noAnswers")}
               </EmptyNote>
             ) : (
               <ul className="space-y-3">
@@ -564,7 +593,16 @@ export function CandidateDetail({ applicationId }: { applicationId: string }) {
                             q.type === "yes_no" ? "capitalize" : ""
                           }`}
                         >
-                          {ans.length ? ans.join(", ") : "No answer"}
+                          {ans.length
+                            ? ans
+                                .map((a) =>
+                                  q.type === "yes_no" &&
+                                  (a === "yes" || a === "no")
+                                    ? t(a)
+                                    : a,
+                                )
+                                .join(", ")
+                            : t("noAnswer")}
                         </p>
                       </div>
                     </li>
@@ -577,12 +615,11 @@ export function CandidateDetail({ applicationId }: { applicationId: string }) {
           {/* Candidate Score */}
           <section className={`${PANEL_SURFACE} p-6`}>
             <h2 className="mb-4 text-lg font-bold text-gray-900">
-              Candidate Score
+              {t("score")}
             </h2>
             {overall === null && screeningScore === null ? (
               <EmptyNote>
-                Not enough to score on yet. Scoring needs required skills on
-                the job, or screening answers from the applicant.
+                {t("noScore")}
               </EmptyNote>
             ) : (
               <>
@@ -593,22 +630,21 @@ export function CandidateDetail({ applicationId }: { applicationId: string }) {
                       {stars ?? "-"}
                     </p>
                     <p className="text-sm text-gray-500">
-                      Overall score (of 5)
+                      {t("overall")}
                     </p>
                   </div>
                 </div>
                 <div className="space-y-3">
                   {match.percent !== null && (
-                    <ScoreBar label="Skills match" value={match.percent} />
+                    <ScoreBar label={t("skillsMatch")} value={match.percent} />
                   )}
                   {screeningScore !== null && (
-                    <ScoreBar label="Screening" value={screeningScore} />
+                    <ScoreBar label={t("screening")} value={screeningScore} />
                   )}
                 </div>
                 {application.screening_flagged && (
                   <p className="mt-3 text-sm font-medium text-red-600">
-                    Flagged: a knockout screening question wasn&apos;t met -
-                    worth a closer look.
+                    {t("flagged")}
                   </p>
                 )}
               </>

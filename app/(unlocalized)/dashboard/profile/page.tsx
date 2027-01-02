@@ -1,9 +1,13 @@
 "use client";
 
-import React, { useState, useCallback, useEffect } from "react";
+import React, { useState, useEffect } from "react";
+import { useTranslations } from "next-intl";
 import { CustomDropdown } from "@/components/ui/CustomDropdown";
 import { FIELD_LABEL } from "@/components/ui/fieldStyles";
-import { INDUSTRY_OPTIONS, EXPERIENCE_LEVELS } from "@/lib/profile-options";
+import {
+  localizedExperienceLevels,
+  localizedIndustryOptions,
+} from "@/lib/profile-options";
 import { useUserProfile } from "@/hooks/useUserProfile";
 import { usePatchProfile } from "@/hooks/usePatchProfile";
 import { safeHttpUrl } from "@/lib/safe-url";
@@ -64,6 +68,10 @@ export default function ProfilePage() {
     mutateProfile();
   });
   const { showToast } = useToaster();
+  const t = useTranslations("App.profile");
+  const tSignup = useTranslations("Signup");
+  const industryOptions = localizedIndustryOptions(tSignup);
+  const experienceOptions = localizedExperienceLevels(tSignup);
 
   const [editSection, setEditSection] = useState<EditSection>(null);
 
@@ -163,7 +171,7 @@ export default function ProfilePage() {
   }, []);
 
   // --- Contact handlers ---
-  const handleEditContact = useCallback(() => {
+  const handleEditContact = () => {
     if (userProfile) {
       setContactFormData({
         phone_number: userProfile.phone_number || "",
@@ -173,7 +181,7 @@ export default function ProfilePage() {
       });
     }
     setEditSection("contact");
-  }, [userProfile]);
+  };
 
   const handleContactSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -188,14 +196,14 @@ export default function ProfilePage() {
     } catch {
       showToast({
         type: "error",
-        title: "Update failed",
-        description: "Couldn't update contact info. Please try again.",
+        title: t("toasts.updateFailed"),
+        description: t("toasts.contactFailed"),
       });
     }
   };
 
   // --- Edit Public Profile handlers ---
-  const handleEditPublicProfile = useCallback(() => {
+  const handleEditPublicProfile = () => {
     if (userProfile) {
       setPublicProfileForm({
         full_name: userProfile.full_name || "",
@@ -203,7 +211,7 @@ export default function ProfilePage() {
       });
     }
     setEditSection("public-profile");
-  }, [userProfile]);
+  };
 
   const handlePublicProfileSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -217,14 +225,14 @@ export default function ProfilePage() {
     } catch {
       showToast({
         type: "error",
-        title: "Update failed",
-        description: "Couldn't update public profile. Please try again.",
+        title: t("toasts.updateFailed"),
+        description: t("toasts.publicProfileFailed"),
       });
     }
   };
 
   // --- Edit Professional Info handlers ---
-  const handleEditProfessionalInfo = useCallback(() => {
+  const handleEditProfessionalInfo = () => {
     if (userProfile) {
       setProfessionalInfoForm({
         job_title: userProfile.job_title || "",
@@ -233,7 +241,7 @@ export default function ProfilePage() {
       });
     }
     setEditSection("professional-info");
-  }, [userProfile]);
+  };
 
   const handleProfessionalInfoSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -247,15 +255,14 @@ export default function ProfilePage() {
     } catch {
       showToast({
         type: "error",
-        title: "Update failed",
-        description:
-          "Couldn't update professional information. Please try again.",
+        title: t("toasts.updateFailed"),
+        description: t("toasts.professionalFailed"),
       });
     }
   };
 
   // --- Work Experience handlers ---
-  const handleAddExperience = useCallback(() => {
+  const handleAddExperience = () => {
     setEditingIndex(null);
     setExperienceFormData({
       position: "",
@@ -265,33 +272,27 @@ export default function ProfilePage() {
       description: "",
     });
     setEditSection("add-experience");
-  }, []);
+  };
 
-  const handleEditExperience = useCallback(
-    (index: number) => {
-      setEditingIndex(index);
-      setExperienceFormData({ ...localExperiences[index] });
-      setEditSection("edit-experience");
-    },
-    [localExperiences],
-  );
+  const handleEditExperience = (index: number) => {
+    setEditingIndex(index);
+    setExperienceFormData({ ...localExperiences[index] });
+    setEditSection("edit-experience");
+  };
 
-  const handleDeleteExperience = useCallback(
-    async (index: number) => {
-      const updated = localExperiences.filter((_, i) => i !== index);
-      try {
-        await patchProfile({ work_experience: updated });
-        setLocalExperiences(updated);
-      } catch {
-        showToast({
-          type: "error",
-          title: "Delete failed",
-          description: "Couldn't delete work experience. Please try again.",
-        });
-      }
-    },
-    [localExperiences, patchProfile, showToast],
-  );
+  const handleDeleteExperience = async (index: number) => {
+    const updated = localExperiences.filter((_, i) => i !== index);
+    try {
+      await patchProfile({ work_experience: updated });
+      setLocalExperiences(updated);
+    } catch {
+      showToast({
+        type: "error",
+        title: t("toasts.deleteFailed"),
+        description: t("toasts.experienceDeleteFailed"),
+      });
+    }
+  };
 
   const handleExperienceSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -316,14 +317,14 @@ export default function ProfilePage() {
     } catch {
       showToast({
         type: "error",
-        title: "Save failed",
-        description: "Couldn't save work experience. Please try again.",
+        title: t("toasts.saveFailed"),
+        description: t("toasts.experienceSaveFailed"),
       });
     }
   };
 
   // --- Education handlers ---
-  const handleAddEducation = useCallback(() => {
+  const handleAddEducation = () => {
     setEditingIndex(null);
     setEducationFormData({
       institution: "",
@@ -333,33 +334,27 @@ export default function ProfilePage() {
       end_year: "",
     });
     setEditSection("add-education");
-  }, []);
+  };
 
-  const handleEditEducation = useCallback(
-    (index: number) => {
-      setEditingIndex(index);
-      setEducationFormData({ ...localEducation[index] });
-      setEditSection("edit-education");
-    },
-    [localEducation],
-  );
+  const handleEditEducation = (index: number) => {
+    setEditingIndex(index);
+    setEducationFormData({ ...localEducation[index] });
+    setEditSection("edit-education");
+  };
 
-  const handleDeleteEducation = useCallback(
-    async (index: number) => {
-      const updated = localEducation.filter((_, i) => i !== index);
-      try {
-        await patchProfile({ education: updated });
-        setLocalEducation(updated);
-      } catch {
-        showToast({
-          type: "error",
-          title: "Delete failed",
-          description: "Couldn't delete education. Please try again.",
-        });
-      }
-    },
-    [localEducation, patchProfile, showToast],
-  );
+  const handleDeleteEducation = async (index: number) => {
+    const updated = localEducation.filter((_, i) => i !== index);
+    try {
+      await patchProfile({ education: updated });
+      setLocalEducation(updated);
+    } catch {
+      showToast({
+        type: "error",
+        title: t("toasts.deleteFailed"),
+        description: t("toasts.educationDeleteFailed"),
+      });
+    }
+  };
 
   const handleEducationSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -384,17 +379,17 @@ export default function ProfilePage() {
     } catch {
       showToast({
         type: "error",
-        title: "Save failed",
-        description: "Couldn't save education. Please try again.",
+        title: t("toasts.saveFailed"),
+        description: t("toasts.educationSaveFailed"),
       });
     }
   };
 
   // --- Document handlers ---
-  const handleUploadDocument = useCallback(() => {
+  const handleUploadDocument = () => {
     setUploadedFile(null);
     setEditSection("upload-document");
-  }, []);
+  };
 
   const handleDocumentSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -421,8 +416,8 @@ export default function ProfilePage() {
       setLocalDocuments(res.user_attachments as UserDocument[]);
       showToast({
         type: "success",
-        title: "Document uploaded",
-        description: "Your document has been uploaded successfully.",
+        title: t("toasts.documentUploaded"),
+        description: t("toasts.documentUploadedBody"),
       });
     } catch (err) {
       console.error(err);
@@ -432,8 +427,8 @@ export default function ProfilePage() {
       } catch {}
       showToast({
         type: "error",
-        title: "Upload failed",
-        description: "Couldn't upload document. Please try again.",
+        title: t("toasts.uploadFailed"),
+        description: t("toasts.documentUploadFailed"),
       });
     } finally {
       setUploadedFile(null);
@@ -441,21 +436,21 @@ export default function ProfilePage() {
     }
   };
 
-  const handleDownloadDocument = useCallback((doc: UserDocument) => {
+  const handleDownloadDocument = (doc: UserDocument) => {
     const url = safeHttpUrl(doc.url);
     if (url) {
       window.open(url, "_blank", "noopener,noreferrer");
     }
-  }, []);
+  };
 
-  const handleViewDocument = useCallback((doc: UserDocument) => {
+  const handleViewDocument = (doc: UserDocument) => {
     const url = safeHttpUrl(doc.url);
     if (url) {
       window.open(url, "_blank", "noopener,noreferrer");
     }
-  }, []);
+  };
 
-  const handleDeleteDocument = useCallback(async (doc: UserDocument) => {
+  const handleDeleteDocument = async (doc: UserDocument) => {
     if (!doc._id) return;
 
     setDeletingDocId(doc._id);
@@ -467,31 +462,31 @@ export default function ProfilePage() {
       setLocalDocuments(updated as UserDocument[]);
       showToast({
         type: "success",
-        title: "Document deleted",
-        description: "Your document has been deleted successfully.",
+        title: t("toasts.documentDeleted"),
+        description: t("toasts.documentDeletedBody"),
       });
     } catch (err) {
       console.error(err);
       setLocalDocuments(originalDocs);
       showToast({
         type: "error",
-        title: "Delete failed",
-        description: "Couldn't delete document. Please try again.",
+        title: t("toasts.deleteFailed"),
+        description: t("toasts.documentDeleteFailed"),
       });
     } finally {
       setDeletingDocId(null);
     }
-  }, [localDocuments, showToast]);
+  };
 
-  const handleCloseDialog = useCallback(() => {
+  const handleCloseDialog = () => {
     setEditSection(null);
     setEditingIndex(null);
-  }, []);
+  };
 
   // --- Photo handlers ---
-  const handleChangePhoto = useCallback(() => {
+  const handleChangePhoto = () => {
     setEditSection("photo");
-  }, []);
+  };
 
   /**
    * Just the three hops. The dialog owns the busy state, keeps itself open on
@@ -506,8 +501,8 @@ export default function ProfilePage() {
     mutateProfile();
     showToast({
       type: "success",
-      title: "Photo updated",
-      description: "Your profile picture has been updated successfully.",
+      title: t("toasts.photoUpdated"),
+      description: t("toasts.photoUpdatedBody"),
     });
   };
 
@@ -517,9 +512,9 @@ export default function ProfilePage() {
   };
 
   // --- Skills handlers ---
-  const handleEditSkills = useCallback(() => {
+  const handleEditSkills = () => {
     setEditSection("skills");
-  }, []);
+  };
 
   const handleSkillsSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -529,44 +524,32 @@ export default function ProfilePage() {
     } catch {
       showToast({
         type: "error",
-        title: "Update failed",
-        description: "Couldn't update skills. Please try again.",
+        title: t("toasts.updateFailed"),
+        description: t("toasts.skillsFailed"),
       });
     }
   };
 
   // Handle section click from profile completion card
-  const handleSectionClick = useCallback(
-    (section: string) => {
-      const sectionMap: Record<string, () => void> = {
-        full_name: handleEditPublicProfile,
-        picture: handleChangePhoto,
-        bio: handleEditPublicProfile,
-        phone_number: handleEditContact,
-        location: handleEditContact,
-        job_title: handleEditProfessionalInfo,
-        industry: handleEditProfessionalInfo,
-        years_of_experience: handleEditProfessionalInfo,
-        work_experience: handleAddExperience,
-        education: handleAddEducation,
-        documents: handleUploadDocument,
-        skills: handleEditSkills,
-      };
+  const handleSectionClick = (section: string) => {
+    const sectionMap: Record<string, () => void> = {
+      full_name: handleEditPublicProfile,
+      picture: handleChangePhoto,
+      bio: handleEditPublicProfile,
+      phone_number: handleEditContact,
+      location: handleEditContact,
+      job_title: handleEditProfessionalInfo,
+      industry: handleEditProfessionalInfo,
+      years_of_experience: handleEditProfessionalInfo,
+      work_experience: handleAddExperience,
+      education: handleAddEducation,
+      documents: handleUploadDocument,
+      skills: handleEditSkills,
+    };
 
-      const handler = sectionMap[section];
-      if (handler) handler();
-    },
-    [
-      handleEditPublicProfile,
-      handleChangePhoto,
-      handleEditContact,
-      handleEditProfessionalInfo,
-      handleAddExperience,
-      handleAddEducation,
-      handleUploadDocument,
-      handleEditSkills,
-    ],
-  );
+    const handler = sectionMap[section];
+    if (handler) handler();
+  };
 
   // Loading state
   if (isLoading) {
@@ -719,8 +702,8 @@ export default function ProfilePage() {
     return (
       <div className="max-w-screen-xl mx-auto">
         <ErrorState
-          title="Unable to load profile"
-          message="There was an error loading your profile. Please try again."
+          title={t("loadError.title")}
+          message={t("loadError.message")}
           onRetry={() => mutateProfile()}
         />
       </div>
@@ -765,51 +748,57 @@ export default function ProfilePage() {
             {/* Professional Info Card */}
             <div id="professional-info-card">
               <div className={`${PANEL_SURFACE} p-4 md:p-6`}>
-                <div className="flex items-center justify-between mb-4">
+                <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
                   <div className="flex items-center gap-2">
                     <HiOutlineBriefcase className="w-5 h-5 text-red-500" />
                     <h3 className="text-lg md:text-xl font-bold text-gray-900">
-                      Professional Information
+                      {t("professional.title")}
                     </h3>
                   </div>
                   <button
                     onClick={handleEditProfessionalInfo}
                     className="flex items-center gap-1.5 px-4 py-2 md:px-5 md:py-2.5 min-h-[44px] bg-red-50 text-red-700 border border-red-200 rounded-lg hover:bg-red-100 transition-colors font-medium text-sm md:text-base"
-                    aria-label="Edit professional info"
+                    aria-label={t("professional.editAria")}
                   >
                     <HiOutlinePencilSquare className="text-base md:text-lg" />
-                    Edit
+                    {t("common.edit")}
                   </button>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                   <div>
-                    <p className="text-sm text-gray-500 mb-1">Job Title</p>
+                    <p className="text-sm text-gray-500 mb-1">{t("professional.jobTitle")}</p>
                     <p className="text-sm text-gray-900 font-medium">
                       {userProfile.job_title || (
                         <span className="text-gray-400 italic font-normal">
-                          Not set
+                          {t("common.notSet")}
                         </span>
                       )}
                     </p>
                   </div>
                   <div>
-                    <p className="text-sm text-gray-500 mb-1">Industry</p>
+                    <p className="text-sm text-gray-500 mb-1">{t("professional.industry")}</p>
                     <p className="text-sm text-gray-900 font-medium">
-                      {userProfile.industry || (
+                      {industryOptions.find(
+                        (o) => o.value === userProfile.industry,
+                      )?.label ||
+                        userProfile.industry || (
                         <span className="text-gray-400 italic font-normal">
-                          Not set
+                          {t("common.notSet")}
                         </span>
                       )}
                     </p>
                   </div>
                   <div>
                     <p className="text-sm text-gray-500 mb-1">
-                      Years of Experience
+                      {t("professional.years")}
                     </p>
                     <p className="text-sm text-gray-900 font-medium">
-                      {userProfile.years_of_experience || (
+                      {experienceOptions.find(
+                        (o) => o.value === userProfile.years_of_experience,
+                      )?.label ||
+                        userProfile.years_of_experience || (
                         <span className="text-gray-400 italic font-normal">
-                          Not set
+                          {t("common.notSet")}
                         </span>
                       )}
                     </p>
@@ -887,7 +876,7 @@ export default function ProfilePage() {
         {/* ─── Edit Public Profile Dialog ─── */}
         <EditDialog
           isOpen={editSection === "public-profile"}
-          title="Edit Public Profile"
+          title={t("publicProfileDialog.title")}
           onClose={handleCloseDialog}
           onSubmit={handlePublicProfileSubmit}
           isSubmitting={isPatching}
@@ -895,7 +884,7 @@ export default function ProfilePage() {
           <div className="space-y-4 md:space-y-6">
             <div>
               <label className={FIELD_LABEL}>
-                Full Name
+                {t("publicProfileDialog.fullName")}
               </label>
               <input
                 type="text"
@@ -907,12 +896,12 @@ export default function ProfilePage() {
                   }))
                 }
                 className="form-input"
-                placeholder="Your full name"
+                placeholder={t("publicProfileDialog.fullNamePlaceholder")}
               />
             </div>
             <div>
               <label className={FIELD_LABEL}>
-                Professional Bio
+                {t("publicProfileDialog.bio")}
               </label>
               <textarea
                 value={publicProfileForm.bio}
@@ -921,10 +910,12 @@ export default function ProfilePage() {
                 }
                 rows={5}
                 className="form-input resize-none"
-                placeholder="Tell employers about your background, skills, and what you're looking for..."
+                placeholder={t("publicProfileDialog.bioPlaceholder")}
               />
               <p className="text-sm text-gray-500 mt-1.5">
-                {publicProfileForm.bio.length}/500 characters
+                {t("publicProfileDialog.characters", {
+                  count: publicProfileForm.bio.length,
+                })}
               </p>
             </div>
           </div>
@@ -933,7 +924,7 @@ export default function ProfilePage() {
         {/* ─── Edit Professional Info Dialog ─── */}
         <EditDialog
           isOpen={editSection === "professional-info"}
-          title="Edit Professional Info"
+          title={t("professionalDialog.title")}
           onClose={handleCloseDialog}
           onSubmit={handleProfessionalInfoSubmit}
           isSubmitting={isPatching}
@@ -941,7 +932,7 @@ export default function ProfilePage() {
           <div className="space-y-4 md:space-y-6">
             <div>
               <label className={FIELD_LABEL}>
-                Job Title
+                {t("professional.jobTitle")}
               </label>
               <input
                 type="text"
@@ -953,23 +944,23 @@ export default function ProfilePage() {
                   }))
                 }
                 className="form-input"
-                placeholder="e.g. Operations Manager, Logistics Supervisor"
+                placeholder={t("professionalDialog.jobTitlePlaceholder")}
               />
             </div>
             <CustomDropdown
-              label="Industry"
+              label={t("professional.industry")}
               name="profile-industry"
-              placeholder="Select industry"
+              placeholder={t("professionalDialog.industryPlaceholder")}
               value={professionalInfoForm.industry}
               onChange={(value) =>
                 setProfessionalInfoForm((p) => ({ ...p, industry: value }))
               }
-              options={INDUSTRY_OPTIONS}
+              options={industryOptions}
             />
             <CustomDropdown
-              label="Years of Experience"
+              label={t("professional.years")}
               name="profile-experience-years"
-              placeholder="Select experience"
+              placeholder={t("professionalDialog.experiencePlaceholder")}
               value={professionalInfoForm.years_of_experience}
               onChange={(value) =>
                 setProfessionalInfoForm((p) => ({
@@ -977,7 +968,7 @@ export default function ProfilePage() {
                   years_of_experience: value,
                 }))
               }
-              options={EXPERIENCE_LEVELS}
+              options={experienceOptions}
             />
           </div>
         </EditDialog>
@@ -985,7 +976,7 @@ export default function ProfilePage() {
         {/* Contact Info Edit Dialog */}
         <EditDialog
           isOpen={editSection === "contact"}
-          title="Edit Contact Information"
+          title={t("dialogs.contact")}
           onClose={handleCloseDialog}
           onSubmit={handleContactSubmit}
           isSubmitting={isPatching}
@@ -999,11 +990,11 @@ export default function ProfilePage() {
         {/* Add Work Experience Dialog */}
         <EditDialog
           isOpen={editSection === "add-experience"}
-          title="Add Work Experience"
+          title={t("dialogs.addExperienceTitle")}
           onClose={handleCloseDialog}
           onSubmit={handleExperienceSubmit}
           isSubmitting={isPatching}
-          submitLabel="Add Experience"
+          submitLabel={t("dialogs.addExperience")}
         >
           <AddExperienceForm onDataChange={setExperienceFormData} />
         </EditDialog>
@@ -1011,7 +1002,7 @@ export default function ProfilePage() {
         {/* Edit Work Experience Dialog */}
         <EditDialog
           isOpen={editSection === "edit-experience"}
-          title="Edit Work Experience"
+          title={t("dialogs.editExperience")}
           onClose={handleCloseDialog}
           onSubmit={handleExperienceSubmit}
           isSubmitting={isPatching}
@@ -1025,11 +1016,11 @@ export default function ProfilePage() {
         {/* Add Education Dialog */}
         <EditDialog
           isOpen={editSection === "add-education"}
-          title="Add Education"
+          title={t("dialogs.addEducationTitle")}
           onClose={handleCloseDialog}
           onSubmit={handleEducationSubmit}
           isSubmitting={isPatching}
-          submitLabel="Add Education"
+          submitLabel={t("dialogs.addEducation")}
         >
           <AddEducationForm onDataChange={setEducationFormData} />
         </EditDialog>
@@ -1037,7 +1028,7 @@ export default function ProfilePage() {
         {/* Edit Education Dialog */}
         <EditDialog
           isOpen={editSection === "edit-education"}
-          title="Edit Education"
+          title={t("dialogs.editEducation")}
           onClose={handleCloseDialog}
           onSubmit={handleEducationSubmit}
           isSubmitting={isPatching}
@@ -1051,11 +1042,11 @@ export default function ProfilePage() {
         {/* Upload Document Dialog */}
         <EditDialog
           isOpen={editSection === "upload-document"}
-          title="Upload Document"
+          title={t("dialogs.uploadDocument")}
           onClose={handleCloseDialog}
           onSubmit={handleDocumentSubmit}
           isSubmitting={false}
-          submitLabel="Upload"
+          submitLabel={t("dialogs.upload")}
         >
           <UploadDocumentForm onFileSelected={setUploadedFile} />
         </EditDialog>
@@ -1064,9 +1055,11 @@ export default function ProfilePage() {
         <ImageUploadDialog
           isOpen={editSection === "photo"}
           onClose={handleCloseDialog}
-          title="Profile photo"
-          headline={`${userProfile.full_name}, help others recognise you`}
-          description="On Vetriconn we ask members to use their real identity, so take or upload a photo of yourself. Then crop, rotate and adjust it until it looks right."
+          title={t("photoDialog.title")}
+          headline={t("photoDialog.headline", {
+            name: userProfile.full_name,
+          })}
+          description={t("photoDialog.description")}
           output={{ width: 1200, height: 1200 }}
           mask="circle"
           maxBytes={MAX_PROFILE_PHOTO_BYTES}
@@ -1084,7 +1077,7 @@ export default function ProfilePage() {
         {/* Skills Edit Dialog */}
         <EditDialog
           isOpen={editSection === "skills"}
-          title="Edit Skills"
+          title={t("dialogs.editSkills")}
           onClose={handleCloseDialog}
           onSubmit={handleSkillsSubmit}
           isSubmitting={isPatching}

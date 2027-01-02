@@ -17,7 +17,12 @@ import {
   fireEvent,
 } from "@/test-utils/renderWithIntl";
 import { WorkBackgroundStep } from "@/components/pages/auth/signup/steps/WorkBackgroundStep";
-import { EXPERIENCE_LEVELS, INDUSTRY_OPTIONS } from "@/lib/profile-options";
+import { createTranslator } from "next-intl";
+import en from "@/messages/en";
+import {
+  localizedExperienceLevels,
+  localizedIndustryOptions,
+} from "@/lib/profile-options";
 import { INITIAL_FORM_DATA } from "@/types/signup";
 import type { StepProps } from "@/types/signup";
 
@@ -82,13 +87,22 @@ describe("WorkBackgroundStep dropdowns", () => {
     ]);
   });
 
-  it("shows on the English page what the dashboard's own lists say", () => {
+  it("shows every option under its English name on the English page", () => {
+    const t = createTranslator({
+      locale: "en",
+      messages: en,
+      namespace: "Signup",
+    });
     const { unmount } = render(<WorkBackgroundStep {...makeProps()} />);
-    expect(openDropdown(0)).toEqual(INDUSTRY_OPTIONS.map((o) => o.label));
+    expect(openDropdown(0)).toEqual(
+      localizedIndustryOptions(t).map((o) => o.label),
+    );
     unmount();
 
     render(<WorkBackgroundStep {...makeProps()} />);
-    expect(openDropdown(1)).toEqual(EXPERIENCE_LEVELS.map((o) => o.label));
+    expect(openDropdown(1)).toEqual(
+      localizedExperienceLevels(t).map((o) => o.label),
+    );
   });
 
   it("sends the stored value, not the translated name", () => {

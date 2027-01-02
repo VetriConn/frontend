@@ -5,6 +5,7 @@ import Image from "next/image";
 import { usePathname } from "next/navigation";
 import clsx from "clsx";
 import { useState } from "react";
+import { useTranslations } from "next-intl";
 import {
   HiOutlineSquares2X2,
   HiOutlineBriefcase,
@@ -19,44 +20,47 @@ import {
 } from "react-icons/hi2";
 import { useUserProfile } from "@/hooks/useUserProfile";
 import { isSuperAdmin, canSeeAdminSurface } from "@/lib/admin-permissions";
+import type { Messages } from "@/messages/en";
 
 interface AdminSidebarProps {
   isMobileOpen: boolean;
   onCloseMobile: () => void;
 }
 
+type NavKey = keyof Messages["Admin"]["people"]["sidebar"]["items"];
+
 interface NavItem {
-  label: string;
+  label: NavKey;
   href: string;
   icon: React.ComponentType<{ className?: string }>;
-  children?: { label: string; href: string }[];
+  children?: { label: NavKey; href: string }[];
 }
 
 const NAV_ITEMS: NavItem[] = [
   {
-    label: "Dashboard",
+    label: "dashboard",
     href: "/admin",
     icon: HiOutlineSquares2X2,
   },
   {
     // One page; moderation state is a filter on the table, not sub-routes.
-    label: "Jobs",
+    label: "jobs",
     href: "/admin/jobs",
     icon: HiOutlineBriefcase,
   },
   {
     // One page; standing is a filter on the table, not four sub-routes.
-    label: "Companies",
+    label: "companies",
     href: "/admin/companies",
     icon: HiOutlineBuildingOffice2,
   },
   {
-    label: "Users",
+    label: "users",
     href: "/admin/users",
     icon: HiOutlineUsers,
   },
   {
-    label: "Reports",
+    label: "reports",
     href: "/admin/reports",
     icon: HiOutlineFlag,
   },
@@ -75,17 +79,17 @@ const NAV_ITEMS: NavItem[] = [
       super_admin and moderator in SURFACE_TIERS, so the grouping gives nobody
       a route they could not already reach.
     */
-    label: "Community",
+    label: "community",
     href: "/admin/community",
     icon: HiOutlineChatBubbleLeftRight,
     children: [
-      { label: "Posts", href: "/admin/community" },
-      { label: "Events", href: "/admin/events" },
-      { label: "News", href: "/admin/news" },
+      { label: "posts", href: "/admin/community" },
+      { label: "events", href: "/admin/events" },
+      { label: "news", href: "/admin/news" },
     ],
   },
   {
-    label: "Support Tickets",
+    label: "support",
     href: "/admin/support",
     icon: HiOutlineLifebuoy,
   },
@@ -93,13 +97,14 @@ const NAV_ITEMS: NavItem[] = [
 
 const SUPER_ADMIN_NAV: NavItem[] = [
   {
-    label: "Team",
+    label: "team",
     href: "/admin/team",
     icon: HiOutlineUserGroup,
   },
 ];
 
 const AdminSidebar = ({ isMobileOpen, onCloseMobile }: AdminSidebarProps) => {
+  const t = useTranslations("Admin.people.sidebar");
   const pathname = usePathname();
   const { userProfile } = useUserProfile();
   const isSuper = isSuperAdmin(userProfile);
@@ -173,7 +178,7 @@ const AdminSidebar = ({ isMobileOpen, onCloseMobile }: AdminSidebarProps) => {
           "transition-transform duration-300 ease-out",
           isMobileOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0",
         )}
-        aria-label="Admin navigation"
+        aria-label={t("label")}
       >
         {/* Brand */}
         <div className="h-16 px-5 flex items-center justify-between border-b border-white/5 shrink-0">
@@ -190,14 +195,14 @@ const AdminSidebar = ({ isMobileOpen, onCloseMobile }: AdminSidebarProps) => {
             <div className="leading-tight">
               <p className="text-sm font-semibold text-white">Vetriconn</p>
               <p className="text-[0.6875rem] text-gray-500 font-medium tracking-wide">
-                Admin Console
+                {t("console")}
               </p>
             </div>
           </Link>
           <button
             onClick={onCloseMobile}
             className="lg:hidden p-1.5 rounded-lg text-gray-400 hover:text-white hover:bg-white/5"
-            aria-label="Close navigation"
+            aria-label={t("close")}
           >
             <HiOutlineXMark className="w-5 h-5" />
           </button>
@@ -209,7 +214,7 @@ const AdminSidebar = ({ isMobileOpen, onCloseMobile }: AdminSidebarProps) => {
             const Icon = item.icon;
             const hasChildren = !!item.children?.length;
             const isGroupOpen = openGroup === item.label;
-            const groupId = `admin-nav-group-${item.label.toLowerCase().replace(/\s+/g, "-")}`;
+            const groupId = `admin-nav-group-${item.label}`;
             // A group is active when any of its routes is. Matching the
             // parent href alone would leave the group unlit on /admin/events.
             const active =
@@ -231,7 +236,7 @@ const AdminSidebar = ({ isMobileOpen, onCloseMobile }: AdminSidebarProps) => {
                   )}
                 >
                   <Icon className="w-5 h-5 shrink-0" />
-                  <span>{item.label}</span>
+                  <span>{t(`items.${item.label}`)}</span>
                 </Link>
               );
             }
@@ -252,7 +257,9 @@ const AdminSidebar = ({ isMobileOpen, onCloseMobile }: AdminSidebarProps) => {
                   aria-controls={groupId}
                 >
                   <Icon className="w-5 h-5 shrink-0" />
-                  <span className="flex-1 text-left">{item.label}</span>
+                  <span className="flex-1 text-left">
+                    {t(`items.${item.label}`)}
+                  </span>
                   <HiOutlineChevronDown
                     className={clsx(
                       "w-4 h-4 transition-transform text-gray-500",
@@ -294,7 +301,7 @@ const AdminSidebar = ({ isMobileOpen, onCloseMobile }: AdminSidebarProps) => {
                               : "text-gray-500 hover:text-white hover:bg-white/5",
                           )}
                         >
-                          {child.label}
+                          {t(`items.${child.label}`)}
                         </Link>
                       );
                     })}
@@ -308,8 +315,8 @@ const AdminSidebar = ({ isMobileOpen, onCloseMobile }: AdminSidebarProps) => {
         {/* Footer */}
         <div className="px-5 py-4 border-t border-white/5 shrink-0">
           <div className="flex items-center gap-2 text-[0.6875rem] text-gray-500">
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-            All systems operational
+            <span className="w-1.5 h-1.5 shrink-0 rounded-full bg-emerald-400" />
+            {t("status")}
           </div>
         </div>
       </aside>

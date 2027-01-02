@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import clsx from "clsx";
+import { useFormatter, useTranslations } from "next-intl";
 import {
   HiOutlineLifebuoy,
   HiOutlineExclamationTriangle,
@@ -18,9 +19,6 @@ import {
   type TicketStatus,
   type TicketPriority,
   type TicketScope,
-  TICKET_TYPE_LABEL,
-  TICKET_STATUS_LABEL,
-  TICKET_PRIORITY_LABEL,
 } from "@/hooks/useAdminSupport";
 import {
   AdminPageHeader,
@@ -41,7 +39,7 @@ import KebabMenu, { type KebabAction } from "./KebabMenu";
 import TicketDetailDialog from "./TicketDetailDialog";
 import { useUserProfile } from "@/hooks/useUserProfile";
 import { useToaster } from "@/components/ui/Toaster";
-import { formatDate } from "@/lib/date-utils";
+import { localizedDay } from "@/lib/date-utils";
 
 // ─── Pill styles ─────────────────────────────────────────────────────────────
 
@@ -63,19 +61,28 @@ const PRIORITY_TONE: Record<TicketPriority, string> = {
 
 type FilterValue = "all" | TicketStatus | "critical_unresolved";
 
-const FILTER_OPTIONS: { value: FilterValue; label: string }[] = [
-  { value: "all", label: "All Tickets" },
-  { value: "open", label: "Open" },
-  { value: "in_progress", label: "In Progress" },
-  { value: "resolved", label: "Resolved" },
-  { value: "closed", label: "Closed" },
-  { value: "critical_unresolved", label: "Critical (unresolved)" },
+const FILTER_OPTIONS: readonly FilterValue[] = [
+  "all",
+  "open",
+  "in_progress",
+  "resolved",
+  "closed",
+  "critical_unresolved",
 ];
 
+const SCOPES: readonly TicketScope[] = ["mine", "unassigned", "all"];
 
 // ─── Page ────────────────────────────────────────────────────────────────────
 
 const SupportTickets = () => {
+  const t = useTranslations("Admin.content.support");
+  const tTicket = useTranslations("Admin.people.ticket");
+  const format = useFormatter();
+  const filterLabel = (value: FilterValue) => {
+    if (value === "all") return t("filters.all");
+    if (value === "critical_unresolved") return t("filters.criticalUnresolved");
+    return tTicket(`status.${value}`);
+  };
   const [page, setPage] = useState(1);
   const { tickets, pagination, isLoading, isError, mutate } = useAdminSupportTickets(page);
   const { userProfile } = useUserProfile();
@@ -90,9 +97,9 @@ const SupportTickets = () => {
   const currentAdmin = useMemo(
     () => ({
       id: (userProfile as { id?: string } | null)?.id ?? "",
-      name: userProfile?.full_name ?? "Admin",
+      name: userProfile?.full_name ?? t("adminFallbackName"),
     }),
-    [userProfile],
+    [userProfile, t],
   );
 
   /*
@@ -107,13 +114,13 @@ const SupportTickets = () => {
     const count = (value: number) => (known ? value : "-");
     return {
       total: count(tickets.length),
-      open: count(tickets.filter((t) => t.status === "open").length),
+      open: count(tickets.filter((item) => item.status === "open").length),
       criticalUnresolved: count(
         tickets.filter(
-          (t) =>
-            t.priority === "critical" &&
-            t.status !== "resolved" &&
-            t.status !== "closed",
+          (item) =>
+            item.priority === "critical" &&
+            item.status !== "resolved" &&
+            item.status !== "closed",
         ).length,
       ),
     };
@@ -122,87 +129,87 @@ const SupportTickets = () => {
   const visible = useMemo(() => {
     let list = tickets;
     if (scope === "mine") {
-      list = list.filter((t) => t.assignedTo?.id === currentAdmin.id);
+      list = list.filter((item) => item.assignedTo?.id === currentAdmin.id);
     } else if (scope === "unassigned") {
-      list = list.filter((t) => !t.assignedTo);
+      list = list.filter((item) => !item.assignedTo);
     }
     if (filter === "all") return list;
     if (filter === "critical_unresolved") {
       return list.filter(
-        (t) =>
-          t.priority === "critical" &&
-          t.status !== "resolved" &&
-          t.status !== "closed",
+        (item) =>
+          item.priority === "critical" &&
+          item.status !== "resolved" &&
+          item.status !== "closed",
       );
     }
-    return list.filter((t) => t.status === filter);
+    return list.filter((item) => item.status === filter);
   }, [tickets, filter, scope, currentAdmin.id]);
 
   const openTicket = useMemo(
-    () => tickets.find((t) => t.id === openTicketId) ?? null,
+    () => tickets.find((item) => item.id === openTicketId) ?? null,
     [tickets, openTicketId],
   );
 
   const handleTicketChange = async (next: AdminTicket) => {
     await mutate(
       {
-        tickets: tickets.map((t) => (t.id === next.id ? next : t)),
+        tickets: tickets.map((item) => (item.id === next.id ? next : item)),
         pagination,
       },
       false,
     );
   };
 
-  const handleClaim = async (t: AdminTicket) => {
+  const handleClaim = async (item: AdminTicket) => {
     if (!currentAdmin.id) {
-      showToast({ type: "error", title: "You need to be signed in." });
+      showToast({ type: "error", title: t("toasts.signInNeeded") });
       return;
     }
-    if (t.assignedTo?.id === currentAdmin.id) return;
+    if (item.assignedTo?.id === currentAdmin.id) return;
     try {
-      await claimAdminTicket(t.id, currentAdmin);
-      const updated: AdminTicket = { ...t, assignedTo: currentAdmin };
+      await claimAdminTicket(item.id, currentAdmin);
+      const updated: AdminTicket = { ...item, assignedTo: currentAdmin };
       await handleTicketChange(updated);
       showToast({
         type: "success",
-        title: "Ticket claimed",
-        description: t.subject,
+        title: t("toasts.claimed"),
+        description: item.subject,
       });
     } catch {
-      showToast({ type: "error", title: "Couldn't claim ticket" });
+      showToast({ type: "error", title: t("toasts.claimFailed") });
     }
   };
 
-  const handleResolve = async (t: AdminTicket) => {
+  const handleResolve = async (item: AdminTicket) => {
     try {
-      await resolveAdminTicket(t.id);
-      await handleTicketChange({ ...t, status: "resolved" });
-      showToast({ type: "success", title: "Ticket resolved", description: t.subject });
+      await resolveAdminTicket(item.id);
+      await handleTicketChange({ ...item, status: "resolved" });
+      showToast({ type: "success", title: t("toasts.resolved"), description: item.subject });
     } catch {
-      showToast({ type: "error", title: "Couldn't resolve ticket" });
+      showToast({ type: "error", title: t("toasts.resolveFailed") });
     }
   };
 
-  const rowActions = (t: AdminTicket): KebabAction[] => {
+  const rowActions = (item: AdminTicket): KebabAction[] => {
     const actions: KebabAction[] = [
       {
-        label: "View ticket",
+        label: t("actions.view"),
         icon: HiOutlineEye,
-        onClick: () => setOpenTicketId(t.id),
+        onClick: () => setOpenTicketId(item.id),
       },
     ];
-    if (!t.assignedTo) {
+    if (!item.assignedTo) {
       actions.push({
-        label: "Claim",
+        label: t("actions.claim"),
         icon: HiOutlineHandRaised,
-        onClick: () => handleClaim(t),
+        onClick: () => handleClaim(item),
       });
     }
-    if (t.status !== "resolved" && t.status !== "closed") {
+    if (item.status !== "resolved" && item.status !== "closed") {
       actions.push({
-        label: "Mark resolved",
+        label: t("actions.resolve"),
         icon: HiOutlineCheckCircle,
-        onClick: () => handleResolve(t),
+        onClick: () => handleResolve(item),
       });
     }
     return actions;
@@ -211,16 +218,16 @@ const SupportTickets = () => {
   return (
     <div className="max-w-7xl mx-auto space-y-6">
       <AdminPageHeader
-        title="Support Tickets"
-        description="Manage and respond to user support requests."
+        title={t("title")}
+        description={t("description")}
       />
 
       {/* Stats */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 md:gap-5">
-        <AdminStatCard label="Total Tickets" value={stats.total} tone="indigo" />
-        <AdminStatCard label="Open Tickets" value={stats.open} tone="amber" />
+        <AdminStatCard label={t("totalTickets")} value={stats.total} tone="indigo" />
+        <AdminStatCard label={t("openTickets")} value={stats.open} tone="amber" />
         <AdminStatCard
-          label="Critical Unresolved"
+          label={t("criticalUnresolved")}
           value={stats.criticalUnresolved}
           tone="rose"
         />
@@ -230,23 +237,17 @@ const SupportTickets = () => {
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div
           role="tablist"
-          aria-label="Ticket scope"
+          aria-label={t("scopeLabel")}
           className="inline-flex items-center rounded-xl border border-gray-200 bg-white p-1"
         >
-          {(
-            [
-              { value: "mine", label: "Mine" },
-              { value: "unassigned", label: "Unassigned" },
-              { value: "all", label: "All" },
-            ] as const
-          ).map((opt) => {
-            const active = scope === opt.value;
+          {SCOPES.map((value) => {
+            const active = scope === value;
             return (
               <button
-                key={opt.value}
+                key={value}
                 role="tab"
                 aria-selected={active}
-                onClick={() => setScope(opt.value)}
+                onClick={() => setScope(value)}
                 className={clsx(
                   "px-3.5 py-1.5 rounded-lg text-xs md:text-sm font-semibold transition-colors",
                   active
@@ -254,7 +255,7 @@ const SupportTickets = () => {
                     : "text-gray-600 hover:text-gray-900",
                 )}
               >
-                {opt.label}
+                {t(`scope.${value}`)}
               </button>
             );
           })}
@@ -265,7 +266,7 @@ const SupportTickets = () => {
             htmlFor="ticket-filter"
             className="text-sm font-semibold text-gray-700"
           >
-            Filter:
+            {t("filterLabel")}
           </label>
           <div className="relative">
             <select
@@ -274,9 +275,9 @@ const SupportTickets = () => {
               onChange={(e) => setFilter(e.target.value as FilterValue)}
               className="appearance-none pl-3.5 pr-9 py-2 rounded-xl border border-gray-200 bg-white text-sm font-medium text-gray-800 outline-none focus:border-primary focus:ring-2 focus:ring-primary/30 transition cursor-pointer"
             >
-              {FILTER_OPTIONS.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.label}
+              {FILTER_OPTIONS.map((value) => (
+                <option key={value} value={value}>
+                  {filterLabel(value)}
                 </option>
               ))}
             </select>
@@ -294,99 +295,95 @@ const SupportTickets = () => {
       <AdminTablePanel>
         <AdminTable>
           <AdminTableHead>
-            <AdminTableTh>Ticket ID</AdminTableTh>
-            <AdminTableTh>Subject</AdminTableTh>
-            <AdminTableTh>Submitted By</AdminTableTh>
-            <AdminTableTh>Type</AdminTableTh>
-            <AdminTableTh>Priority</AdminTableTh>
-            <AdminTableTh>Status</AdminTableTh>
-            <AdminTableTh>Assignee</AdminTableTh>
-            <AdminTableTh>Date</AdminTableTh>
-            <AdminTableTh align="right">Actions</AdminTableTh>
+            <AdminTableTh>{t("columns.ticketId")}</AdminTableTh>
+            <AdminTableTh>{t("columns.subject")}</AdminTableTh>
+            <AdminTableTh>{t("columns.submittedBy")}</AdminTableTh>
+            <AdminTableTh>{t("columns.type")}</AdminTableTh>
+            <AdminTableTh>{t("columns.priority")}</AdminTableTh>
+            <AdminTableTh>{t("columns.status")}</AdminTableTh>
+            <AdminTableTh>{t("columns.assignee")}</AdminTableTh>
+            <AdminTableTh>{t("columns.date")}</AdminTableTh>
+            <AdminTableTh align="right">{t("columns.actions")}</AdminTableTh>
           </AdminTableHead>
           <AdminTableBody>
             {isLoading
               ? Array.from({ length: 5 }).map((_, i) => (
                   <AdminRowSkeleton key={i} columns={9} />
                 ))
-              : visible.map((t) => (
-                  <AdminTableRow key={t.id} onOpen={() => setOpenTicketId(t.id)}>
+              : visible.map((item) => (
+                  <AdminTableRow key={item.id} onOpen={() => setOpenTicketId(item.id)}>
                     <AdminTableTd className="font-semibold text-gray-700 tabular-nums">
-                      {t.reference}
+                      {item.reference}
                     </AdminTableTd>
                     <AdminTableTd className="font-semibold text-gray-900 max-w-xs">
-                      <span className="block truncate" title={t.subject}>
-                        {t.subject}
+                      <span className="block truncate" title={item.subject}>
+                        {item.subject}
                       </span>
                     </AdminTableTd>
-                    <AdminTableTd>{t.submitter.name}</AdminTableTd>
+                    <AdminTableTd>{item.submitter.name}</AdminTableTd>
                     <AdminTableTd className="text-gray-600">
-                      {TICKET_TYPE_LABEL[t.type]}
+                      {tTicket(`type.${item.type}`)}
                     </AdminTableTd>
                     <AdminTableTd>
                       <span
                         className={clsx(
                           "inline-flex items-center px-2.5 py-1 rounded-full text-[0.6875rem] font-semibold ring-1",
-                          PRIORITY_TONE[t.priority],
+                          PRIORITY_TONE[item.priority],
                         )}
                       >
-                        {TICKET_PRIORITY_LABEL[t.priority]}
+                        {tTicket(`priority.${item.priority}`)}
                       </span>
                     </AdminTableTd>
                     <AdminTableTd>
                       <span
                         className={clsx(
                           "inline-flex items-center px-2.5 py-1 rounded-full text-[0.6875rem] font-semibold ring-1",
-                          STATUS_TONE[t.status],
+                          STATUS_TONE[item.status],
                         )}
                       >
-                        {TICKET_STATUS_LABEL[t.status]}
+                        {tTicket(`status.${item.status}`)}
                       </span>
                     </AdminTableTd>
                     <AdminTableTd className="text-gray-700">
-                      {t.assignedTo ? (
+                      {item.assignedTo ? (
                         <span
                           className={clsx(
                             "inline-flex items-center px-2.5 py-1 rounded-full text-[0.6875rem] font-semibold ring-1",
-                            t.assignedTo.id === currentAdmin.id
+                            item.assignedTo.id === currentAdmin.id
                               ? "bg-primary/10 text-primary ring-primary/20"
                               : "bg-gray-100 text-gray-700 ring-gray-200/70",
                           )}
                         >
-                          {t.assignedTo.id === currentAdmin.id
-                            ? "You"
-                            : t.assignedTo.name}
+                          {item.assignedTo.id === currentAdmin.id
+                            ? t("you")
+                            : item.assignedTo.name}
                         </span>
                       ) : (
                         <span className="text-xs text-gray-400 italic">
-                          Unassigned
+                          {t("unassigned")}
                         </span>
                       )}
                     </AdminTableTd>
                     <AdminTableTd className="tabular-nums text-gray-600">
-                      {formatDate(t.createdAt)}
+                      {localizedDay(format.dateTime, item.createdAt) || "-"}
                     </AdminTableTd>
                     <AdminTableTd align="right">
-                      <KebabMenu actions={rowActions(t)} />
+                      <KebabMenu actions={rowActions(item)} />
                     </AdminTableTd>
                   </AdminTableRow>
                 ))}
           </AdminTableBody>
         </AdminTable>
         {!isLoading && isError && (
-          <AdminLoadError what="support tickets" onRetry={() => mutate()} />
+          <AdminLoadError what={t("loadErrorWhat")} onRetry={() => mutate()} />
         )}
         {!isLoading && !isError && visible.length === 0 && (
           <AdminEmptyState
             title={
-              filter === "all"
-                ? "No support tickets yet"
-                : "No tickets match this filter"
+              filter === "all" ? t("emptyAllTitle") : t("emptyFilteredTitle")
             }
             description={
-              filter === "all"
-                ? "User-submitted tickets will appear here."
-                : "Try a different filter to see other tickets."
+              filter === "all" ? t("emptyAllBody") : t("emptyFilteredBody")
             }
             icon={
               filter === "critical_unresolved"

@@ -12,7 +12,7 @@
  * is the quickest answer to "is it live, and does it read right?".
  */
 
-import { render, screen } from "@testing-library/react";
+import { renderWithIntl as render, screen } from "@/test-utils/renderWithIntl";
 import "@testing-library/jest-dom";
 import { JobResultCard } from "@/components/ui/JobResultCard";
 

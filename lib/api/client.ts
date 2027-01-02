@@ -3,6 +3,7 @@
  * Base URL, request helpers, and common utilities
  */
 
+import type { Locale } from "@/i18n/routing";
 import { API_CONFIG } from "../api-config";
 import type { Attachment, BackendAttachment } from "@/types/api";
 import { analyticsAllowed } from "@/lib/consent";
@@ -50,8 +51,8 @@ export interface ApiFieldError {
  * backend author knows they are holding: the events editor has to tell a 409
  * from a 500 to say "somebody else changed this" instead of "that failed".
  *
- * Only raised for a response. A network failure is still a plain Error,
- * because there is no status to carry.
+ * Only raised for a response. A network failure is a NetworkError, because
+ * there is no status to carry.
  */
 export class ApiError extends Error {
   readonly status: number;
@@ -81,6 +82,39 @@ export class ApiError extends Error {
 /** Whether a thrown value is the server refusing with a given status. */
 export function isApiStatus(error: unknown, status: number): boolean {
   return error instanceof ApiError && error.status === status;
+}
+
+/**
+ * Said here and not in the catalogue because this is thrown outside React,
+ * and most screens show a caught error's message as it is.
+ */
+const UNREACHABLE: Record<Locale, string> = {
+  en: "We couldn't reach the server. Check your connection and try again.",
+  fr: "Impossible de joindre le serveur. Vérifiez votre connexion et réessayez.",
+};
+
+const pageLocale = (): Locale =>
+  typeof document !== "undefined" &&
+  document.documentElement.lang.startsWith("fr")
+    ? "fr"
+    : "en";
+
+/**
+ * The request never reached an answer. Not an ApiError, which callers read as
+ * a refusal.
+ */
+export class NetworkError extends Error {
+  constructor() {
+    super(UNREACHABLE[pageLocale()]);
+    this.name = "NetworkError";
+  }
+}
+
+/**
+ * The sentence to show for a thrown value, or the caller's fallback.
+ */
+export function errorSentence(error: unknown, fallback: string): string {
+  return error instanceof Error ? error.message : fallback;
 }
 
 // Once a dead session is detected we send the user to sign in exactly once —
@@ -207,9 +241,12 @@ export async function apiFetch<T>(
         payload = await response.json();
       } else {
         const textPayload = await response.text();
-        throw new Error(
+        // Something between us and the API answered, a proxy's error page for
+        // one. Its text is for the log and not for the reader.
+        console.error(
           `Server returned non-JSON response: ${response.status} ${response.statusText}. Response: ${textPayload}`,
         );
+        throw new NetworkError();
       }
     }
 
@@ -238,9 +275,7 @@ export async function apiFetch<T>(
     return payload as T;
   } catch (error) {
     if (error instanceof TypeError && error.message.includes("fetch")) {
-      throw new Error(
-        `Network error: Unable to connect to the server. Please try again.`,
-      );
+      throw new NetworkError();
     }
 
     throw error;

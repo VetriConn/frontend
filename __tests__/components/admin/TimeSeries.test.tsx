@@ -7,7 +7,7 @@
  * The sparse-series gap is the same class of bug waiting to happen.
  */
 
-import { render, screen, fireEvent, within } from "@testing-library/react";
+import { renderWithIntl as render, screen, fireEvent, within } from "@/test-utils/renderWithIntl";
 import TimeSeries from "@/components/pages/admin/charts/TimeSeries";
 import type { TelemetryDaily } from "@/lib/api/telemetry";
 

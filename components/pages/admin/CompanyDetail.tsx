@@ -1,7 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { companyIndustryLabel } from "@/lib/company-fields";
+import { useFormatter, useTranslations } from "next-intl";
+import {
+  COMPANY_SIZES,
+  localizedCompanyIndustryLabel,
+} from "@/lib/company-fields";
 import { useState } from "react";
 import useSWR from "swr";
 import {
@@ -20,13 +24,13 @@ import {
 } from "@/lib/api/companies";
 import { StatusPill } from "./AdminTablePanel";
 import StepUpDialog, { type StepUpCreds } from "./StepUpDialog";
-import type { StepUpRefusal } from "./StepUpFields";
-import { applyCompanyStanding, companyStandingError } from "./companyStanding";
+import { stepUpRefusal as refusalFor, type StepUpRefusal } from "./StepUpFields";
+import { applyCompanyStanding } from "./companyStanding";
 import ConfirmDialog from "./ConfirmDialog";
-import { REJECT_COMPANY_CONFIRM } from "./confirmCopy";
+import { useConfirmCopy } from "./confirmCopy";
 import { useToaster } from "@/components/ui/Toaster";
 import { safeHttpUrl } from "@/lib/safe-url";
-import { formatDate } from "@/lib/date-utils";
+import { localizedDay } from "@/lib/date-utils";
 
 const STATUS_TONE: Record<CompanyStatus, "amber" | "emerald" | "rose" | "gray"> = {
   pending: "amber",
@@ -44,7 +48,9 @@ const Field = ({
   label: string;
   value?: React.ReactNode;
   href?: string;
-}) => (
+}) => {
+  const t = useTranslations("Admin.moderation.companyDetail");
+  return (
   <div>
     <dt className="text-xs font-semibold text-gray-500 uppercase tracking-wide">
       {label}
@@ -62,11 +68,12 @@ const Field = ({
       ) : value ? (
         value
       ) : (
-        <span className="text-gray-400">Not provided</span>
+        <span className="text-gray-400">{t("notProvided")}</span>
       )}
     </dd>
   </div>
-);
+  );
+};
 
 const CompanyDetail = ({
   companyId,
@@ -75,6 +82,11 @@ const CompanyDetail = ({
   companyId: string;
   onChanged?: () => void;
 }) => {
+  const t = useTranslations("Admin.moderation.companyDetail");
+  const tCompanies = useTranslations("Admin.moderation.companies");
+  const tVocabulary = useTranslations("App.companies.vocabulary");
+  const confirm = useConfirmCopy();
+  const format = useFormatter();
   const { data: company, isLoading, mutate } = useSWR<AdminCompanyDetail>(
     ["admin-company", companyId],
     () => adminGetCompany(companyId),
@@ -93,14 +105,14 @@ const CompanyDetail = ({
   if (isLoading) {
     return (
       <div className="max-w-4xl mx-auto py-16 text-center text-sm text-gray-500">
-        Loading company…
+        {t("loading")}
       </div>
     );
   }
   if (!company) {
     return (
       <div className="max-w-4xl mx-auto py-16 text-center text-sm text-gray-500">
-        Company not found.
+        {t("notFound")}
       </div>
     );
   }
@@ -109,18 +121,20 @@ const CompanyDetail = ({
     .filter(Boolean)
     .join(", ");
   const website = safeHttpUrl(company.website);
+  const industry = localizedCompanyIndustryLabel(tVocabulary, company.industry);
+  const sizeCode = COMPANY_SIZES.find((code) => code === company.size);
 
   const handleApprove = async () => {
     setBusy(true);
     try {
       await adminApproveCompany(company._id);
-      showToast({ type: "success", title: "Company approved" });
+      showToast({ type: "success", title: tCompanies("approved") });
       await mutate();
       onChanged?.();
     } catch (err) {
       showToast({
         type: "error",
-        title: "Couldn't approve",
+        title: t("approveFailed"),
         description: err instanceof Error ? err.message : undefined,
       });
     } finally {
@@ -133,14 +147,14 @@ const CompanyDetail = ({
     setRejectBusy(true);
     try {
       await adminRejectCompany(company._id, reason.trim());
-      showToast({ type: "success", title: "Company rejected" });
+      showToast({ type: "success", title: tCompanies("rejected") });
       setRejecting(false);
       await mutate();
       onChanged?.();
     } catch (err) {
       showToast({
         type: "error",
-        title: "Couldn't reject",
+        title: t("rejectFailed"),
         description: err instanceof Error ? err.message : undefined,
       });
     } finally {
@@ -162,7 +176,10 @@ const CompanyDetail = ({
       await applyCompanyStanding(company._id, stepUp, creds);
       showToast({
         type: "success",
-        title: stepUp === "suspend" ? "Company suspended" : "Company reinstated",
+        title:
+          stepUp === "suspend"
+            ? tCompanies("suspended")
+            : tCompanies("reinstated"),
       });
       setStepUp(null);
       await mutate();
@@ -171,7 +188,7 @@ const CompanyDetail = ({
       // In the dialog, beside the fields, and the dialog stays open: the
       // usual cause is a mistyped password or a code that was already used,
       // and the admin's reason is still typed.
-      setStepUpRefusal(companyStandingError(caught));
+      setStepUpRefusal(refusalFor(caught, tCompanies("standingFailed")));
     } finally {
       setStepUpBusy(false);
     }
@@ -198,11 +215,11 @@ const CompanyDetail = ({
             <div className="flex items-center gap-3 flex-wrap">
               <h2 className="text-xl font-bold text-gray-900">{company.name}</h2>
               <StatusPill tone={STATUS_TONE[company.status]}>
-                {company.status}
+                {tCompanies(`status.${company.status}`)}
               </StatusPill>
             </div>
             <p className="text-sm text-gray-500 mt-1">
-              {company.tagline || companyIndustryLabel(company.industry) || "-"}
+              {company.tagline || industry || "-"}
             </p>
           </div>
           <div className="flex items-center gap-2 shrink-0">
@@ -213,14 +230,16 @@ const CompanyDetail = ({
                   disabled={busy}
                   className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-emerald-600 text-white text-sm font-semibold hover:bg-emerald-700 disabled:opacity-50"
                 >
-                  <HiOutlineCheck className="w-4 h-4" /> Approve
+                  <HiOutlineCheck className="w-4 h-4" />{" "}
+                  {tCompanies("approve")}
                 </button>
                 <button
                   onClick={() => setRejecting(true)}
                   disabled={busy}
                   className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg border border-gray-200 bg-white text-sm font-semibold text-gray-700 hover:bg-gray-50"
                 >
-                  <HiOutlineXMark className="w-4 h-4" /> Reject
+                  <HiOutlineXMark className="w-4 h-4" />{" "}
+                  {tCompanies("reject")}
                 </button>
               </>
             )}
@@ -229,7 +248,7 @@ const CompanyDetail = ({
                 onClick={() => setStepUp("suspend")}
                 className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg border border-rose-200 bg-white text-sm font-semibold text-rose-600 hover:bg-rose-50"
               >
-                Suspend
+                {tCompanies("suspend")}
               </button>
             )}
             {company.status === "suspended" && (
@@ -237,14 +256,14 @@ const CompanyDetail = ({
                 onClick={() => setStepUp("reinstate")}
                 className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg border border-gray-200 bg-white text-sm font-semibold text-gray-700 hover:bg-gray-50"
               >
-                Reinstate
+                {tCompanies("reinstate")}
               </button>
             )}
           </div>
         </div>
         {company.status === "rejected" && company.rejection_reason && (
           <p className="mt-4 text-sm text-rose-600 bg-rose-50 border border-rose-100 rounded-lg px-3 py-2">
-            <span className="font-semibold">Rejection reason:</span>{" "}
+            <span className="font-semibold">{t("rejectionReason")}</span>{" "}
             {company.rejection_reason}
           </p>
         )}
@@ -253,7 +272,7 @@ const CompanyDetail = ({
       {/* Requesting account */}
       <div className="pb-6 border-b border-gray-100">
         <h2 className="text-sm font-bold text-gray-900 mb-4">
-          Requesting account
+          {t("requestingAccount")}
         </h2>
         {company.owner ? (
           <div className="flex items-center justify-between gap-4 flex-wrap">
@@ -283,47 +302,53 @@ const CompanyDetail = ({
               href={`/admin/users/${company.owner.id}`}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-gray-200 bg-white text-xs font-semibold text-gray-700 hover:bg-gray-50 shrink-0"
             >
-              View profile
+              {t("viewProfile")}
               <HiOutlineArrowTopRightOnSquare className="w-3.5 h-3.5" />
             </Link>
           </div>
         ) : (
-          <p className="text-sm text-gray-400">Owner account not found.</p>
+          <p className="text-sm text-gray-400">{t("ownerNotFound")}</p>
         )}
       </div>
 
       {/* Submitted details */}
       <div>
         <h2 className="text-sm font-bold text-gray-900 mb-4">
-          Submitted details
+          {t("submittedDetails")}
         </h2>
         <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-5">
-          <Field label="Industry" value={companyIndustryLabel(company.industry)} />
-          <Field label="Company size" value={company.size} />
-          <Field label="Location" value={location} />
+          <Field label={t("industry")} value={industry} />
           <Field
-            label="Email"
+            label={t("size")}
+            value={sizeCode ? tVocabulary(`size.${sizeCode}`) : company.size}
+          />
+          <Field label={t("location")} value={location} />
+          <Field
+            label={t("email")}
             value={company.email}
             href={company.email ? `mailto:${company.email}` : undefined}
           />
-          <Field label="Phone" value={company.phone_number} />
-          <Field label="Website" value={website} href={website} />
-          <Field label="RC number" value={company.rc_number} />
+          <Field label={t("phone")} value={company.phone_number} />
+          <Field label={t("website")} value={website} href={website} />
+          <Field label={t("rcNumber")} value={company.rc_number} />
           <Field
-            label="Registration authority"
+            label={t("authority")}
             value={company.registration_authority}
           />
-          <Field label="Business number" value={company.business_number} />
-          <Field label="Submitted" value={formatDate(company.createdAt)} />
+          <Field label={t("businessNumber")} value={company.business_number} />
+          <Field
+            label={t("submitted")}
+            value={localizedDay(format.dateTime, company.createdAt) || "-"}
+          />
           {/* A record of what the applicant declared, not a check we ran.
               The submission form makes this tick box required, so an approved
               company always reads "Attested". It is here so a reviewer can see
               the declaration was made, and it is deliberately not a badge. */}
           <Field
-            label="Authorized rep"
+            label={t("authorizedRep")}
             value={
               company.authorized_rep_verified
-                ? "Attested by the applicant at submission"
+                ? t("attested")
                 : undefined
             }
           />
@@ -331,7 +356,7 @@ const CompanyDetail = ({
         {company.about_company && (
           <div className="mt-6">
             <dt className="text-xs font-semibold text-gray-500 uppercase tracking-wide">
-              About
+              {t("about")}
             </dt>
             <dd className="mt-1 text-sm text-gray-700 whitespace-pre-line">
               {company.about_company}
@@ -342,7 +367,7 @@ const CompanyDetail = ({
 
       {/* Dialogs */}
       <ConfirmDialog
-        {...REJECT_COMPANY_CONFIRM}
+        {...confirm.rejectCompany}
         open={rejecting}
         subject={company.name}
         busy={rejectBusy}
@@ -354,15 +379,19 @@ const CompanyDetail = ({
           open
           title={
             stepUp === "suspend"
-              ? "Suspend this company?"
-              : "Reinstate this company?"
+              ? tCompanies("suspendTitle")
+              : tCompanies("reinstateTitle")
           }
           description={
             stepUp === "suspend"
-              ? `${company.name} will stop being able to post jobs.`
-              : `${company.name} can post jobs again.`
+              ? tCompanies("suspendDescription", { name: company.name })
+              : tCompanies("reinstateDescription", { name: company.name })
           }
-          confirmLabel={stepUp === "suspend" ? "Suspend" : "Reinstate"}
+          confirmLabel={
+            stepUp === "suspend"
+              ? tCompanies("suspend")
+              : tCompanies("reinstate")
+          }
           // Every action behind a step-up prompt is high risk by
           // definition, including the reversals. Reinstating used to record
           // nothing, so the trail could say why an account was suspended and

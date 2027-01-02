@@ -3,31 +3,37 @@
 import React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useTranslations } from "next-intl";
+import type { Messages } from "@/messages/en";
 import { HiOutlineChevronRight, HiOutlineHome } from "react-icons/hi2";
 
-// Map route segments to labels — the SAME labels the nav uses, so a page
-// never wears one name in the menu and another in the breadcrumb.
-const ROUTE_LABELS: Record<string, string> = {
-  dashboard: "Dashboard",
-  profile: "My Profile",
-  settings: "Account Settings",
-  "find-jobs": "Browse Jobs",
-  "applied-jobs": "Applied Jobs",
-  "saved-jobs": "Saved Jobs",
-  "saved-searches": "Saved Searches",
-  "application-drafts": "Application Drafts",
-  notifications: "Notifications",
-  community: "Community",
-  inbox: "Inbox",
-  companies: "Companies",
-  "post-job": "Post a Job",
-  postings: "My Postings",
-  drafts: "Drafts",
-  applications: "Applicants",
-  billing: "Billing",
+type CrumbKey = keyof Messages["Shared"]["breadcrumbs"];
+
+// Route segments to catalogue keys. The words are the SAME ones the nav uses,
+// so a page never wears one name in the menu and another in the breadcrumb.
+const ROUTE_KEYS: Record<string, CrumbKey> = {
+  dashboard: "dashboard",
+  profile: "profile",
+  settings: "settings",
+  "find-jobs": "findJobs",
+  "applied-jobs": "appliedJobs",
+  "saved-jobs": "savedJobs",
+  "saved-searches": "savedSearches",
+  "application-drafts": "applicationDrafts",
+  notifications: "notifications",
+  community: "community",
+  inbox: "inbox",
+  companies: "companies",
+  apply: "apply",
+  "post-job": "postJob",
+  postings: "postings",
+  drafts: "drafts",
+  applications: "applications",
+  billing: "billing",
 };
 
 export const Breadcrumbs: React.FC = () => {
+  const t = useTranslations("Shared.breadcrumbs");
   const pathname = usePathname();
 
   // Only show breadcrumbs within /dashboard sub-pages
@@ -44,18 +50,19 @@ export const Breadcrumbs: React.FC = () => {
     // A detail route's id segment (Mongo ObjectId or similar) must not be
     // title-cased into the trail as gibberish.
     if (/^[0-9a-f]{24}$/i.test(segment)) {
-      return { href, label: "Details", isLast: index === segments.length - 1 };
+      return { href, label: t("details"), isLast: index === segments.length - 1 };
     }
-    const label =
-      ROUTE_LABELS[segment] ||
-      segment.replace(/-/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+    const key = ROUTE_KEYS[segment];
+    const label = key
+      ? t(key)
+      : segment.replace(/-/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
     const isLast = index === segments.length - 1;
 
     return { href, label, isLast };
   });
 
   return (
-    <nav aria-label="Breadcrumb" className="bg-red-50 border-b border-red-100">
+    <nav aria-label={t("label")} className="bg-red-50 border-b border-red-100">
       <div className="max-w-7xl mx-auto px-6 lg:px-4 py-2.5">
         <ol className="flex items-center gap-1.5 text-sm">
           {crumbs.map((crumb, index) => (

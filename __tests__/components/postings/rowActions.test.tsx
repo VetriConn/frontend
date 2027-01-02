@@ -7,7 +7,11 @@
  * a menu now, and the row itself opens the public posting.
  */
 
-import { render, screen, within } from "@testing-library/react";
+import {
+  renderWithIntl as render,
+  screen,
+  within,
+} from "@/test-utils/renderWithIntl";
 import userEvent from "@testing-library/user-event";
 import "@testing-library/jest-dom";
 import KebabMenu, { type KebabAction } from "@/components/pages/admin/KebabMenu";

@@ -2,7 +2,7 @@
  * Unit Tests for EditDialog Component
  */
 
-import { render, screen, waitFor } from '@testing-library/react';
+import { renderWithIntl as render, screen, waitFor } from "@/test-utils/renderWithIntl";
 import userEvent from '@testing-library/user-event';
 import { EditDialog } from '@/components/ui/EditDialog';
 

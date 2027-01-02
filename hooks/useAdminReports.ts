@@ -57,19 +57,3 @@ export async function resolveAdminReport(
 ): Promise<void> {
   await adminResolveReport(id, status);
 }
-
-// ─── Display helpers ─────────────────────────────────────────────────────────
-
-export const TARGET_TYPE_LABEL: Record<ReportTargetType, string> = {
-  job: "Job",
-  company: "Company",
-  company_member: "Company member",
-};
-
-export const REASON_LABEL: Record<string, string> = {
-  scam: "Scam",
-  inappropriate: "Inappropriate",
-  spam: "Spam",
-  abuse: "Abuse",
-  other: "Other",
-};

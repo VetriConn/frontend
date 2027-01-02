@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import clsx from "clsx";
+import { useTranslations } from "next-intl";
 import { HiOutlineExclamationTriangle } from "react-icons/hi2";
 import { useModalFocus } from "@/hooks/useModalFocus";
 
@@ -30,7 +31,7 @@ const ConfirmDialog = ({
   subject,
   description,
   confirmLabel,
-  cancelLabel = "Cancel",
+  cancelLabel,
   tone = "danger",
   reasonLabel,
   reasonPlaceholder,
@@ -39,6 +40,7 @@ const ConfirmDialog = ({
   onClose,
   onConfirm,
 }: ConfirmDialogProps) => {
+  const t = useTranslations("Shared.confirmDialog");
   const [reason, setReason] = useState("");
   const panelRef = useModalFocus(open, onClose, { closeDisabled: busy });
 
@@ -114,7 +116,7 @@ const ConfirmDialog = ({
             disabled={busy}
             className="px-3.5 py-2 rounded-lg text-sm font-semibold text-gray-700 hover:bg-gray-100 disabled:opacity-50"
           >
-            {cancelLabel}
+            {cancelLabel ?? t("cancel")}
           </button>
           <button
             onClick={() =>
@@ -128,7 +130,7 @@ const ConfirmDialog = ({
                 : "bg-primary hover:bg-primary-hover",
             )}
           >
-            {busy ? "Working…" : confirmLabel}
+            {busy ? t("working") : confirmLabel}
           </button>
         </div>
       </div>

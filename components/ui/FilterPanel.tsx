@@ -2,6 +2,7 @@
 
 import { useState, useRef, useEffect, useId, useCallback } from "react";
 import clsx from "clsx";
+import { useLocale, useTranslations } from "next-intl";
 import { useAnchoredMenu } from "@/hooks/useAnchoredMenu";
 import {
   HiOutlineMapPin,
@@ -13,15 +14,13 @@ import {
   HiOutlineXMark,
 } from "react-icons/hi2";
 import {
-  PROVINCES,
   JOB_TYPES,
-  JOB_TYPE_LABELS,
   EXPERIENCE_LEVELS,
-  EXPERIENCE_LEVEL_LABELS,
   WORK_ARRANGEMENTS,
-  WORK_ARRANGEMENT_LABELS,
-  toOptions,
+  localizedFieldLabel,
+  type JobVocabulary,
 } from "@/lib/job-fields";
+import { localizedRegionOptions } from "@/lib/regions";
 import { PANEL_SURFACE } from "./panelStyles";
 
 interface FilterState {
@@ -45,37 +44,50 @@ interface FilterOption {
 }
 
 /**
- * Options derive from the shared vocabularies — the exact values the backend
+ * Options derive from the shared vocabularies, the exact values the backend
  * filters on. The old hand-written lists offered "flexible" (a schedule, not
- * a job type — that filter silently matched nothing), omitted lead-level
+ * a job type, so that filter silently matched nothing), omitted lead-level
  * jobs entirely, and listed US cities on a Canadian board. Location offers
  * the provinces the data actually carries.
  */
-const LOCATION_OPTIONS: FilterOption[] = [
-  { value: "", label: "Any location" },
-  // The value is the ISO code the backend stores in state_province; the
-  // label is the province name. Sending the name slug matched nothing,
-  // because the location column holds a city, not a province.
-  ...PROVINCES.map((province) => ({
-    value: province.code,
-    label: province.name,
-  })),
-];
+function useFilterOptions() {
+  const t = useTranslations("Shared.filters");
+  const tField = useTranslations("JobFields");
+  const tProvince = useTranslations("Provinces");
+  const locale = useLocale();
+  const vocabulary = (
+    anyLabel: string,
+    name: JobVocabulary,
+    values: readonly string[],
+  ): FilterOption[] => [
+    { value: "", label: anyLabel },
+    ...values.map((value) => ({
+      value,
+      label: localizedFieldLabel(tField, name, value) ?? value,
+    })),
+  ];
 
-const JOB_TYPE_OPTIONS: FilterOption[] = [
-  { value: "", label: "Any type" },
-  ...toOptions(JOB_TYPES, JOB_TYPE_LABELS),
-];
-
-const EXPERIENCE_OPTIONS: FilterOption[] = [
-  { value: "", label: "Any level" },
-  ...toOptions(EXPERIENCE_LEVELS, EXPERIENCE_LEVEL_LABELS),
-];
-
-const ARRANGEMENT_OPTIONS: FilterOption[] = [
-  { value: "", label: "Any arrangement" },
-  ...toOptions(WORK_ARRANGEMENTS, WORK_ARRANGEMENT_LABELS),
-];
+  return {
+    // The value is the ISO code the backend stores in state_province; the
+    // label is the province name. Sending the name slug matched nothing,
+    // because the location column holds a city, not a province.
+    location: [
+      { value: "", label: t("anyLocation") },
+      ...localizedRegionOptions("Canada", tProvince, locale),
+    ],
+    jobType: vocabulary(t("anyType"), "jobType", JOB_TYPES),
+    experienceLevel: vocabulary(
+      t("anyLevel"),
+      "experienceLevel",
+      EXPERIENCE_LEVELS,
+    ),
+    arrangement: vocabulary(
+      t("anyArrangement"),
+      "workArrangement",
+      WORK_ARRANGEMENTS,
+    ),
+  };
+}
 
 interface FilterDropdownProps {
   label: string;
@@ -103,7 +115,7 @@ const FilterDropdown = ({
    * This panel sits in a column with lg:overflow-y-auto, and an absolutely
    * positioned child is clipped at that column's edge with no way to scroll
    * the rest into view. A fixed element is positioned against the viewport
-   * and ancestor overflow cannot reach it — so no portal is needed here,
+   * and ancestor overflow cannot reach it, so no portal is needed here,
    * only real coordinates. See hooks/useAnchoredMenu.
    */
   const { coords } = useAnchoredMenu(isOpen, dropdownRef);
@@ -303,6 +315,8 @@ const FilterContent = ({
   onApplyFilters,
   onClearFilters,
 }: FilterPanelProps) => {
+  const t = useTranslations("Shared.filters");
+  const options = useFilterOptions();
   const handleLocationChange = (value: string) => {
     onFilterChange({ ...filters, location: value });
   };
@@ -323,41 +337,41 @@ const FilterContent = ({
     <>
       {/* Location Filter */}
       <FilterDropdown
-        label="Location"
+        label={t("location")}
         value={filters.location}
         onChange={handleLocationChange}
-        options={LOCATION_OPTIONS}
-        placeholder="Any location"
+        options={options.location}
+        placeholder={t("anyLocation")}
         icon={<HiOutlineMapPin className="w-4 h-4 md:w-5 md:h-5" />}
       />
 
       {/* Job Type Filter */}
       <FilterDropdown
-        label="Job Type"
+        label={t("jobType")}
         value={filters.jobType}
         onChange={handleJobTypeChange}
-        options={JOB_TYPE_OPTIONS}
-        placeholder="Any type"
+        options={options.jobType}
+        placeholder={t("anyType")}
         icon={<HiOutlineBriefcase className="w-4 h-4 md:w-5 md:h-5" />}
       />
 
       {/* Experience Level Filter */}
       <FilterDropdown
-        label="Experience Level"
+        label={t("experienceLevel")}
         value={filters.experienceLevel}
         onChange={handleExperienceLevelChange}
-        options={EXPERIENCE_OPTIONS}
-        placeholder="Any level"
+        options={options.experienceLevel}
+        placeholder={t("anyLevel")}
         icon={<HiOutlineUser className="w-4 h-4 md:w-5 md:h-5" />}
       />
 
       {/* Work Arrangement Filter */}
       <FilterDropdown
-        label="Work Arrangement"
+        label={t("arrangement")}
         value={filters.arrangement}
         onChange={handleArrangementChange}
-        options={ARRANGEMENT_OPTIONS}
-        placeholder="Any arrangement"
+        options={options.arrangement}
+        placeholder={t("anyArrangement")}
         icon={<HiOutlineBriefcase className="w-4 h-4 md:w-5 md:h-5" />}
       />
 
@@ -367,7 +381,7 @@ const FilterContent = ({
         onClick={onApplyFilters}
         className="btn-primary w-full mt-4 min-h-12"
       >
-        Apply Filters
+        {t("apply")}
       </button>
 
       {/* Clear All Link */}
@@ -377,7 +391,7 @@ const FilterContent = ({
         className="inline-flex items-center justify-center gap-2 w-full mt-3 text-sm text-gray-500 hover:text-gray-700 transition-colors min-h-[44px]"
       >
         <HiOutlineArrowPath className="w-4 h-4 md:w-5 md:h-5" />
-        <span>Clear all</span>
+        <span>{t("clear")}</span>
       </button>
     </>
   );
@@ -389,6 +403,7 @@ export const FilterPanel = ({
   onApplyFilters,
   onClearFilters,
 }: FilterPanelProps) => {
+  const t = useTranslations("Shared.filters");
   const [isMobileOpen, setIsMobileOpen] = useState(false);
 
   // Count active filters for badge display
@@ -445,7 +460,7 @@ export const FilterPanel = ({
         aria-controls="mobile-filter-drawer"
       >
         <HiOutlineAdjustmentsHorizontal className="w-5 h-5 md:w-6 md:h-6" />
-        <span>Filter Jobs</span>
+        <span>{t("title")}</span>
         {activeFilterCount > 0 && (
           <span className="bg-primary text-white text-xs font-medium px-2 py-0.5 rounded-full">
             {activeFilterCount}
@@ -474,13 +489,13 @@ export const FilterPanel = ({
             {/* Drawer Header */}
             <div className="sticky top-0 bg-white border-b border-gray-200 px-4 md:px-6 py-4 flex items-center justify-between">
               <h2 id="mobile-filter-title" className="text-xl md:text-3xl font-bold text-gray-900">
-                Filter Jobs
+                {t("title")}
               </h2>
               <button
                 type="button"
                 onClick={() => setIsMobileOpen(false)}
                 className="p-2 -mr-2 text-gray-500 hover:text-gray-700 transition-colors min-h-[44px] min-w-[44px] flex items-center justify-center"
-                aria-label="Close filters"
+                aria-label={t("close")}
               >
                 <HiOutlineXMark className="w-6 h-6 md:w-8 md:h-8" />
               </button>
@@ -502,7 +517,7 @@ export const FilterPanel = ({
       {/* Desktop Filter Panel - hidden on mobile */}
       <div className={`${PANEL_SURFACE} hidden md:block p-6`}>
         {/* Heading */}
-        <h2 className="text-xl md:text-3xl font-bold text-gray-900 mb-6">Filter Jobs</h2>
+        <h2 className="text-xl md:text-3xl font-bold text-gray-900 mb-6">{t("title")}</h2>
 
         <FilterContent
           filters={filters}

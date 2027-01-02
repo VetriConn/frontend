@@ -1,10 +1,14 @@
 import type { Metadata } from "next";
+import { getTranslations } from "next-intl/server";
 import AdminUserDetail from "@/components/pages/admin/AdminUserDetail";
 
-export const metadata: Metadata = {
-  title: "User",
-  robots: { index: false, follow: false },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("Admin.people.meta");
+  return {
+    title: t("userTitle"),
+    robots: { index: false, follow: false },
+  };
+}
 
 interface PageProps {
   params: Promise<{ id: string }>;

@@ -9,6 +9,7 @@ import {
   HiOutlineNumberedList,
   HiOutlineLink,
 } from "react-icons/hi2";
+import { useTranslations } from "next-intl";
 import { FIELD_BASE, fieldBorder } from "./fieldStyles";
 
 /**
@@ -51,27 +52,28 @@ interface RichTextEditorProps {
  */
 interface ToolButton {
   cmd: string;
-  label: string;
+  label: "bold" | "italic" | "underline" | "bulleted" | "numbered";
   Icon: React.ComponentType<{ className?: string }>;
 }
 
 const BUTTONS: ToolButton[] = [
-  { cmd: "bold", label: "Bold", Icon: HiOutlineBold },
-  { cmd: "italic", label: "Italic", Icon: HiOutlineItalic },
-  { cmd: "underline", label: "Underline", Icon: HiOutlineUnderline },
-  { cmd: "insertUnorderedList", label: "Bulleted list", Icon: HiOutlineListBullet },
-  { cmd: "insertOrderedList", label: "Numbered list", Icon: HiOutlineNumberedList },
+  { cmd: "bold", label: "bold", Icon: HiOutlineBold },
+  { cmd: "italic", label: "italic", Icon: HiOutlineItalic },
+  { cmd: "underline", label: "underline", Icon: HiOutlineUnderline },
+  { cmd: "insertUnorderedList", label: "bulleted", Icon: HiOutlineListBullet },
+  { cmd: "insertOrderedList", label: "numbered", Icon: HiOutlineNumberedList },
 ];
 
 export const RichTextEditor: React.FC<RichTextEditorProps> = ({
   value,
   onChange,
-  placeholder = "Write a brief…",
+  placeholder,
   id,
   hasError = false,
   ariaLabel,
   describedBy,
 }) => {
+  const t = useTranslations("App.profile.editor");
   const ref = useRef<HTMLDivElement>(null);
   const [empty, setEmpty] = useState(!value);
 
@@ -101,7 +103,7 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({
   };
 
   const addLink = () => {
-    const url = window.prompt("Link URL (https://…)");
+    const url = window.prompt(t("linkPrompt"));
     if (url && /^https?:\/\//i.test(url)) run("createLink", url);
   };
 
@@ -109,15 +111,15 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({
     <div>
       <div
         role="toolbar"
-        aria-label="Text formatting"
+        aria-label={t("toolbarAria")}
         className="flex flex-wrap items-center gap-1 rounded-t-lg border border-b-0 border-gray-300 bg-gray-50 px-2 py-1.5"
       >
         {BUTTONS.map(({ cmd, label, Icon }) => (
           <button
             key={cmd}
             type="button"
-            aria-label={label}
-            title={label}
+            aria-label={t(label)}
+            title={t(label)}
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => run(cmd)}
             className="inline-flex h-9 w-9 items-center justify-center rounded-md text-gray-600 transition-colors hover:bg-gray-200 hover:text-gray-900"
@@ -127,8 +129,8 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({
         ))}
         <button
           type="button"
-          aria-label="Add link"
-          title="Add link"
+          aria-label={t("addLink")}
+          title={t("addLink")}
           onMouseDown={(e) => e.preventDefault()}
           onClick={addLink}
           className="inline-flex h-9 w-9 items-center justify-center rounded-md text-gray-600 transition-colors hover:bg-gray-200 hover:text-gray-900"
@@ -157,7 +159,7 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({
             aria-hidden="true"
             className="pointer-events-none absolute left-3 top-2 text-sm text-gray-400 md:left-4 md:top-3 md:text-base"
           >
-            {placeholder}
+            {placeholder ?? t("placeholder")}
           </span>
         )}
       </div>

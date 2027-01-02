@@ -1,0 +1,33 @@
+/** The signed-in navigation bar and its drawer. */
+const messages = {
+  findJobs: "Find Jobs",
+  browseJobs: "Browse Jobs",
+  savedJobs: "Saved Jobs",
+  savedSearches: "Saved Searches",
+  appliedJobs: "Applied Jobs",
+  applicationDrafts: "Application Drafts",
+  myPostings: "My Postings",
+  postJob: "Post a Job",
+  drafts: "Drafts",
+  applicants: "Applicants",
+  inbox: "Inbox",
+  companies: "Companies",
+  myProfile: "My Profile",
+  accountSettings: "Account Settings",
+  notifications: "Notifications",
+  profileHeading: "Profile",
+  forCompanies: "For companies",
+  signOut: "Sign Out",
+  logout: "Logout",
+  signingOut: "Signing out…",
+  signOutFailedTitle: "Couldn't sign you out",
+  signOutFailedBody: "Please try again",
+  defaultUserName: "User",
+  memberRole: "Member",
+  openMenu: "Open menu",
+  closeMenu: "Close menu",
+  drawerLabel: "Mobile navigation menu",
+  drawerHeading: "Menu",
+};
+
+export default messages;

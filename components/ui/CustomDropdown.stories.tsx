@@ -2,13 +2,13 @@ import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { useArgs } from "storybook/preview-api";
 import {
   JOB_TYPES,
-  JOB_TYPE_LABELS,
   PROVINCES,
   toOptions,
 } from "@/lib/job-fields";
+import en from "@/messages/en";
 import { CustomDropdown } from "./CustomDropdown";
 import { FIELD_BASE, FIELD_LABEL, fieldBorder } from "./fieldStyles";
-import { JOB_SEEKING_STATUS_OPTIONS } from "./JobSeekingStatusBadge";
+import { useJobSeekingStatusOptions } from "./JobSeekingStatusBadge";
 
 /**
  * The product's select. Native selects are not used anywhere a person sees,
@@ -33,7 +33,7 @@ const meta = {
     // The shared vocabulary, not a plausible-looking copy of it. Seven job
     // types is also one short of the threshold where the menu grows a search
     // box, which is what makes the long-list story below a different thing.
-    options: toOptions(JOB_TYPES, JOB_TYPE_LABELS),
+    options: toOptions(JOB_TYPES, en.JobFields.jobType),
   },
   argTypes: {
     onChange: { control: false },
@@ -83,7 +83,19 @@ export const NodeLabels: Story = {
     label: "Job seeking status",
     placeholder: "Select a status",
     value: "actively_looking",
-    options: JOB_SEEKING_STATUS_OPTIONS,
+  },
+  render: function NodeLabels(args) {
+    const [, updateArgs] = useArgs<typeof args>();
+    const options = useJobSeekingStatusOptions();
+    return (
+      <div className="max-w-sm">
+        <CustomDropdown
+          {...args}
+          options={options}
+          onChange={(value) => updateArgs({ value })}
+        />
+      </div>
+    );
   },
 };
 

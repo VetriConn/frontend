@@ -3,7 +3,9 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { HiXMark, HiPlus } from "react-icons/hi2";
-import { searchSkills, ALL_SKILLS } from "@/lib/skills-data";
+import { useTranslations } from "next-intl";
+import { searchSkills, storedSkillFor, ALL_SKILLS } from "@/lib/skills-data";
+import { useSkillLabel } from "@/hooks/useSkillLabel";
 import { FIELD_LABEL, FIELD_HELPER, FIELD_ERROR, fieldBorder } from "./fieldStyles";
 
 /**
@@ -40,11 +42,13 @@ export const SkillsInput: React.FC<SkillsInputProps> = ({
   label,
   helperText,
   error,
-  placeholder = "Type to search skills…",
+  placeholder,
   max,
   id = "skills",
   fetchSuggestions,
 }) => {
+  const t = useTranslations("App.profile.skillsInput");
+  const labelOf = useSkillLabel();
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
   const [highlight, setHighlight] = useState(0);
@@ -88,7 +92,7 @@ export const SkillsInput: React.FC<SkillsInputProps> = ({
     if (!query.trim()) return [];
     const merged: string[] = [];
     const seen = new Set(value.map((s) => s.toLowerCase()));
-    for (const s of [...remote, ...searchSkills(query, value, 8)]) {
+    for (const s of [...remote, ...searchSkills(query, value, 8, labelOf)]) {
       const key = s.toLowerCase();
       if (!seen.has(key)) {
         seen.add(key);
@@ -96,14 +100,15 @@ export const SkillsInput: React.FC<SkillsInputProps> = ({
       }
     }
     return merged.slice(0, 8);
-  }, [query, value, remote]);
+  }, [query, value, remote, labelOf]);
 
   // Offer a custom add when the typed value isn't an exact match anywhere.
   const trimmed = query.trim();
+  const typedAs = storedSkillFor(trimmed, labelOf).toLowerCase();
   const exactExists =
     !!trimmed &&
-    (selectedLower.has(trimmed.toLowerCase()) ||
-      ALL_SKILLS.some((s) => s.toLowerCase() === trimmed.toLowerCase()));
+    (selectedLower.has(typedAs) ||
+      ALL_SKILLS.some((s) => s.toLowerCase() === typedAs));
   const canAddCustom = !!trimmed && !exactExists && !atMax;
 
   // The menu is suggestions plus, optionally, the "Add …" row at the end.
@@ -134,8 +139,9 @@ export const SkillsInput: React.FC<SkillsInputProps> = ({
   }, [open, value.length, menuCount]);
 
   const addSkill = (skill: string) => {
-    const clean = skill.trim();
-    if (!clean || atMax) return;
+    const typed = skill.trim();
+    if (!typed || atMax) return;
+    const clean = storedSkillFor(typed, labelOf);
     if (!selectedLower.has(clean.toLowerCase())) {
       onChange([...value, clean]);
     }
@@ -196,14 +202,14 @@ export const SkillsInput: React.FC<SkillsInputProps> = ({
               key={skill}
               className="inline-flex items-center gap-1 rounded-full bg-red-50 border border-primary/20 px-2.5 py-1 text-sm font-medium text-primary"
             >
-              {skill}
+              {labelOf(skill)}
               <button
                 type="button"
                 onClick={(e) => {
                   e.stopPropagation();
                   removeSkill(skill);
                 }}
-                aria-label={`Remove ${skill}`}
+                aria-label={t("remove", { skill: labelOf(skill) })}
                 className="rounded-full p-0.5 hover:bg-primary/10"
               >
                 <HiXMark className="h-3.5 w-3.5" />
@@ -225,9 +231,13 @@ export const SkillsInput: React.FC<SkillsInputProps> = ({
             onBlur={() => setTimeout(() => setOpen(false), 120)}
             onKeyDown={onKeyDown}
             placeholder={
-              atMax ? `Up to ${max} skills` : value.length ? "" : placeholder
+              atMax
+                ? t("upTo", { max })
+                : value.length
+                  ? ""
+                  : (placeholder ?? t("placeholder"))
             }
-            aria-label="Search or add a skill"
+            aria-label={t("searchAria")}
             aria-expanded={open}
             role="combobox"
             aria-controls={`${id}-listbox`}
@@ -276,7 +286,7 @@ export const SkillsInput: React.FC<SkillsInputProps> = ({
                       : "text-gray-700 hover:bg-gray-50"
                   }`}
                 >
-                  {s}
+                  {labelOf(s)}
                 </button>
               </li>
             ))}
@@ -297,7 +307,7 @@ export const SkillsInput: React.FC<SkillsInputProps> = ({
                   }`}
                 >
                   <HiPlus className="h-4 w-4 shrink-0" />
-                  Add &ldquo;{trimmed}&rdquo;
+                  {t("addCustom", { skill: trimmed })}
                 </button>
               </li>
             )}

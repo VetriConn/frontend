@@ -3,8 +3,8 @@
  *
  * Every nav entry is rendered twice, once in the desktop bar and once in the
  * drawer, and both copies carry the same `data-tour` id. Which one exists on
- * screen depends on a breakpoint that moves: `DashboardNavbar` switches from
- * `lg` to `xl` whenever the accessibility text setting is not "normal".
+ * screen depends on a breakpoint that moves: `DashboardNavbar` switches later
+ * for larger text, for French and for the Companies item.
  *
  * This module never asks what the breakpoint is. It asks the DOM which copy is
  * actually being painted. That is deliberately ignorant, and it is why this

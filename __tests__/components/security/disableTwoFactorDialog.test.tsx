@@ -6,7 +6,8 @@
  * verification on could turn it off again from the page.
  */
 import React from "react";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { screen, fireEvent, waitFor } from "@testing-library/react";
+import { renderWithIntl } from "@/test-utils/renderWithIntl";
 import DisableTwoFactorDialog from "@/components/security/DisableTwoFactorDialog";
 
 const disableTwoFactor = jest.fn((password: string, code: string) => {
@@ -26,7 +27,7 @@ jest.mock("@/components/ui/Toaster", () => ({
 
 function open() {
   const onDisabled = jest.fn();
-  render(
+  renderWithIntl(
     <DisableTwoFactorDialog open onClose={jest.fn()} onDisabled={onDisabled} />,
   );
   return {

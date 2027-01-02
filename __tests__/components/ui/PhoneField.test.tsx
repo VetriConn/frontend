@@ -5,7 +5,7 @@
  * onChange callback must emit E.164 or "" and never `undefined`.
  */
 
-import { render, screen } from "@testing-library/react";
+import { renderWithIntl as render, screen } from "@/test-utils/renderWithIntl";
 import userEvent from "@testing-library/user-event";
 import {
   PhoneField,
@@ -26,20 +26,20 @@ describe("validatePhone", () => {
     });
 
     it("should still reject a malformed non-empty value", () => {
-      expect(validatePhone("12")).toBe("Please enter a valid phone number");
+      expect(validatePhone("12")).toBe("phoneInvalid");
     });
   });
 
   describe("required fields", () => {
     it("should reject an empty value", () => {
       expect(validatePhone("", { required: true })).toBe(
-        "Phone number is required",
+        "phoneRequired",
       );
     });
 
     it("should reject a whitespace-only value", () => {
       expect(validatePhone("   ", { required: true })).toBe(
-        "Phone number is required",
+        "phoneRequired",
       );
     });
   });
@@ -55,13 +55,13 @@ describe("validatePhone", () => {
 
     it("should reject a number with too few digits", () => {
       expect(validatePhone("+1613555")).toBe(
-        "Please enter a valid phone number",
+        "phoneInvalid",
       );
     });
 
     it("should reject letters", () => {
       expect(validatePhone("not-a-phone")).toBe(
-        "Please enter a valid phone number",
+        "phoneInvalid",
       );
     });
 
@@ -69,7 +69,7 @@ describe("validatePhone", () => {
       // The old hand-rolled check passed any 10+ digits; libphonenumber
       // requires a resolvable country.
       expect(validatePhone("0000000000")).toBe(
-        "Please enter a valid phone number",
+        "phoneInvalid",
       );
     });
 

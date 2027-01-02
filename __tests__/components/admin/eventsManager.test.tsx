@@ -17,11 +17,11 @@
  */
 
 import {
-  render as rtlRender,
   screen,
   waitFor,
   within,
 } from "@testing-library/react";
+import { renderWithIntl as rtlRender } from "@/test-utils/renderWithIntl";
 import { SWRConfig } from "swr";
 import userEvent from "@testing-library/user-event";
 import "@testing-library/jest-dom";

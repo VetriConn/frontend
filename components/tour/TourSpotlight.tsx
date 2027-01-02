@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { useTranslations } from "next-intl";
 import { TourStep } from "@/lib/tour/steps";
 import { findVisible, resolveAnchor } from "@/lib/tour/anchors";
 
@@ -32,6 +33,7 @@ export default function TourSpotlight({
   onBack,
   onSkip,
 }: Props) {
+  const t = useTranslations("App.settings.tour");
   const [rect, setRect] = useState<Rect | null>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const targetRef = useRef<HTMLElement | null>(null);
@@ -305,7 +307,7 @@ export default function TourSpotlight({
         className={`${cut ? "tour-move tour-pop" : "tour-pop-center"} pointer-events-auto w-[20rem] max-w-[calc(100vw-1.5rem)] rounded-xl bg-white p-[1.25rem] shadow-xl`}
       >
         <p className="text-[0.75rem] font-medium text-gray-500">
-          Step {index + 1} of {total}
+          {t("stepOf", { current: index + 1, total })}
         </p>
         <h2
           id={`tour-title-${step.id}`}
@@ -313,10 +315,10 @@ export default function TourSpotlight({
           tabIndex={-1}
           className="mt-1 text-[1.0625rem] font-semibold text-gray-900 outline-none"
         >
-          {step.title}
+          {t(`steps.${step.id}.title`)}
         </h2>
         <p className="mt-2 text-[0.875rem] leading-relaxed text-gray-600">
-          {step.body}
+          {t(`steps.${step.id}.body`)}
         </p>
 
         <div className="mt-4 flex items-center justify-between gap-2">
@@ -325,7 +327,7 @@ export default function TourSpotlight({
             onClick={onSkip}
             className="min-h-[2.75rem] px-3 text-[0.875rem] font-medium text-gray-500 hover:text-gray-800"
           >
-            Skip
+            {t("skip")}
           </button>
           <div className="flex items-center gap-2">
             {index > 0 && (
@@ -333,20 +335,20 @@ export default function TourSpotlight({
                 onClick={onBack}
                 className="min-h-[2.75rem] rounded-lg border border-gray-300 px-4 text-[0.875rem] font-medium text-gray-700 hover:bg-gray-50"
               >
-                Back
+                {t("back")}
               </button>
             )}
             {step.waitFor ? (
               // No Next: this step ends when the reader opens the menu.
               <span className="text-[0.875rem] font-medium text-gray-400">
-                Waiting for you
+                {t("waiting")}
               </span>
             ) : (
               <button
                 onClick={onNext}
                 className="min-h-[2.75rem] rounded-lg bg-primary px-4 text-[0.875rem] font-medium text-white hover:bg-primary-hover"
               >
-                {isLast ? "Done" : "Next"}
+                {isLast ? t("done") : t("next")}
               </button>
             )}
           </div>

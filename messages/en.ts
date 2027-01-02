@@ -20,6 +20,10 @@
  * tag markup for t.rich() (<link>...</link>); both must survive translation.
  */
 
+import admin from "./en/admin";
+import app from "./en/app";
+import shared from "./en/shared";
+
 const en = {
   /** Copy that genuinely recurs across surfaces. Not a dumping ground. */
   Common: {
@@ -71,6 +75,21 @@ const en = {
     QC: "Quebec",
     SK: "Saskatchewan",
     YT: "Yukon",
+    // The US states whose names differ in French. The rest are written alike.
+    US_CA: "California",
+    US_DC: "District of Columbia",
+    US_FL: "Florida",
+    US_GA: "Georgia",
+    US_HI: "Hawaii",
+    US_LA: "Louisiana",
+    US_NC: "North Carolina",
+    US_ND: "North Dakota",
+    US_NM: "New Mexico",
+    US_PA: "Pennsylvania",
+    US_SC: "South Carolina",
+    US_SD: "South Dakota",
+    US_VA: "Virginia",
+    US_WV: "West Virginia",
   },
 
   /**
@@ -224,6 +243,11 @@ const en = {
 
   /** The language switcher in the header and footer. */
   LanguageSwitcher: {
+    settingHelp:
+      "Your choice is saved to your account and follows you to your other devices.",
+    saveFailedTitle: "Language not saved",
+    saveFailedDescription:
+      "This device has changed, but your account has not. Please try again.",
     label: "Language",
     /** Announced when the choice changes, for screen reader users. */
     switchTo: "View this page in {language}",
@@ -1546,6 +1570,12 @@ const en = {
     pwNeedsLower: "Password needs one lowercase letter",
     pwNeedsNumber: "Password needs one number",
     pwMismatch: "Passwords do not match",
+    passwordHelp:
+      "Password must be at least 8 characters and include an uppercase letter, a lowercase letter and a number.",
+    emailInvalid: "Please enter a valid email address",
+    passwordRequired: "Password is required",
+    fullNameRequired: "Full name is required",
+    nameTooShort: "Name must be at least 2 characters",
 
     /**
      * The checklist under a new password, and the button that shows or hides
@@ -1726,6 +1756,17 @@ const en = {
       "The page hit a problem on our side. Your data is safe - trying again usually fixes it.",
     tryAgain: "Try again",
   },
+
+  /** Controls drawn on both the public pages and the signed-in ones. */
+  Shared: shared,
+
+  /**
+   * The signed-in product, one file per area in messages/en/. Two top-level
+   * keys because the public pages must not carry them: a page is sent every
+   * message its provider holds (components/layout/RootShell.tsx).
+   */
+  App: app,
+  Admin: admin,
 };
 
 export default en;

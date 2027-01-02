@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import clsx from "clsx";
+import { useTranslations } from "next-intl";
 import { useModalFocus } from "@/hooks/useModalFocus";
 import StepUpFields, {
   EMPTY_STEP_UP,
@@ -14,8 +15,6 @@ import StepUpFields, {
 import { HiOutlineUserPlus } from "react-icons/hi2";
 import {
   ADMIN_ROLES,
-  ROLE_LABEL,
-  ROLE_DESCRIPTION,
   type AdminMemberRole,
 } from "@/hooks/useAdminTeam";
 import type { AdminStepUp } from "@/lib/api/admin";
@@ -49,6 +48,8 @@ const InviteAdminDialog = ({
   onClose,
   onConfirm,
 }: InviteAdminDialogProps) => {
+  const t = useTranslations("Admin.people.inviteDialog");
+  const tRoles = useTranslations("Admin.people.roles");
   const [email, setEmail] = useState("");
   const [fullName, setFullName] = useState("");
   const [role, setRole] = useState<AdminMemberRole>("reviewer");
@@ -104,10 +105,10 @@ const InviteAdminDialog = ({
           </div>
           <div className="min-w-0">
             <h3 className="text-base font-semibold text-gray-900">
-              Invite an admin
+              {t("title")}
             </h3>
             <p className="text-xs text-gray-500 mt-0.5">
-              They&apos;ll get an email with a one-time link to join.
+              {t("description")}
             </p>
           </div>
         </div>
@@ -116,7 +117,7 @@ const InviteAdminDialog = ({
           <div className="space-y-1.5">
             <label className="block">
               <span className="text-xs font-semibold text-gray-700">
-                Full name
+                {t("fullName")}
               </span>
               <input
                 ref={nameRef}
@@ -136,13 +137,13 @@ const InviteAdminDialog = ({
 
           <div className="space-y-1.5">
             <label className="block">
-              <span className="text-xs font-semibold text-gray-700">Email</span>
+              <span className="text-xs font-semibold text-gray-700">{t("email")}</span>
               <input
                 ref={emailRef}
                 type="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="name@vetriconn.com"
+                placeholder={t("emailPlaceholder")}
                 aria-invalid={emailRefusal ? true : undefined}
                 aria-describedby={emailRefusal ? emailErrorId : undefined}
                 className="mt-1.5 w-full px-3.5 py-2.5 text-sm border border-gray-200 rounded-xl outline-none focus:border-primary focus:ring-2 focus:ring-primary/30"
@@ -154,7 +155,7 @@ const InviteAdminDialog = ({
           </div>
 
           <fieldset>
-            <legend className="text-xs font-semibold text-gray-700">Role</legend>
+            <legend className="text-xs font-semibold text-gray-700">{t("role")}</legend>
             <div className="mt-1.5 grid grid-cols-1 gap-2">
               {ADMIN_ROLES.map((r) => {
                 const locked = r === "super_admin" && !canInviteSuperAdmin;
@@ -164,11 +165,11 @@ const InviteAdminDialog = ({
                     selected={role === r}
                     onSelect={() => setRole(r)}
                     disabled={locked}
-                    title={ROLE_LABEL[r]}
+                    title={tRoles(`${r}.name`)}
                     description={
                       locked
-                        ? "Only existing super admins can grant this role."
-                        : ROLE_DESCRIPTION[r]
+                        ? t("superAdminLocked")
+                        : tRoles(`${r}.description`)
                     }
                   />
                 );
@@ -180,7 +181,7 @@ const InviteAdminDialog = ({
             <StepUpFields
               value={creds}
               onChange={setCreds}
-              note="Confirm it's you to send an admin invite."
+              note={t("stepUpNote")}
               error={nameRefusal || emailRefusal ? null : error}
             />
           </div>
@@ -192,7 +193,7 @@ const InviteAdminDialog = ({
             disabled={busy}
             className="px-3.5 py-2 rounded-lg text-sm font-semibold text-gray-700 hover:bg-gray-100 disabled:opacity-50"
           >
-            Cancel
+            {t("cancel")}
           </button>
           <button
             onClick={() =>
@@ -201,7 +202,7 @@ const InviteAdminDialog = ({
             disabled={busy || !valid}
             className="inline-flex items-center gap-2 bg-primary text-white px-3.5 py-2 rounded-lg text-sm font-semibold hover:bg-primary-hover transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
           >
-            {busy ? "Sending…" : "Send Invite"}
+            {busy ? t("sending") : t("send")}
           </button>
         </div>
       </div>

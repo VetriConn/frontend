@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import { useTranslations } from "next-intl";
 import { FormField } from "@/components/ui/FormField";
 import { Education } from "@/types/api";
 
@@ -21,6 +22,7 @@ export const AddEducationForm: React.FC<AddEducationFormProps> = ({
   initialData,
   onDataChange,
 }) => {
+  const t = useTranslations("App.profile.educationForm");
   const [formData, setFormData] = useState<Education>(
     initialData || EMPTY_EDUCATION,
   );
@@ -28,8 +30,8 @@ export const AddEducationForm: React.FC<AddEducationFormProps> = ({
 
   const validate = (field: string, value: string): string | undefined => {
     if (field === "institution" && !value.trim())
-      return "Institution is required";
-    if (field === "degree" && !value.trim()) return "Degree is required";
+      return t("institutionRequired");
+    if (field === "degree" && !value.trim()) return t("degreeRequired");
     return undefined;
   };
 
@@ -47,7 +49,7 @@ export const AddEducationForm: React.FC<AddEducationFormProps> = ({
           updated.start_year &&
           updated.end_year &&
           Number(updated.start_year) > Number(updated.end_year)
-            ? "End year can't be before the start year"
+            ? t("endBeforeStart")
             : undefined;
       }
       return next;
@@ -66,9 +68,9 @@ export const AddEducationForm: React.FC<AddEducationFormProps> = ({
   return (
     <div className="space-y-4 md:space-y-6">
       <FormField
-        label="Institution"
+        label={t("institution")}
         name="institution"
-        placeholder="e.g. Royal Military College of Canada"
+        placeholder={t("institutionPlaceholder")}
         value={formData.institution}
         onChange={(v) => handleChange("institution", v)}
         error={errors.institution}
@@ -76,9 +78,9 @@ export const AddEducationForm: React.FC<AddEducationFormProps> = ({
       />
 
       <FormField
-        label="Degree"
+        label={t("degree")}
         name="degree"
-        placeholder="e.g. Bachelor of Science"
+        placeholder={t("degreePlaceholder")}
         value={formData.degree}
         onChange={(v) => handleChange("degree", v)}
         error={errors.degree}
@@ -86,9 +88,9 @@ export const AddEducationForm: React.FC<AddEducationFormProps> = ({
       />
 
       <FormField
-        label="Field of Study"
+        label={t("field")}
         name="field_of_study"
-        placeholder="e.g. Military Arts and Science"
+        placeholder={t("fieldPlaceholder")}
         value={formData.field_of_study}
         onChange={(v) => handleChange("field_of_study", v)}
         optional
@@ -96,10 +98,10 @@ export const AddEducationForm: React.FC<AddEducationFormProps> = ({
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6">
         <FormField
-          label="Start Year"
+          label={t("startYear")}
           name="start_year"
           type="select"
-          placeholder="Select year"
+          placeholder={t("yearPlaceholder")}
           value={formData.start_year || ""}
           onChange={(v) => handleChange("start_year", v)}
           options={yearOptions}
@@ -107,10 +109,10 @@ export const AddEducationForm: React.FC<AddEducationFormProps> = ({
         />
 
         <FormField
-          label="End Year"
+          label={t("endYear")}
           name="end_year"
           type="select"
-          placeholder="Select year"
+          placeholder={t("yearPlaceholder")}
           value={formData.end_year || ""}
           onChange={(v) => handleChange("end_year", v)}
           options={yearOptions}

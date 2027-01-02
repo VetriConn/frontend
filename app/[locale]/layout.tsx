@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { hasLocale } from "next-intl";
-import { getTranslations, setRequestLocale } from "next-intl/server";
+import { getTranslations, setRequestLocale, getMessages } from "next-intl/server";
 import "../globals.css";
+import type { Messages } from "@/messages/en";
 import { RootShell } from "@/components/layout/RootShell";
 import { buildRootMetadata } from "@/lib/seo";
 import { locales, routing, type Locale } from "@/i18n/routing";
@@ -51,9 +52,17 @@ export default async function LocaleLayout({ children, params }: Props) {
 
   const typedLocale: Locale = locale;
   const t = await getTranslations({ locale: typedLocale, namespace: "Common" });
+  const publicMessages: Partial<Messages> = { ...(await getMessages()) };
+  // The signed-in product's copy, which no public page reads.
+  delete publicMessages.App;
+  delete publicMessages.Admin;
 
   return (
-    <RootShell locale={typedLocale} skipToContentLabel={t("skipToContent")}>
+    <RootShell
+      locale={typedLocale}
+      skipToContentLabel={t("skipToContent")}
+      messages={publicMessages}
+    >
       {/*
         NextIntlClientProvider lives inside RootShell, wrapping the whole
         body, so the chrome rendered there (the cookie notice) can read the

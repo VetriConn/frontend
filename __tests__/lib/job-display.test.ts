@@ -10,15 +10,14 @@ import { createFormatter, createTranslator } from "next-intl";
 import {
   isAggregatedJob,
   getExternalApplyUrl,
-  formatJobSalary,
-  formatJobPay,
   localizedJobSalary,
+  localizedJobPay,
   isVolunteerRole,
-  VOLUNTEER_UNPAID_LABEL,
   getPayBasis,
   hasComparableSalary,
   jobPreviewParts,
   type JobPayTranslator,
+  type JobPayAndBadgeTranslator,
 } from "@/lib/job-display";
 import en from "@/messages/en";
 import fr from "@/messages/fr";
@@ -38,6 +37,35 @@ const pay = (fields: {
 
 /** A listing that states nothing at all about pay. */
 const noPay = { compensation: undefined };
+
+/* next-intl's own translators over the shipped catalogues. A missing phrase
+   throws, so it cannot pass as its own key. */
+const onError = (error: Error) => {
+  throw error;
+};
+const tEn: JobPayTranslator & JobPayAndBadgeTranslator = createTranslator({
+  locale: "en",
+  messages: en,
+  namespace: "Jobs",
+  onError,
+});
+const tFr: JobPayTranslator & JobPayAndBadgeTranslator = createTranslator({
+  locale: "fr",
+  messages: fr,
+  namespace: "Jobs",
+  onError,
+});
+const numberEn = createFormatter({ locale: "en", onError }).number;
+const numberFr = createFormatter({ locale: "fr", onError }).number;
+
+type Job = Parameters<typeof localizedJobSalary>[2];
+type Variant = Parameters<typeof localizedJobSalary>[3];
+
+/** The salary line and the pay line as an English reader gets them. */
+const englishSalary = (job: Job, variant?: Variant) =>
+  localizedJobSalary(tEn, numberEn, job, variant);
+const englishPay = (job: Job, variant?: Variant) =>
+  localizedJobPay(tEn, numberEn, job, variant);
 
 describe("isAggregatedJob", () => {
   it("should be true for scraped listings", () => {
@@ -141,24 +169,24 @@ describe("hasComparableSalary", () => {
   });
 });
 
-describe("formatJobSalary", () => {
+describe("localizedJobSalary in English", () => {
   describe("aggregated listings", () => {
     it("should show the source's own wording for hourly pay", () => {
       // The regression: 18.5 / 1000 rounded to 0 and was labelled "/year".
       expect(
-        formatJobSalary(pay({ min: 18.5, text: "$18.50 hourly" })),
+        englishSalary(pay({ min: 18.5, text: "$18.50 hourly" })),
       ).toBe("$18.50 hourly");
     });
 
     it("should prefer salary_text over a parsed number", () => {
       expect(
-        formatJobSalary(pay({ min: 2, text: "2 positions, $25.00 hourly" })),
+        englishSalary(pay({ min: 2, text: "2 positions, $25.00 hourly" })),
       ).toBe("2 positions, $25.00 hourly");
     });
 
     it("should ignore a whitespace-only salary_text", () => {
       expect(
-        formatJobSalary(pay({ min: 45000, max: 45000, text: "   " })),
+        englishSalary(pay({ min: 45000, max: 45000, text: "   " })),
       ).toBe("$45K/year");
     });
   });
@@ -166,16 +194,16 @@ describe("formatJobSalary", () => {
   describe("unknown pay", () => {
     it("should return null when the scraper found no figure", () => {
       // The scraper writes 0 when it cannot parse a salary.
-      expect(formatJobSalary(pay({}))).toBeNull();
+      expect(englishSalary(pay({}))).toBeNull();
     });
 
     it("should return null when there is no salary at all", () => {
-      expect(formatJobSalary(noPay)).toBeNull();
+      expect(englishSalary(noPay)).toBeNull();
     });
 
     it("should return null for a range missing both ends", () => {
       expect(
-        formatJobSalary(pay({})),
+        englishSalary(pay({})),
       ).toBeNull();
     });
   });
@@ -186,36 +214,36 @@ describe("formatJobSalary", () => {
       // genuinely means "from". This is the one rendering the collapsed shape
       // changed, and deliberately: the old model kept an exact figure and a
       // range floor in different fields and rendered both identically.
-      expect(formatJobSalary(pay({ min: 45000 }))).toBe("From $45K/year");
+      expect(englishSalary(pay({ min: 45000 }))).toBe("From $45K/year");
     });
 
     it("should render equal ends as one figure, not a range", () => {
-      expect(formatJobSalary(pay({ min: 45000, max: 45000 }))).toBe("$45K/year");
+      expect(englishSalary(pay({ min: 45000, max: 45000 }))).toBe("$45K/year");
     });
 
     it("should render a range", () => {
       expect(
-        formatJobSalary(pay({ min: 45000, max: 60000 })),
+        englishSalary(pay({ min: 45000, max: 60000 })),
       ).toBe("$45K to $60K/year");
     });
 
     it("should prefer a complete range over a single salary", () => {
       expect(
-        formatJobSalary(pay({ min: 50000, max: 70000 })),
+        englishSalary(pay({ min: 50000, max: 70000 })),
       ).toBe("$50K to $70K/year");
     });
   });
 
   describe("full variant", () => {
     it("should render the exact amount with its currency", () => {
-      expect(formatJobSalary(pay({ min: 45000, max: 45000 }), "full")).toBe(
+      expect(englishSalary(pay({ min: 45000, max: 45000 }), "full")).toBe(
         "$45,000 CAD",
       );
     });
 
     it("should render a full range", () => {
       expect(
-        formatJobSalary(
+        englishSalary(
           pay({ min: 45000, max: 60000 }),
           "full",
         ),
@@ -224,26 +252,26 @@ describe("formatJobSalary", () => {
 
     it("should not render a bare zero as free work", () => {
       // JobResultsList previously showed "$0 CAD" for unparseable salaries.
-      expect(formatJobSalary(pay({}), "full")).toBeNull();
+      expect(englishSalary(pay({}), "full")).toBeNull();
     });
   });
 
   describe("payment type", () => {
     it("should word an hourly range hourly, not as $0K/year", () => {
       expect(
-        formatJobSalary(pay({ basis: "hourly", min: 25, max: 30 })),
+        englishSalary(pay({ basis: "hourly", min: 25, max: 30 })),
       ).toBe("$25 to $30/hour");
     });
 
     it("should word an hourly single figure hourly in full variant", () => {
       expect(
-        formatJobSalary(pay({ basis: "hourly", min: 28, max: 28 }), "full"),
+        englishSalary(pay({ basis: "hourly", min: 28, max: 28 }), "full"),
       ).toBe("$28 CAD hourly");
     });
 
     it("should keep annual wording for salary payment type", () => {
       expect(
-        formatJobSalary(pay({ basis: "salary", min: 45000, max: 45000 })),
+        englishSalary(pay({ basis: "salary", min: 45000, max: 45000 })),
       ).toBe("$45K/year");
     });
 
@@ -257,14 +285,14 @@ describe("formatJobSalary", () => {
     it("should keep cents on an hourly rate, but not on a round one", () => {
       // The bug: toLocaleString() rendered 18.5 as "$18.5/hour".
       expect(
-        formatJobSalary(
+        englishSalary(
           pay({ basis: "hourly", min: 18.5, max: 24.75 }),
           "compact",
         ),
       ).toBe("$18.50 to $24.75/hour");
       // A whole rate stays clean rather than "$25.00/hour".
       expect(
-        formatJobSalary(pay({ basis: "hourly", min: 25, max: 25 }), "compact"),
+        englishSalary(pay({ basis: "hourly", min: 25, max: 25 }), "compact"),
       ).toBe("$25/hour");
     });
   });
@@ -274,51 +302,51 @@ describe("formatJobSalary", () => {
       // The bug: toLocaleString() printed what was typed, so this pair read
       // "$12,345,678.9 CAD to $98,765,432.1 CAD".
       expect(
-        formatJobSalary(pay({ min: 12345678.9, max: 98765432.1 }), "full"),
+        englishSalary(pay({ min: 12345678.9, max: 98765432.1 }), "full"),
       ).toBe("$12,345,679 CAD to $98,765,432 CAD");
     });
 
     it("should round an annual salary with cents to the dollar", () => {
       expect(
-        formatJobSalary(
+        englishSalary(
           pay({ basis: "salary", min: 45000.49, max: 45000.49 }),
           "full",
         ),
       ).toBe("$45,000 CAD");
       expect(
-        formatJobSalary(pay({ basis: "salary", min: 61999.5 }), "full"),
+        englishSalary(pay({ basis: "salary", min: 61999.5 }), "full"),
       ).toBe("From $62,000 CAD");
     });
 
     it("should treat a stipend and a commission figure as whole dollars too", () => {
       expect(
-        formatJobSalary(
+        englishSalary(
           pay({ basis: "stipend", min: 1500.75, max: 1500.75 }),
           "full",
         ),
       ).toBe("$1,501 CAD");
       expect(
-        formatJobSalary(pay({ basis: "commission", max: 2500.2 }), "full"),
+        englishSalary(pay({ basis: "commission", max: 2500.2 }), "full"),
       ).toBe("Up to $2,500 CAD");
     });
 
     it("should keep cents on an hourly rate in the full variant, only when present", () => {
       expect(
-        formatJobSalary(
+        englishSalary(
           pay({ basis: "hourly", min: 18.5, max: 24.75 }),
           "full",
         ),
       ).toBe("$18.50 CAD to $24.75 CAD hourly");
       expect(
-        formatJobSalary(pay({ basis: "hourly", min: 22, max: 26 }), "full"),
+        englishSalary(pay({ basis: "hourly", min: 22, max: 26 }), "full"),
       ).toBe("$22 CAD to $26 CAD hourly");
     });
   });
 
   describe("volunteer roles", () => {
     it("should have no salary line, in either variant", () => {
-      expect(formatJobSalary(pay({ basis: "volunteer" }))).toBeNull();
-      expect(formatJobSalary(pay({ basis: "volunteer" }), "full")).toBeNull();
+      expect(englishSalary(pay({ basis: "volunteer" }))).toBeNull();
+      expect(englishSalary(pay({ basis: "volunteer" }), "full")).toBeNull();
     });
 
     it("should never print a figure beside an unpaid role", () => {
@@ -326,16 +354,16 @@ describe("formatJobSalary", () => {
       // on one card. The server refuses the pair now; this is the same rule
       // on the way out, for a row that somehow carries both.
       expect(
-        formatJobSalary(pay({ basis: "volunteer", min: 52000, max: 61000 })),
+        englishSalary(pay({ basis: "volunteer", min: 52000, max: 61000 })),
       ).toBeNull();
       expect(
-        formatJobSalary(
+        englishSalary(
           pay({ basis: "volunteer", min: 52000, max: 61000 }),
           "full",
         ),
       ).toBeNull();
       expect(
-        formatJobSalary(pay({ basis: "volunteer", text: "$20 hourly" })),
+        englishSalary(pay({ basis: "volunteer", text: "$20 hourly" })),
       ).toBeNull();
     });
   });
@@ -343,19 +371,19 @@ describe("formatJobSalary", () => {
   describe("partial ranges", () => {
     it('renders a min-only range as "From"', () => {
       expect(
-        formatJobSalary(pay({ min: 50000, max: 0 })),
+        englishSalary(pay({ min: 50000, max: 0 })),
       ).toBe("From $50K/year");
     });
 
     it('renders a max-only range as "Up to"', () => {
       expect(
-        formatJobSalary(pay({ min: 0, max: 90000 })),
+        englishSalary(pay({ min: 0, max: 90000 })),
       ).toBe("Up to $90K/year");
     });
 
     it("renders nothing when neither bound is set", () => {
       expect(
-        formatJobSalary(pay({ min: 0, max: 0 })),
+        englishSalary(pay({ min: 0, max: 0 })),
       ).toBeNull();
     });
   });
@@ -377,84 +405,64 @@ describe("isVolunteerRole", () => {
 });
 
 /**
- * The pay line the English-only surfaces print.
+ * The pay line that can also say "unpaid".
  *
- * The dashboard's cards each wrote `formatJobSalary(job) ?? "Competitive"`.
+ * The dashboard's cards each wrote `localizedJobSalary(job) ?? "Competitive"`.
  * A volunteer role has no figure, so it took the fallback, and an unpaid
  * role was advertised to a retiree as paying "Competitive".
  */
-describe("formatJobPay", () => {
+describe("localizedJobPay", () => {
   it("should say an unpaid role is unpaid", () => {
-    expect(formatJobPay(pay({ basis: "volunteer" }))).toBe("Volunteer, unpaid");
-    expect(formatJobPay(pay({ basis: "volunteer" }), "full")).toBe(
-      VOLUNTEER_UNPAID_LABEL,
+    expect(englishPay(pay({ basis: "volunteer" }))).toBe("Volunteer, unpaid");
+    expect(englishPay(pay({ basis: "volunteer" }), "full")).toBe(
+      "Volunteer, unpaid",
     );
   });
 
   it("should not fall through to a caller's fallback for an unpaid role", () => {
     // The exact expression the dashboard cards use.
-    expect(formatJobPay(pay({ basis: "volunteer" })) ?? "Competitive").toBe(
+    expect(englishPay(pay({ basis: "volunteer" })) ?? "Competitive").toBe(
       "Volunteer, unpaid",
     );
   });
 
   it("should say unpaid, not the figure, when a volunteer row carries one", () => {
     expect(
-      formatJobPay(pay({ basis: "volunteer", min: 52000, max: 61000 }), "full"),
+      englishPay(pay({ basis: "volunteer", min: 52000, max: 61000 }), "full"),
     ).toBe("Volunteer, unpaid");
   });
 
-  it("should format a paid role exactly as formatJobSalary does", () => {
-    expect(formatJobPay(pay({ min: 45000, max: 60000 }))).toBe(
+  it("should format a paid role exactly as localizedJobSalary does", () => {
+    expect(englishPay(pay({ min: 45000, max: 60000 }))).toBe(
       "$45K to $60K/year",
     );
-    expect(formatJobPay(pay({ basis: "hourly", min: 22, max: 26 }), "full")).toBe(
+    expect(englishPay(pay({ basis: "hourly", min: 22, max: 26 }), "full")).toBe(
       "$22 CAD to $26 CAD hourly",
     );
-    expect(formatJobPay(pay({ text: "$18.50 hourly" }))).toBe("$18.50 hourly");
+    expect(englishPay(pay({ text: "$18.50 hourly" }))).toBe("$18.50 hourly");
   });
 
   it("should stay null when the listing states nothing about pay", () => {
     // Null is the one case a caller may fill with its own wording.
-    expect(formatJobPay(pay({}))).toBeNull();
-    expect(formatJobPay(noPay)).toBeNull();
+    expect(englishPay(pay({}))).toBeNull();
+    expect(englishPay(noPay)).toBeNull();
   });
 
-  it("should word the English label as the public board's catalogue does", () => {
-    // Two sources for one phrase: the dashboard is English only and reads
-    // the constant, the board is bilingual and reads the catalogue. This is
-    // what keeps them from drifting.
-    expect(VOLUNTEER_UNPAID_LABEL).toBe(en.Jobs.volunteerBadge);
+  it("should say unpaid in French", () => {
+    expect(localizedJobPay(tFr, numberFr, pay({ basis: "volunteer" }))).toBe(
+      fr.Jobs.volunteerBadge,
+    );
+    expect(fr.Jobs.volunteerBadge).not.toBe(en.Jobs.volunteerBadge);
   });
 });
 
 /**
- * The pay line the public pages print, in the reader's language.
+ * The pay line in the reader's language.
  *
- * formatJobSalary used to serve these pages too, so the French board and the
- * French job page read "Salaire : $22 to $26/hour". The translators and the
- * number formatters here are next-intl's own over the shipped catalogues,
- * with an onError that throws, so a missing phrase cannot pass as its key.
+ * The French board and the French job page once read
+ * "Salaire : $22 to $26/hour".
  */
 describe("localizedJobSalary", () => {
-  const onError = (error: Error) => {
-    throw error;
-  };
-  const tEn: JobPayTranslator = createTranslator({
-    locale: "en",
-    messages: en,
-    namespace: "Jobs",
-    onError,
-  });
-  const tFr: JobPayTranslator = createTranslator({
-    locale: "fr",
-    messages: fr,
-    namespace: "Jobs",
-    onError,
-  });
-  const numberEn = createFormatter({ locale: "en", onError }).number;
-  const numberFr = createFormatter({ locale: "fr", onError }).number;
-
   /**
    * French groups thousands with a narrow no-break space and the catalogue
    * puts a no-break space before the dollar sign. Both read as a space, and
@@ -489,17 +497,31 @@ describe("localizedJobSalary", () => {
     noPay,
   ];
 
-  it("should say in English exactly what formatJobSalary says", () => {
-    // Two sources for one wording: the dashboard reads the function's own
-    // English, the public pages read Jobs.pay. This is what keeps an English
-    // reader from seeing a different line on each side of the sign-in.
-    for (const job of SHAPES) {
-      for (const variant of ["compact", "full"] as const) {
-        expect(localizedJobSalary(tEn, numberEn, job, variant)).toBe(
-          formatJobSalary(job, variant),
-        );
-      }
-    }
+  it("should word every shape in English, compact then full", () => {
+    expect(
+      SHAPES.map((job) => [englishSalary(job), englishSalary(job, "full")]),
+    ).toEqual([
+      ["$45K to $60K/year", "$45,000 CAD to $60,000 CAD"],
+      ["$45K/year", "$45,000 CAD"],
+      ["From $45K/year", "From $45,000 CAD"],
+      ["Up to $60K/year", "Up to $60,000 CAD"],
+      ["$62K to $80K/year", "$62,000 CAD to $80,000 CAD"],
+      ["$22 to $26/hour", "$22 CAD to $26 CAD hourly"],
+      ["$18.50/hour", "$18.50 CAD hourly"],
+      ["From $18.50/hour", "From $18.50 CAD hourly"],
+      ["Up to $30/hour", "Up to $30 CAD hourly"],
+      ["From $2K/year", "From $1,500 CAD"],
+      ["Up to $3K/year", "Up to $2,500 CAD"],
+      ["$12346K to $98765K/year", "$12,345,679 CAD to $98,765,432 CAD"],
+      ["$45K to $60K/year", "$45,000 to $60,000"],
+      ["From $22/hour", "From $22 hourly"],
+      ["$18.50 hourly", "$18.50 hourly"],
+      ["$25.00 hourly", "$25.00 hourly"],
+      [null, null],
+      [null, null],
+      [null, null],
+      [null, null],
+    ]);
   });
 
   it("should write a range in French, with the dollar sign after the figure", () => {

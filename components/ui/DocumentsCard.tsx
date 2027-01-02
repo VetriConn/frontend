@@ -1,5 +1,6 @@
 "use client";
 import React from "react";
+import { useFormatter, useTranslations } from "next-intl";
 import {
   HiOutlineArrowUpTray,
   HiOutlineArrowDownTray,
@@ -7,7 +8,7 @@ import {
   HiOutlineDocumentText,
 } from "react-icons/hi2";
 import { UserDocument } from "@/types/api";
-import { formatDate } from "@/lib/date-utils";
+import { localizedDay } from "@/lib/date-utils";
 import { PANEL_SURFACE } from "./panelStyles";
 
 interface DocumentsCardProps {
@@ -37,11 +38,20 @@ export const DocumentsCard: React.FC<DocumentsCardProps> = ({
   isUploading = false,
   deletingDocId,
 }) => {
+  const t = useTranslations("App.profile.documents");
+  const tCommon = useTranslations("App.profile.common");
+  const format = useFormatter();
+
   const formatFileSize = (bytes?: number) => {
     if (!bytes) return "";
-    if (bytes < 1024) return `${bytes} B`;
-    if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
-    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+    if (bytes < 1024) return tCommon("fileSizeBytes", { size: String(bytes) });
+    if (bytes < 1024 * 1024) return tCommon("fileSizeKb", { size: String(Math.round(bytes / 1024)) });
+    return tCommon("fileSizeMb", {
+      size: format.number(bytes / (1024 * 1024), {
+        minimumFractionDigits: 1,
+        maximumFractionDigits: 1,
+      }),
+    });
   };
 
   // Sort by most recently uploaded first
@@ -58,25 +68,25 @@ export const DocumentsCard: React.FC<DocumentsCardProps> = ({
       id="documents-card"
       className={`${PANEL_SURFACE} p-4 md:p-6`}
     >
-      <div className="flex items-center justify-between mb-6">
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
         <div className="flex items-center gap-2">
           <HiOutlineDocumentText className="w-5 h-5 md:w-6 md:h-6 text-red-500" />
           <h2 className="text-lg md:text-xl font-bold text-gray-900">
-            Documents
+            {t("title")}
           </h2>
         </div>
         <button
           onClick={onUpload}
           disabled={isUploading}
           className="flex items-center gap-1.5 px-4 py-2 md:px-5 md:py-2.5 min-h-[44px] bg-red-50 text-red-700 border border-red-200 rounded-lg hover:bg-red-100 transition-colors font-medium text-sm md:text-base disabled:opacity-50"
-          aria-label="Upload document"
+          aria-label={t("uploadAria")}
         >
           {isUploading ? (
             <div className="w-4 h-4 border-2 border-red-700 border-t-transparent rounded-full animate-spin" />
           ) : (
             <HiOutlineArrowUpTray className="w-4 h-4 md:w-5 md:h-5" />
           )}
-          {isUploading ? "Uploading..." : "Upload"}
+          {isUploading ? t("uploading") : t("upload")}
         </button>
       </div>
 
@@ -95,7 +105,7 @@ export const DocumentsCard: React.FC<DocumentsCardProps> = ({
                 <button
                   onClick={() => onView(doc)}
                   className="flex-1 min-w-0 text-left group focus:outline-none cursor-pointer"
-                  title={`View ${doc.name}`}
+                  title={t("view", { name: doc.name })}
                 >
                   {/* Two lines rather than one truncated one. The action
                       pair beside this holds a fixed width that does not
@@ -110,7 +120,9 @@ export const DocumentsCard: React.FC<DocumentsCardProps> = ({
                     {doc.upload_date && (
                       <>
                         {doc.file_size ? " • " : ""}
-                        Uploaded {formatDate(doc.upload_date)}
+                        {t("uploaded", {
+                          date: localizedDay(format.dateTime, doc.upload_date),
+                        })}
                       </>
                     )}
                   </p>
@@ -121,21 +133,21 @@ export const DocumentsCard: React.FC<DocumentsCardProps> = ({
                   {isDeleting ? (
                     <div 
                       className="w-5 h-5 border-2 border-red-600 border-t-transparent rounded-full animate-spin mr-3"
-                      aria-label="Deleting document"
+                      aria-label={t("deleting")}
                     />
                   ) : (
                     <>
                       <button
                         onClick={() => onDownload?.(doc)}
                         className="p-2 min-h-[44px] min-w-[44px] text-gray-400 hover:text-gray-600 transition-colors flex items-center justify-center"
-                        aria-label={`Download ${doc.name}`}
+                        aria-label={t("download", { name: doc.name })}
                       >
                         <HiOutlineArrowDownTray className="w-5 h-5 md:w-6 md:h-6" />
                       </button>
                       <button
                         onClick={() => onDelete?.(doc)}
                         className="p-2 min-h-[44px] min-w-[44px] text-gray-400 hover:text-red-500 transition-colors flex items-center justify-center"
-                        aria-label={`Delete ${doc.name}`}
+                        aria-label={tCommon("deleteItem", { name: doc.name })}
                       >
                         <HiOutlineTrash className="w-5 h-5 md:w-6 md:h-6" />
                       </button>
@@ -149,16 +161,16 @@ export const DocumentsCard: React.FC<DocumentsCardProps> = ({
       ) : (
         <div className="text-center py-8">
           <HiOutlineDocumentText className="w-8 h-8 md:w-12 md:h-12 text-gray-300 mx-auto mb-2" />
-          <p className="text-gray-500 text-sm mb-1">No documents added yet</p>
+          <p className="text-gray-500 text-sm mb-1">{t("empty")}</p>
           <p className="text-gray-400 text-xs">
-            Click &quot;Upload&quot; to add your documents
+            {t("emptyHint")}
           </p>
         </div>
       )}
 
       {/* Accepted file types footer */}
       <p className="text-xs text-gray-400 italic mt-4">
-        Accepted file types: PDF, DOC, DOCX (max 10MB)
+        {t("accepted")}
       </p>
     </div>
   );

@@ -1,5 +1,6 @@
 import { getRequestConfig } from "next-intl/server";
 import { hasLocale } from "next-intl";
+import { getAppLocale } from "./appLocale";
 import { routing, type Locale } from "./routing";
 import type { Messages } from "@/messages/en";
 
@@ -19,9 +20,7 @@ const catalogues: Record<Locale, () => Promise<{ default: Messages }>> = {
  *
  * `requestLocale` carries the `[locale]` segment the middleware matched. It is
  * undefined for the routes that live outside that segment (the dashboard, the
- * admin console, the auth callbacks), which render in English; falling back to
- * the default locale rather than calling notFound() is what lets those routes
- * keep working untouched.
+ * admin console, the auth callbacks), which read the saved choice instead.
  *
  * next-intl also documents a `next/root-params` route for this. Next 16.0.10
  * ships `next/root-params` with a stub type declaration, so importing from it
@@ -31,7 +30,7 @@ export default getRequestConfig(async ({ requestLocale }) => {
   const requested = await requestLocale;
   const locale: Locale = hasLocale(routing.locales, requested)
     ? requested
-    : routing.defaultLocale;
+    : await getAppLocale();
 
   return {
     locale,

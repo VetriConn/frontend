@@ -3,25 +3,28 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import clsx from "clsx";
+import { useLocale, useTranslations } from "next-intl";
 import PhoneInput, {
   getCountries,
   getCountryCallingCode,
   isValidPhoneNumber,
   parsePhoneNumber,
 } from "react-phone-number-input";
+import en from "react-phone-number-input/locale/en.json";
+import fr from "react-phone-number-input/locale/fr.json";
 import "react-phone-number-input/style.css";
 import { RequiredMark } from "./RequiredMark";
 
 /**
  * Country-aware phone input, in two pieces:
  *
- *   PhoneInputControl — the bare control, for forms that render their own
+ *   PhoneInputControl, the bare control, for forms that render their own
  *                       label (CompanyProfileSetup, JobApplicationForm).
- *   PhoneField        — the control wrapped in the same label / helper /
+ *   PhoneField, the control wrapped in the same label / helper /
  *                       error shell as `components/ui/FormField`.
  *
  * Value contract: the callback emits E.164 (`+15551234567`) or `""` when the
- * field is empty — never `undefined`, since every caller stores a `string`.
+ * field is empty, never `undefined`, since every caller stores a `string`.
  * E.164 is what the backend already accepts (`z.string().max(30)`).
  *
  * The country picker is a custom dropdown rather than the library's native
@@ -31,7 +34,7 @@ import { RequiredMark } from "./RequiredMark";
  * search box, because 250 options without search is unusable.
  *
  * Flags are self-hosted static SVGs (public/flags, copied from
- * country-flag-icons by scripts/copy-flags.mjs) — no third-party image
+ * country-flag-icons by scripts/copy-flags.mjs), no third-party image
  * requests, and none of the library's ~250 inline flag components in the
  * bundle.
  */
@@ -96,7 +99,7 @@ const DEFAULT_BOX_CLASSES =
 /**
  * The picker panel is measured in rem, not px.
  *
- * Everything inside it already was — the padding, the search box, the country
+ * Everything inside it already was, the padding, the search box, the country
  * labels are all rem, and the accessibility panel scales html font-size
  * (100% / 112% / 125%) and nothing else. A frozen 288px panel therefore held
  * larger text in the same box: the label column lost roughly a character per
@@ -148,20 +151,20 @@ const remToPx = (rem: number): number => {
   return rem * (rootFontSize || 16);
 };
 
-/** A `+` followed by digits only — the shape PhoneInput accepts as `value`. */
+/** A `+` followed by digits only, the shape PhoneInput accepts as `value`. */
 const E164_PATTERN = /^\+\d+$/;
 
 /**
  * Coerce a stored phone number into something PhoneInput will accept.
  *
- * Rows written before this field existed hold free-form text —
+ * Rows written before this field existed hold free-form text,
  * "(613) 555-0178", "613-555-0178", "6135550178". Handing those straight to
  * PhoneInput logs `Expected the initial value to be a E.164 phone number`
  * on every render and leaves the field blank, so parse them first.
  *
  * Values that are already E.164-shaped pass through untouched even when
  * incomplete, so a half-typed number stays editable instead of vanishing.
- * Unparseable text yields undefined — an empty field the user can refill.
+ * Unparseable text yields undefined, an empty field the user can refill.
  *
  * This only affects display. The parent's stored value is left alone rather
  * than silently rewritten on mount, which would mark clean forms dirty.
@@ -205,8 +208,9 @@ const CountrySelect = ({
   options,
   iconComponent: IconComponent,
   disabled,
-  "aria-label": ariaLabel = "Country",
+  "aria-label": ariaLabel,
 }: CountrySelectProps) => {
+  const t = useTranslations("Shared.phone");
   const [isOpen, setIsOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [coords, setCoords] = useState({ top: 0, left: 0, openUpward: false });
@@ -243,7 +247,7 @@ const CountrySelect = ({
     const openUpward = spaceBelow < menuMaxHeight && rect.top > spaceBelow;
 
     setCoords({
-      // Viewport coordinates throughout — the menu is position:fixed.
+      // Viewport coordinates throughout, the menu is position:fixed.
       top: openUpward
         ? rect.top - menuMaxHeight - 8
         : rect.bottom + 8,
@@ -322,8 +326,8 @@ const CountrySelect = ({
           type="text"
           value={query}
           onChange={(event) => setQuery(event.target.value)}
-          placeholder="Search countries"
-          aria-label="Search countries"
+          placeholder={t("searchCountries")}
+          aria-label={t("searchCountries")}
           // No border of its own: it sits in a row that already has a
           // bottom rule, inside a panel that already has an outline, so a
           // third line four pixels from the second read as a double border.
@@ -339,7 +343,7 @@ const CountrySelect = ({
       >
         {filtered.length === 0 ? (
           <p className="px-3 py-4 text-center text-xs text-gray-400">
-            No countries found
+            {t("noCountries")}
           </p>
         ) : (
           filtered.map((option) => (
@@ -451,8 +455,10 @@ export const PhoneInputControl = ({
   invalid = false,
   describedBy,
   className,
-  countryLabel = "Country",
+  countryLabel,
 }: PhoneInputControlProps) => {
+  const t = useTranslations("Shared.phone");
+  const locale = useLocale();
   // Border and focus ring live on the wrapper so the country picker and the
   // number input read as a single control.
   const wrapperClasses = clsx(
@@ -470,6 +476,7 @@ export const PhoneInputControl = ({
       id={id}
       name={name}
       flagUrl="/flags/{XX}.svg"
+      labels={locale === "fr" ? fr : en}
       international
       countryCallingCodeEditable={false}
       defaultCountry={countryFromValue(value)}
@@ -486,7 +493,7 @@ export const PhoneInputControl = ({
         "aria-describedby": describedBy,
         "aria-invalid": invalid,
       }}
-      countrySelectProps={{ "aria-label": countryLabel }}
+      countrySelectProps={{ "aria-label": countryLabel ?? t("country") }}
     />
   );
 };
@@ -506,11 +513,7 @@ export interface PhoneFieldProps {
   placeholder?: string;
   /**
    * The word read to a screen reader after the label of a required field,
-   * and the accessible name of the country picker. Both are English unless
-   * given, which is right for the dashboard. A form on a translated page
-   * passes them from its own catalogue, as the application form does, or a
-   * French label is followed by "(required)" and the picker is named
-   * "Numéro de téléphone country".
+   * and the accessible name of the country picker, where a form wants its own.
    */
   requiredLabel?: string;
   countryLabel?: string;
@@ -531,6 +534,15 @@ export const PhoneField = ({
   requiredLabel,
   countryLabel,
 }: PhoneFieldProps) => {
+  const t = useTranslations("Shared.phone");
+  const tField = useTranslations("Shared.field");
+  // validatePhone answers with a code; any other message is the caller's own.
+  const shownError =
+    error === "phoneRequired"
+      ? t("required")
+      : error === "phoneInvalid"
+        ? t("invalid")
+        : error;
   const inputId = `field-${name}`;
   const helperId = helperText ? `${inputId}-helper` : undefined;
   const errorId = error ? `${inputId}-error` : undefined;
@@ -543,7 +555,7 @@ export const PhoneField = ({
       >
         {label}
         {optional && (
-          <span className="text-gray-400 font-normal ml-1">(optional)</span>
+          <span className="text-gray-400 font-normal ml-1">{tField("optional")}</span>
         )}
         {required && <RequiredMark label={requiredLabel} />}
       </label>
@@ -558,7 +570,7 @@ export const PhoneField = ({
         placeholder={placeholder}
         invalid={!!error}
         describedBy={[helperId, errorId].filter(Boolean).join(" ") || undefined}
-        countryLabel={countryLabel ?? `${label} country`}
+        countryLabel={countryLabel ?? t("countryOf", { label })}
       />
 
       {helperText && !error && (
@@ -574,7 +586,7 @@ export const PhoneField = ({
           role="alert"
           aria-live="polite"
         >
-          {error}
+          {shownError}
         </p>
       )}
     </div>
@@ -584,23 +596,26 @@ export const PhoneField = ({
 /**
  * Validate a phone number for form submission.
  *
- * Returns an error message, or undefined when acceptable. Optional fields
+ * Returns an error code, which PhoneField words in the reader's language, or
+ * undefined when acceptable. Optional fields
  * accept empty; required fields do not. Anything non-empty must be a real,
  * dialable number per libphonenumber's metadata rather than a digit-count
  * heuristic.
  */
+export type PhoneErrorCode = "phoneRequired" | "phoneInvalid";
+
 export function validatePhone(
   value: string,
   { required = false }: { required?: boolean } = {},
-): string | undefined {
+): PhoneErrorCode | undefined {
   const trimmed = value?.trim() ?? "";
 
   if (!trimmed) {
-    return required ? "Phone number is required" : undefined;
+    return required ? "phoneRequired" : undefined;
   }
 
   if (!isValidPhoneNumber(trimmed)) {
-    return "Please enter a valid phone number";
+    return "phoneInvalid";
   }
 
   return undefined;

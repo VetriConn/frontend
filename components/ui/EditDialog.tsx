@@ -3,6 +3,7 @@
 import React, { useEffect, useRef, useCallback } from "react";
 import { HiOutlineXMark } from "react-icons/hi2";
 import clsx from "clsx";
+import { useTranslations } from "next-intl";
 
 interface EditDialogProps {
   isOpen: boolean;
@@ -60,11 +61,14 @@ export const EditDialog: React.FC<EditDialogProps> = ({
   onSubmit,
   isSubmitting = false,
   children,
-  submitLabel = "Save Changes",
-  cancelLabel = "Cancel",
+  submitLabel,
+  cancelLabel,
   size = "md",
   footer,
 }) => {
+  const t = useTranslations("Shared.editDialog");
+  const submitText = submitLabel ?? t("save");
+  const cancelText = cancelLabel ?? t("cancel");
   const dialogRef = useRef<HTMLDivElement>(null);
   const previousActiveElement = useRef<HTMLElement | null>(null);
   const firstFocusableRef = useRef<HTMLElement | null>(null);
@@ -223,7 +227,7 @@ export const EditDialog: React.FC<EditDialogProps> = ({
             className="bg-transparent border-none text-gray-400 cursor-pointer p-2 rounded-lg flex items-center justify-center transition-colors hover:text-gray-700 hover:bg-gray-100 min-h-[44px] min-w-[44px]"
             onClick={onClose}
             disabled={isSubmitting}
-            aria-label="Close dialog"
+            aria-label={t("close")}
           >
             <HiOutlineXMark size={20} />
           </button>
@@ -249,9 +253,9 @@ export const EditDialog: React.FC<EditDialogProps> = ({
               className="bg-gray-100 text-gray-700 border-none rounded-lg py-2.5 px-5 text-sm font-medium cursor-pointer transition-colors hover:bg-gray-200 disabled:opacity-50 disabled:cursor-not-allowed min-h-[44px]"
               onClick={onClose}
               disabled={isSubmitting}
-              aria-label={cancelLabel}
+              aria-label={cancelText}
             >
-              {cancelLabel}
+              {cancelText}
             </button>
             <button
               type="submit"
@@ -262,7 +266,7 @@ export const EditDialog: React.FC<EditDialogProps> = ({
                 "flex items-center gap-2 min-h-[44px]"
               )}
               disabled={isSubmitting}
-              aria-label={submitLabel}
+              aria-label={submitText}
               aria-busy={isSubmitting}
             >
               {isSubmitting && (
@@ -288,7 +292,7 @@ export const EditDialog: React.FC<EditDialogProps> = ({
                   />
                 </svg>
               )}
-              {isSubmitting ? "Saving..." : submitLabel}
+              {isSubmitting ? t("saving") : submitText}
             </button>
               </>
             )}

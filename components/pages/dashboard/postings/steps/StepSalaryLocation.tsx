@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import {
   FieldLabel,
   HelperText,
@@ -8,8 +9,13 @@ import {
   LocationFields,
   inputClasses,
 } from "@/components/ui/formKit";
-import { StepHeading, PayFields, type StepProps } from "./stepKit";
-import { WORK_SCHEDULES, BENEFITS, type JobFormData } from "../jobForm";
+import {
+  StepHeading,
+  PayFields,
+  useJobOptions,
+  type StepProps,
+} from "./stepKit";
+import type { JobFormData } from "../jobForm";
 
 /**
  * A date field with a way back out of it.
@@ -24,14 +30,18 @@ import { WORK_SCHEDULES, BENEFITS, type JobFormData } from "../jobForm";
 function ClearableDate({
   id,
   label,
+  clearTarget,
   value,
   onChange,
 }: {
   id: "application_deadline" | "start_date";
   label: string;
+  /** What the button's hidden text names: "application deadline". */
+  clearTarget: string;
   value: string;
   onChange: (field: keyof JobFormData, value: string) => void;
 }) {
+  const t = useTranslations("App.postings.salaryLocation");
   return (
     <div>
       <div className="flex items-baseline justify-between gap-2">
@@ -42,7 +52,8 @@ function ClearableDate({
             onClick={() => onChange(id, "")}
             className="text-sm text-gray-600 underline underline-offset-2 hover:text-primary mb-1.5 md:mb-2"
           >
-            Clear<span className="sr-only"> {label.toLowerCase()}</span>
+            {t("clear")}
+            <span className="sr-only"> {clearTarget}</span>
           </button>
         )}
       </div>
@@ -65,12 +76,12 @@ export function StepSalaryLocation({
 }: StepProps & {
   onToggle: (field: "languages" | "benefits", value: string) => void;
 }) {
+  const t = useTranslations("App.postings.salaryLocation");
+  const tFields = useTranslations("App.postings.fields");
+  const options = useJobOptions();
   return (
     <div>
-      <StepHeading title="Salary & Location">
-        Be transparent about compensation and location to reduce uncertainty for
-        applicants.
-      </StepHeading>
+      <StepHeading title={t("heading")}>{t("intro")}</StepHeading>
 
       <div className="space-y-4 md:space-y-6">
         {/* Payment type, currency, then the salary bounds it governs */}
@@ -78,8 +89,8 @@ export function StepSalaryLocation({
           formData={formData}
           errors={errors}
           onChange={onChange}
-          minLabel="Minimum"
-          maxLabel="Maximum"
+          minLabel={tFields("minimum")}
+          maxLabel={tFields("maximum")}
         />
 
         {/* Country → Province/State → City */}
@@ -95,23 +106,23 @@ export function StepSalaryLocation({
         {/* Work Schedule */}
         <SelectField
           id="work_schedule"
-          label="Work Schedule"
+          label={t("workSchedule")}
           value={formData.work_schedule}
           onChange={(v) => onChange("work_schedule", v)}
-          options={WORK_SCHEDULES}
-          placeholder="Select schedule type"
+          options={options.workSchedules}
+          placeholder={t("workSchedulePlaceholder")}
         />
 
         {/* Benefits */}
         <div>
-          <FieldLabel>Benefits &amp; Perks</FieldLabel>
-          <HelperText>Select everything this role offers.</HelperText>
+          <FieldLabel>{t("benefits")}</FieldLabel>
+          <HelperText>{t("benefitsHelper")}</HelperText>
           <div className="mt-2">
             <ChipGroup
-              options={BENEFITS}
+              options={options.benefits}
               selected={formData.benefits}
               onToggle={(v) => onToggle("benefits", v)}
-              ariaLabel="Benefits and perks"
+              ariaLabel={t("benefitsAriaLabel")}
             />
           </div>
         </div>
@@ -119,7 +130,7 @@ export function StepSalaryLocation({
         {/* Openings / Deadline / Start date */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 md:gap-6">
           <div>
-            <FieldLabel htmlFor="openings">Openings</FieldLabel>
+            <FieldLabel htmlFor="openings">{t("openings")}</FieldLabel>
             <input
               id="openings"
               type="number"
@@ -132,13 +143,15 @@ export function StepSalaryLocation({
           </div>
           <ClearableDate
             id="application_deadline"
-            label="Application Deadline"
+            label={t("deadline")}
+            clearTarget={t("clearDeadline")}
             value={formData.application_deadline}
             onChange={onChange}
           />
           <ClearableDate
             id="start_date"
-            label="Expected Start"
+            label={t("startDate")}
+            clearTarget={t("clearStartDate")}
             value={formData.start_date}
             onChange={onChange}
           />

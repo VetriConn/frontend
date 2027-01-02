@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import { useTranslations } from "next-intl";
 import cloudinaryLoader from "@/lib/cloudinary-loader";
 import { useModalFocus } from "@/hooks/useModalFocus";
 import {
@@ -17,6 +18,11 @@ import {
 } from "@/components/ui/JobSeekingStatusBadge";
 import type { WorkExperience, Education } from "@/types/api";
 import { getInitials } from "@/lib/initials";
+import {
+  localizedExperienceLevels,
+  localizedIndustryOptions,
+} from "@/lib/profile-options";
+import { useSkillLabel } from "@/hooks/useSkillLabel";
 
 // ─── Status config (reuse from ProfileHeader) ──────────────────────────────────
 
@@ -48,6 +54,17 @@ export function ProfilePreviewDialog({
   profile,
 }: ProfilePreviewDialogProps) {
   const panelRef = useModalFocus(isOpen, onClose);
+  const t = useTranslations("App.profile.preview");
+  const tCommon = useTranslations("App.profile.common");
+  const tSignup = useTranslations("Signup");
+  const skillLabel = useSkillLabel();
+  const industry =
+    localizedIndustryOptions(tSignup).find((o) => o.value === profile.industry)
+      ?.label ?? profile.industry;
+  const years =
+    localizedExperienceLevels(tSignup).find(
+      (o) => o.value === profile.years_of_experience,
+    )?.label ?? profile.years_of_experience;
 
   if (!isOpen) return null;
 
@@ -65,7 +82,7 @@ export function ProfilePreviewDialog({
         className="fixed inset-0 z-50 flex items-center justify-center p-4"
         role="dialog"
         aria-modal="true"
-        aria-label="Profile preview - how employers see your profile"
+        aria-label={t("aria")}
       >
         <div
           ref={panelRef}
@@ -75,16 +92,16 @@ export function ProfilePreviewDialog({
           <div className="sticky top-0 bg-white border-b border-gray-200 px-4 md:px-6 py-4 flex items-center justify-between rounded-t-2xl z-10 shrink-0">
             <div>
               <h2 className="text-xl md:text-3xl font-bold text-gray-900">
-                Profile Preview
+                {t("title")}
               </h2>
               <p className="text-xs text-gray-500">
-                How employers and recruiters see your profile
+                {t("subtitle")}
               </p>
             </div>
             <button
               onClick={onClose}
               className="p-2 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-lg transition-colors cursor-pointer min-h-[44px] min-w-[44px] flex items-center justify-center"
-              aria-label="Close preview"
+              aria-label={t("close")}
             >
               <HiOutlineXMark className="w-5 h-5" />
             </button>
@@ -142,7 +159,7 @@ export function ProfilePreviewDialog({
             {profile.bio && (
               <div>
                 <h4 className="text-sm font-semibold text-gray-900 mb-2">
-                  About
+                  {t("about")}
                 </h4>
                 <p className="text-sm text-gray-600 leading-relaxed whitespace-pre-line">
                   {profile.bio}
@@ -155,19 +172,19 @@ export function ProfilePreviewDialog({
               <div>
                 <h4 className="text-sm font-semibold text-gray-900 mb-2 flex items-center gap-1.5">
                   <HiOutlineBriefcase className="w-4 h-4 text-red-500" />
-                  Professional Information
+                  {t("professional")}
                 </h4>
                 <div className="flex flex-wrap gap-3">
                   {profile.industry && (
                     <span className="inline-flex items-center gap-1.5 text-sm text-gray-600 bg-gray-50 px-3 py-1.5 rounded-lg">
                       <HiOutlineBuildingOffice2 className="w-4 h-4 text-gray-400" />
-                      {profile.industry}
+                      {industry}
                     </span>
                   )}
                   {profile.years_of_experience && (
                     <span className="inline-flex items-center gap-1.5 text-sm text-gray-600 bg-gray-50 px-3 py-1.5 rounded-lg">
                       <HiOutlineBriefcase className="w-4 h-4 text-gray-400" />
-                      {profile.years_of_experience} years experience
+                      {t("years", { years: years ?? "" })}
                     </span>
                   )}
                 </div>
@@ -179,7 +196,7 @@ export function ProfilePreviewDialog({
               <div>
                 <h4 className="text-sm font-semibold text-gray-900 mb-2 flex items-center gap-1.5">
                   <HiOutlineRectangleGroup className="w-4 h-4 text-red-500" />
-                  Skills
+                  {t("skills")}
                 </h4>
                 <div className="flex flex-wrap gap-2">
                   {profile.skills.map((skill) => (
@@ -187,7 +204,7 @@ export function ProfilePreviewDialog({
                       key={skill}
                       className="px-3 py-1 bg-red-50 text-primary text-sm font-medium rounded-lg"
                     >
-                      {skill}
+                      {skillLabel(skill)}
                     </span>
                   ))}
                 </div>
@@ -199,7 +216,7 @@ export function ProfilePreviewDialog({
               <div>
                 <h4 className="text-sm font-semibold text-gray-900 mb-3 flex items-center gap-1.5">
                   <HiOutlineBriefcase className="w-4 h-4 text-red-500" />
-                  Experience
+                  {t("experience")}
                 </h4>
                 <div className="space-y-4">
                   {profile.work_experience.map((exp, i) => (
@@ -210,7 +227,7 @@ export function ProfilePreviewDialog({
                       <p className="text-sm text-gray-600">{exp.company}</p>
                       <p className="text-xs text-gray-400 mt-0.5">
                         {exp.start_date}
-                        {exp.end_date ? ` - ${exp.end_date}` : " - Present"}
+                        {` - ${exp.end_date || tCommon("present")}`}
                       </p>
                       {exp.description && (
                         <p className="text-sm text-gray-500 mt-1.5 leading-relaxed">
@@ -228,19 +245,23 @@ export function ProfilePreviewDialog({
               <div>
                 <h4 className="text-sm font-semibold text-gray-900 mb-3 flex items-center gap-1.5">
                   <HiOutlineAcademicCap className="w-4 h-4 text-red-500" />
-                  Education
+                  {t("education")}
                 </h4>
                 <div className="space-y-4">
                   {profile.education.map((edu, i) => (
                     <div key={i} className="border-l-2 border-gray-200 pl-4">
                       <p className="text-sm font-semibold text-gray-900">
-                        {edu.degree}
-                        {edu.field_of_study ? ` in ${edu.field_of_study}` : ""}
+                        {edu.field_of_study
+                          ? t("degreeInField", {
+                              degree: edu.degree,
+                              field: edu.field_of_study,
+                            })
+                          : edu.degree}
                       </p>
                       <p className="text-sm text-gray-600">{edu.institution}</p>
                       <p className="text-xs text-gray-400 mt-0.5">
                         {edu.start_year}
-                        {edu.end_year ? ` - ${edu.end_year}` : " - Present"}
+                        {` - ${edu.end_year || tCommon("present")}`}
                       </p>
                     </div>
                   ))}
@@ -255,7 +276,7 @@ export function ProfilePreviewDialog({
               onClick={onClose}
               className="px-5 py-2 bg-white border border-gray-200 hover:bg-gray-50 text-gray-700 font-semibold text-sm rounded-xl transition-colors cursor-pointer"
             >
-              Close Preview
+              {t("closeButton")}
             </button>
           </div>
         </div>

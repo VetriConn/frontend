@@ -4,7 +4,10 @@
  * pill, and the max cap.
  */
 import React from "react";
-import { render, screen } from "@testing-library/react";
+import {
+  renderWithIntl as render,
+  screen,
+} from "@/test-utils/renderWithIntl";
 import userEvent from "@testing-library/user-event";
 import { SkillsInput } from "@/components/ui/SkillsInput";
 
@@ -61,5 +64,39 @@ describe("SkillsInput", () => {
   it("disables input once the max is reached", () => {
     setup({ value: ["A", "B"], max: 2 });
     expect(screen.getByRole("combobox")).toBeDisabled();
+  });
+});
+
+describe("SkillsInput in French", () => {
+  const french = (value: string[] = []) => {
+    const onChange = jest.fn();
+    render(<SkillsInput value={value} onChange={onChange} />, {
+      locale: "fr",
+    });
+    return { onChange, user: userEvent.setup() };
+  };
+
+  it("shows French names and keeps the stored English one", async () => {
+    const { onChange, user } = french();
+    await user.type(screen.getByRole("combobox"), "gestion de proj");
+    await user.click(
+      screen.getByRole("button", { name: "Gestion de projet" }),
+    );
+    expect(onChange).toHaveBeenCalledWith(["Project Management"]);
+  });
+
+  it("stores the English name when the French one is typed in full", async () => {
+    const { onChange, user } = french();
+    await user.type(screen.getByRole("combobox"), "soudage{Enter}");
+    expect(onChange).toHaveBeenCalledWith(["Welding"]);
+  });
+
+  it("labels a stored skill in French and leaves a custom one as typed", () => {
+    french(["Welding", "Underwater Basket Weaving"]);
+    expect(
+      screen.getByRole("button", { name: "Retirer Soudage" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Underwater Basket Weaving")).toBeInTheDocument();
+    expect(screen.queryByText("Welding")).not.toBeInTheDocument();
   });
 });

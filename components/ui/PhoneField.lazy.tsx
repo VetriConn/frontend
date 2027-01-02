@@ -31,7 +31,7 @@ export const PhoneInputControl = dynamic(
 // The validator rides in the same chunk. It is kicked off at module load, so
 // by the time a phone value exists to validate (typed into the lazily
 // rendered field above) the real implementation is in place. Until then only
-// the dependency-free required-empty check runs — the format check re-fires
+// the dependency-free required-empty check runs, the format check re-fires
 // on the next change/submit once loaded. A failed chunk load (flaky network,
 // deploy mid-session) clears the in-flight marker so the next validate call
 // retries instead of leaving format validation off for the page's lifetime.
@@ -55,6 +55,6 @@ export const validatePhone: typeof validatePhoneSync = (value, opts) => {
   if (impl) return impl(value, opts);
   loadValidator();
   const trimmed = value?.trim() ?? "";
-  if (!trimmed && opts?.required) return "Phone number is required";
+  if (!trimmed && opts?.required) return "phoneRequired";
   return undefined;
 };

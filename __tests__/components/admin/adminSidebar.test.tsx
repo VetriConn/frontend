@@ -27,7 +27,7 @@
  * one set, not three.
  */
 
-import { render, screen } from "@testing-library/react";
+import { renderWithIntl as render, screen } from "@/test-utils/renderWithIntl";
 import userEvent from "@testing-library/user-event";
 import "@testing-library/jest-dom";
 import AdminSidebar from "@/components/pages/admin/AdminSidebar";

@@ -1,5 +1,6 @@
 "use client";
 
+import { useFormatter, useTranslations } from "next-intl";
 import { CHART_MAGNITUDE } from "./chartTokens";
 
 export interface BarListRow {
@@ -24,8 +25,8 @@ export interface BarListRow {
 export default function BarList({
   rows,
   total,
-  emptyLabel = "No data in this window",
-  nullLabel = "(not set)",
+  emptyLabel,
+  nullLabel,
   max = 10,
   valueSuffix,
 }: {
@@ -37,9 +38,11 @@ export default function BarList({
   max?: number;
   valueSuffix?: string;
 }) {
+  const t = useTranslations("Admin.people.charts");
+  const format = useFormatter();
   const shown = rows.slice(0, max);
   if (shown.length === 0) {
-    return <p className="text-sm text-gray-500">{emptyLabel}</p>;
+    return <p className="text-sm text-gray-500">{emptyLabel ?? t("noData")}</p>;
   }
 
   // Scale against the biggest bar so the chart uses its full width, but take
@@ -50,7 +53,7 @@ export default function BarList({
   return (
     <ol className="space-y-2.5">
       {shown.map((row) => {
-        const label = row.key && row.key.trim() ? row.key : nullLabel;
+        const label = row.key && row.key.trim() ? row.key : (nullLabel ?? t("notSet"));
         const width = Math.max((row.count / largest) * 100, 1.5);
         const share = Math.round((row.count / denominator) * 100);
         return (
@@ -63,7 +66,7 @@ export default function BarList({
                 {label}
               </span>
               <span className="text-sm tabular-nums text-gray-900 font-semibold shrink-0">
-                {row.count.toLocaleString("en-US")}
+                {format.number(row.count)}
                 {valueSuffix}
                 <span className="ml-1.5 font-normal text-gray-500">
                   {share}%

@@ -1,6 +1,7 @@
 "use client";
 
 import clsx from "clsx";
+import { useTranslations } from "next-intl";
 import { HiOutlineChevronLeft, HiOutlineChevronRight } from "react-icons/hi2";
 
 /**
@@ -16,7 +17,7 @@ interface PaginationProps {
   page: number;
   totalPages: number;
   onPageChange: (page: number) => void;
-  /** Shown alongside the controls, e.g. "Showing 11–20 of 49". */
+  /** Shown alongside the controls, e.g. "Showing 11 to 20 of 49". */
   summary?: string;
 }
 
@@ -51,6 +52,7 @@ export const Pagination = ({
   onPageChange,
   summary,
 }: PaginationProps) => {
+  const t = useTranslations("Shared.pagination");
   if (totalPages <= 1) return null;
 
   const arrow =
@@ -60,7 +62,7 @@ export const Pagination = ({
   return (
     <nav
       className="flex flex-col sm:flex-row items-center justify-between gap-3 mt-6 sm:mt-8"
-      aria-label="Pagination"
+      aria-label={t("label")}
     >
       {summary && <p className="text-sm text-gray-500">{summary}</p>}
 
@@ -69,7 +71,7 @@ export const Pagination = ({
           type="button"
           onClick={() => onPageChange(page - 1)}
           disabled={page <= 1}
-          aria-label="Previous page"
+          aria-label={t("previous")}
           className={arrow}
         >
           <HiOutlineChevronLeft className="w-4 h-4" />
@@ -89,7 +91,7 @@ export const Pagination = ({
               key={item}
               type="button"
               onClick={() => onPageChange(item)}
-              aria-label={`Page ${item}`}
+              aria-label={t("page", { page: item })}
               aria-current={item === page ? "page" : undefined}
               className={clsx(
                 "min-w-11 h-11 px-2.5 rounded-lg text-sm font-medium transition-colors",
@@ -107,7 +109,7 @@ export const Pagination = ({
           type="button"
           onClick={() => onPageChange(page + 1)}
           disabled={page >= totalPages}
-          aria-label="Next page"
+          aria-label={t("next")}
           className={arrow}
         >
           <HiOutlineChevronRight className="w-4 h-4" />

@@ -32,6 +32,10 @@ import type { Messages } from "./en";
  *    which is the Canadian French convention; "AM" and "PM" are not used.
  */
 
+import admin from "./fr/admin";
+import app from "./fr/app";
+import shared from "./fr/shared";
+
 const fr: Messages = {
   Common: {
     skipToContent: "Passer au contenu principal",
@@ -68,6 +72,21 @@ const fr: Messages = {
     QC: "Québec",
     SK: "Saskatchewan",
     YT: "Yukon",
+    // The US states whose names differ in French. The rest are written alike.
+    US_CA: "Californie",
+    US_DC: "District de Columbia",
+    US_FL: "Floride",
+    US_GA: "Géorgie",
+    US_HI: "Hawaï",
+    US_LA: "Louisiane",
+    US_NC: "Caroline du Nord",
+    US_ND: "Dakota du Nord",
+    US_NM: "Nouveau-Mexique",
+    US_PA: "Pennsylvanie",
+    US_SC: "Caroline du Sud",
+    US_SD: "Dakota du Sud",
+    US_VA: "Virginie",
+    US_WV: "Virginie-Occidentale",
   },
 
   /*
@@ -217,6 +236,11 @@ const fr: Messages = {
   },
 
   LanguageSwitcher: {
+    settingHelp:
+      "Votre choix est enregistré dans votre compte et vous suit sur vos autres appareils.",
+    saveFailedTitle: "Langue non enregistrée",
+    saveFailedDescription:
+      "Cet appareil a changé de langue, mais pas votre compte. Veuillez réessayer.",
     label: "Langue",
     switchTo: "Consulter cette page en {language}",
   },
@@ -1352,6 +1376,12 @@ const fr: Messages = {
     pwNeedsLower: "Le mot de passe doit contenir une minuscule",
     pwNeedsNumber: "Le mot de passe doit contenir un chiffre",
     pwMismatch: "Les mots de passe ne correspondent pas",
+    passwordHelp:
+      "Le mot de passe doit comporter au moins 8 caractères, dont une lettre majuscule, une lettre minuscule et un chiffre.",
+    emailInvalid: "Veuillez entrer une adresse courriel valide",
+    passwordRequired: "Le mot de passe est obligatoire",
+    fullNameRequired: "Le nom complet est obligatoire",
+    nameTooShort: "Le nom doit comporter au moins 2 caractères",
 
     pwRuleLength: "Au moins 8 caractères",
     pwRuleUpper: "Au moins une majuscule",
@@ -1505,6 +1535,17 @@ const fr: Messages = {
       "La page a rencontré un problème de notre côté. Vos données sont en sécurité et un nouvel essai règle habituellement la situation.",
     tryAgain: "Réessayer",
   },
+
+  /** Controls drawn on both the public pages and the signed-in ones. */
+  Shared: shared,
+
+  /**
+   * The signed-in product, one file per area in messages/fr/. Two top-level
+   * keys because the public pages must not carry them: a page is sent every
+   * message its provider holds (components/layout/RootShell.tsx).
+   */
+  App: app,
+  Admin: admin,
 };
 
 export default fr;

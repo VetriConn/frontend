@@ -38,7 +38,8 @@ import {
   getMyApplications,
 } from "@/lib/api";
 import { hasApplicationDraft } from "@/lib/applicationDrafts";
-import { formatJobSalary } from "@/lib/job-display";
+import { createFormatter, createTranslator } from "next-intl";
+import { localizedJobSalary } from "@/lib/job-display";
 import type { Locale } from "@/i18n/routing";
 import type { Language } from "@/lib/job-fields";
 import type { Job } from "@/types/job";
@@ -762,7 +763,11 @@ describe("JobDescriptor pay line", () => {
 
     // The figure's wording belongs to lib/job-display and is tested there.
     // What this page owes it is a place: the header and the summary row.
-    const figure = formatJobSalary(JOB);
+    const figure = localizedJobSalary(
+      createTranslator({ locale: "en", messages: en, namespace: "Jobs" }),
+      createFormatter({ locale: "en" }).number,
+      JOB,
+    );
     expect(figure).toContain("$22");
     expect(summaryValue("Pay Range")).toBe(figure);
     expect(screen.getAllByText(figure as string)).toHaveLength(2);

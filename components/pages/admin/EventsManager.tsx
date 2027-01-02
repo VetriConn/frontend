@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useLocale, useTranslations } from "next-intl";
 import {
   HiOutlineArrowTopRightOnSquare,
   HiOutlineArrowUturnLeft,
@@ -29,15 +30,16 @@ import {
 import KebabMenu, { type KebabAction } from "./KebabMenu";
 import ConfirmDialog from "./ConfirmDialog";
 import EventFormDialog from "./EventFormDialog";
-import { CANCEL_EVENT_CONFIRM, DELETE_EVENT_CONFIRM } from "./confirmCopy";
+import { useConfirmCopy } from "./confirmCopy";
 import { useToaster } from "@/components/ui/Toaster";
 import { useAdminEvents } from "@/hooks/useAdminEvents";
 import { adminDeleteEvent, adminUpdateEvent } from "@/lib/api/events";
 import { isApiStatus } from "@/lib/api/client";
 import { EVENT_STATUSES, type EventRecord, type EventStatus } from "@/types/event";
 import {
+  EVENT_CATEGORY_KEYS,
+  EVENT_FORMAT_KEYS,
   EVENT_STATUS_TONES,
-  adminEventLabel,
 } from "@/lib/event-fields";
 import {
   formatEventDate,
@@ -45,17 +47,12 @@ import {
   isUpcoming,
   timeZoneAbbreviation,
 } from "@/lib/event-datetime";
-import { regionName } from "@/lib/regions";
+import { localizedRegionName } from "@/lib/regions";
+import { localeTags } from "@/i18n/routing";
 
 type StatusTab = EventStatus | "all";
 
-const TABS: readonly { value: StatusTab; label: string }[] = [
-  { value: "all", label: "All" },
-  ...EVENT_STATUSES.map((status) => ({
-    value: status as StatusTab,
-    label: adminEventLabel(status),
-  })),
-];
+const TABS: readonly StatusTab[] = ["all", ...EVENT_STATUSES];
 
 /** What a confirm dialog is currently asking about. */
 type Pending =
@@ -64,6 +61,11 @@ type Pending =
   | null;
 
 const EventsManager = () => {
+  const t = useTranslations("Admin.content.events");
+  const tEvents = useTranslations("Events");
+  const tProvinces = useTranslations("Provinces");
+  const tag = localeTags[useLocale()];
+  const confirms = useConfirmCopy();
   const [tab, setTab] = useState<StatusTab>("all");
   const [page, setPage] = useState(1);
   const { events, pagination, isLoading, isError, refreshRow, reload } =
@@ -124,8 +126,8 @@ const EventsManager = () => {
       if (isApiStatus(caught, 409)) {
         showToast({
           type: "error",
-          title: "Somebody else changed this event",
-          description: "The table has been refreshed. Try again.",
+          title: t("toasts.conflictTitle"),
+          description: t("toasts.conflictBody"),
         });
         const reloaded = await reload();
         // "Try again" has to work from where the admin is. A one-click
@@ -151,7 +153,7 @@ const EventsManager = () => {
       } else {
         showToast({
           type: "error",
-          title: "Couldn't update the event",
+          title: t("toasts.updateFailed"),
           description:
             caught instanceof Error ? caught.message : undefined,
         });
@@ -168,7 +170,7 @@ const EventsManager = () => {
     await setStatus(
       pending.event,
       { status: "cancelled", cancellation_reason: reason },
-      "Event cancelled",
+      t("toasts.cancelled"),
     );
   };
 
@@ -179,7 +181,7 @@ const EventsManager = () => {
       await adminDeleteEvent(pending.event._id, reason);
       showToast({
         type: "success",
-        title: "Event deleted",
+        title: t("toasts.deleted"),
         description: pending.event.title,
       });
       await reload();
@@ -187,7 +189,7 @@ const EventsManager = () => {
     } catch (caught) {
       showToast({
         type: "error",
-        title: "Couldn't delete the event",
+        title: t("toasts.deleteFailed"),
         description: caught instanceof Error ? caught.message : undefined,
       });
     } finally {
@@ -198,7 +200,7 @@ const EventsManager = () => {
   const rowActions = (event: EventRecord): KebabAction[] => {
     const actions: KebabAction[] = [
       {
-        label: "Edit",
+        label: t("actions.edit"),
         icon: HiOutlinePencilSquare,
         onClick: () => openForm(event),
       },
@@ -206,16 +208,20 @@ const EventsManager = () => {
 
     if (event.status === "draft") {
       actions.push({
-        label: "Publish",
+        label: t("actions.publish"),
         icon: HiOutlineArrowTopRightOnSquare,
         onClick: () =>
-          setStatus(event, { status: "published" }, "Event published"),
+          setStatus(
+            event,
+            { status: "published" },
+            t("toasts.published"),
+          ),
       });
     }
 
     if (event.status === "published") {
       actions.push({
-        label: "Cancel event",
+        label: t("actions.cancel"),
         icon: HiOutlineXCircle,
         danger: true,
         onClick: () => setPending({ kind: "cancel", event }),
@@ -228,27 +234,29 @@ const EventsManager = () => {
         // cancellation_reason itself whenever the status moves off cancelled,
         // so sending a null for it here would be redundant, and sending the
         // reason would be refused.
-        label: "Reinstate",
+        label: t("actions.reinstate"),
         icon: HiOutlineArrowUturnLeft,
         onClick: () =>
-          setStatus(event, { status: "published" }, "Event reinstated"),
+          setStatus(
+            event,
+            { status: "published" },
+            t("toasts.reinstated"),
+          ),
       });
     }
 
     if (event.status !== "draft") {
       actions.push({
-        label: "View public page",
+        label: t("actions.viewPublic"),
         icon: HiOutlineArrowTopRightOnSquare,
         onClick: () =>
-          // The console is outside the locale segment and the public site is
-          // inside it, so this needs the prefix written out. English, because
-          // that is the console's language.
-          window.open(`/en/events/${event._id}`, "_blank", "noopener"),
+          // The middleware adds the reader's language.
+          window.open(`/events/${event._id}`, "_blank", "noopener"),
       });
     }
 
     actions.push({
-      label: "Delete",
+      label: t("actions.delete"),
       icon: HiOutlineTrash,
       danger: true,
       onClick: () => setPending({ kind: "delete", event }),
@@ -260,8 +268,8 @@ const EventsManager = () => {
   return (
     <div className="max-w-7xl mx-auto space-y-6">
       <AdminPageHeader
-        title="Events"
-        description="Career fairs, workshops and commemorations on the public events list"
+        title={t("title")}
+        description={t("description")}
         actions={
           <button
             type="button"
@@ -269,14 +277,14 @@ const EventsManager = () => {
             className="inline-flex items-center gap-2 px-4 py-2 min-h-[44px] rounded-lg bg-primary text-white text-sm font-semibold hover:bg-primary-hover transition-colors"
           >
             <HiOutlinePlus className="w-4 h-4" aria-hidden="true" />
-            New event
+            {t("newEvent")}
           </button>
         }
       />
 
       <AdminFilterTabs
-        label="Event status"
-        tabs={TABS}
+        label={t("statusLabel")}
+        tabs={TABS.map((value) => ({ value, label: t(`tabs.${value}`) }))}
         value={tab}
         onChange={changeTab}
       />
@@ -284,18 +292,20 @@ const EventsManager = () => {
       <AdminTablePanel>
         <AdminTable>
           <AdminTableHead>
-            <AdminTableTh>Event</AdminTableTh>
-            <AdminTableTh>When</AdminTableTh>
-            <AdminTableTh>Where</AdminTableTh>
+            <AdminTableTh>{t("columns.event")}</AdminTableTh>
+            <AdminTableTh>{t("columns.when")}</AdminTableTh>
+            <AdminTableTh>{t("columns.where")}</AdminTableTh>
             {/* Its own column only from xl. Below that the category rides
                 under the title: six columns need 816px, and between the
                 sidebar and the page padding a 1024px window has 702 and a
                 768px one has 718, so the Actions column, the only way to
                 edit, publish, cancel or delete, sat off-screen behind a
                 sideways scroll. Five columns fit both. */}
-            <AdminTableTh className="hidden xl:table-cell">Category</AdminTableTh>
-            <AdminTableTh>Status</AdminTableTh>
-            <AdminTableTh align="right">Actions</AdminTableTh>
+            <AdminTableTh className="hidden xl:table-cell">
+              {t("columns.category")}
+            </AdminTableTh>
+            <AdminTableTh>{t("columns.status")}</AdminTableTh>
+            <AdminTableTh align="right">{t("columns.actions")}</AdminTableTh>
           </AdminTableHead>
           <AdminTableBody>
             {isLoading
@@ -330,19 +340,29 @@ const EventsManager = () => {
                   const date = formatEventDate(
                     event.starts_at,
                     event.timezone,
+                    tag,
                   );
                   const time = formatEventTime(
                     event.starts_at,
                     event.timezone,
+                    tag,
                   );
                   const zone = timeZoneAbbreviation(
                     event.starts_at,
                     event.timezone,
+                    tag,
                   );
                   const place =
-                    [event.city, regionName("Canada", event.state_province)]
+                    [
+                      event.city,
+                      localizedRegionName(
+                        tProvinces,
+                        "Canada",
+                        event.state_province,
+                      ),
+                    ]
                       .filter(Boolean)
-                      .join(", ") || adminEventLabel(event.format);
+                      .join(", ") || tEvents(EVENT_FORMAT_KEYS[event.format]);
 
                   return (
                     <AdminTableRow key={event._id}>
@@ -353,11 +373,11 @@ const EventsManager = () => {
                             no longer leaves room for. */}
                         {!isUpcoming(event.ends_at) && (
                           <span className="block text-xs font-normal text-gray-500">
-                            past
+                            {t("past")}
                           </span>
                         )}
                         <span className="block text-xs font-normal text-gray-500 xl:hidden">
-                          {adminEventLabel(event.category)}
+                          {tEvents(EVENT_CATEGORY_KEYS[event.category])}
                         </span>
                       </AdminTableTd>
                       <AdminTableTd>
@@ -369,11 +389,11 @@ const EventsManager = () => {
                       </AdminTableTd>
                       <AdminTableTd>{place}</AdminTableTd>
                       <AdminTableTd className="hidden xl:table-cell">
-                        {adminEventLabel(event.category)}
+                        {tEvents(EVENT_CATEGORY_KEYS[event.category])}
                       </AdminTableTd>
                       <AdminTableTd>
                         <StatusPill tone={EVENT_STATUS_TONES[event.status]}>
-                          {event.status}
+                          {t(`pill.${event.status}`)}
                         </StatusPill>
                       </AdminTableTd>
                       <AdminTableTd align="right">
@@ -386,16 +406,14 @@ const EventsManager = () => {
         </AdminTable>
 
         {!isLoading && isError && (
-          <AdminLoadError what="events" onRetry={() => reload()} />
+          <AdminLoadError what={t("loadErrorWhat")} onRetry={() => reload()} />
         )}
         {!isLoading && !isError && events.length === 0 && (
           <AdminEmptyState
-            title={tab === "all" ? "No events yet" : `No ${tab} events`}
-            description={
-              tab === "all"
-                ? "Create one to put it on the public events list. New events start as drafts, so nothing goes live until you publish it."
-                : "Nothing in this state. Try another tab."
+            title={
+              tab === "all" ? t("emptyAllTitle") : t(`emptyTitle.${tab}`)
             }
+            description={tab === "all" ? t("emptyAllBody") : t("emptyBody")}
             icon={HiOutlineCalendarDays}
           />
         )}
@@ -421,7 +439,7 @@ const EventsManager = () => {
       />
 
       <ConfirmDialog
-        {...CANCEL_EVENT_CONFIRM}
+        {...confirms.cancelEvent}
         open={pending?.kind === "cancel"}
         subject={pending?.event.title}
         busy={busy}
@@ -430,7 +448,7 @@ const EventsManager = () => {
       />
 
       <ConfirmDialog
-        {...DELETE_EVENT_CONFIRM}
+        {...confirms.deleteEvent}
         open={pending?.kind === "delete"}
         subject={pending?.event.title}
         busy={busy}

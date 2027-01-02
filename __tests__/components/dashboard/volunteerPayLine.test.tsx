@@ -2,7 +2,7 @@
  * What the dashboard says an unpaid role pays.
  *
  * The volunteer basis was shown on the public board and nowhere else. The
- * dashboard's cards each asked formatJobSalary for a figure, got null because
+ * dashboard's cards each asked the salary formatter for a figure, got null because
  * a volunteer role has none, and filled the gap themselves: "Competitive" on
  * the latest-jobs strip and on saved jobs, nothing at all in the find-jobs
  * results. Five unpaid roles were advertised to signed-in members as paying
@@ -13,7 +13,7 @@
  * simply not stated. Only the last may read "Competitive".
  */
 
-import { render, screen, within } from "@testing-library/react";
+import { renderWithIntl as render, screen, within } from "@/test-utils/renderWithIntl";
 import "@testing-library/jest-dom";
 import { SWRConfig } from "swr";
 import RecommendedJobs from "@/components/ui/RecommendedJobs";

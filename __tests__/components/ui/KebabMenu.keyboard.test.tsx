@@ -4,7 +4,7 @@
  * could open it but never reach an item — Tab order put the portal after the
  * whole page.
  */
-import { render, screen, fireEvent, act } from "@testing-library/react";
+import { renderWithIntl as render, screen, fireEvent, act } from "@/test-utils/renderWithIntl";
 import KebabMenu, { KebabAction } from "@/components/pages/admin/KebabMenu";
 
 jest.useFakeTimers();

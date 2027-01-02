@@ -7,12 +7,7 @@
  * the autocomplete should prefer the API response over this list.
  */
 
-interface SkillCategory {
-  category: string;
-  skills: string[];
-}
-
-const SKILLS_BY_CATEGORY: SkillCategory[] = [
+const SKILLS_BY_CATEGORY = [
   {
     category: "Leadership & Management",
     skills: [
@@ -183,42 +178,69 @@ const SKILLS_BY_CATEGORY: SkillCategory[] = [
       "Emotional Intelligence",
     ],
   },
-];
+] as const;
+
+/** A listed skill: the English name, which is what is stored and matched. */
+export type SkillName = (typeof SKILLS_BY_CATEGORY)[number]["skills"][number];
 
 /**
  * Flat list of all skills for simple autocomplete.
  * Deduplicated and sorted alphabetically.
  */
-export const ALL_SKILLS: string[] = Array.from(
-  new Set(SKILLS_BY_CATEGORY.flatMap((cat) => cat.skills)),
+export const ALL_SKILLS: SkillName[] = Array.from(
+  new Set<SkillName>(
+    SKILLS_BY_CATEGORY.flatMap((cat): readonly SkillName[] => cat.skills),
+  ),
 ).sort((a, b) => a.localeCompare(b));
 
+const storedName = (skill: string) => skill;
+
 /**
- * Search skills by query — returns matching skills sorted by relevance.
+ * What to store for something typed: a listed skill typed under its shown
+ * name is saved under its English one. Anything else is kept as typed.
+ */
+export function storedSkillFor(
+  typed: string,
+  labelOf: (skill: string) => string,
+): string {
+  const q = typed.toLowerCase();
+  const listed = ALL_SKILLS.find(
+    (s) => s !== labelOf(s) && labelOf(s).toLowerCase() === q,
+  );
+  return listed ?? typed;
+}
+
+/**
+ * Search skills by query, matching the stored name or the shown one.
  * Matches that start with the query are ranked higher.
  */
 export function searchSkills(
   query: string,
   exclude: string[] = [],
   limit = 10,
+  labelOf: (skill: string) => string = storedName,
 ): string[] {
   if (!query.trim()) return [];
 
   const q = query.toLowerCase().trim();
   const excludeSet = new Set(exclude.map((s) => s.toLowerCase()));
+  const namesOf = (skill: string) => [
+    skill.toLowerCase(),
+    labelOf(skill).toLowerCase(),
+  ];
 
-  const results = ALL_SKILLS.filter(
+  const results: string[] = ALL_SKILLS.filter(
     (skill) =>
-      skill.toLowerCase().includes(q) && !excludeSet.has(skill.toLowerCase()),
+      namesOf(skill).some((name) => name.includes(q)) &&
+      !excludeSet.has(skill.toLowerCase()),
   );
 
   // Sort: starts-with matches first, then contains
-  results.sort((a, b) => {
-    const aStarts = a.toLowerCase().startsWith(q) ? 0 : 1;
-    const bStarts = b.toLowerCase().startsWith(q) ? 0 : 1;
-    if (aStarts !== bStarts) return aStarts - bStarts;
-    return a.localeCompare(b);
-  });
+  const rank = (skill: string) =>
+    namesOf(skill).some((name) => name.startsWith(q)) ? 0 : 1;
+  results.sort(
+    (a, b) => rank(a) - rank(b) || labelOf(a).localeCompare(labelOf(b)),
+  );
 
   return results.slice(0, limit);
 }

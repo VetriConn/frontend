@@ -1,6 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { useTranslations } from "next-intl";
 import { RichTextEditor } from "@/components/ui/RichTextEditor";
 import {
   FieldLabel,
@@ -15,11 +16,9 @@ import {
   FIELD_DISABLED,
   fieldBorder,
 } from "@/components/ui/fieldStyles";
-import { VOLUNTEER_UNPAID_LABEL } from "@/lib/job-display";
 import {
-  PAYMENT_TYPES,
-  CURRENCIES,
   isVolunteerForm,
+  jobOptions,
   type JobFormData,
   type FormErrors,
 } from "../jobForm";
@@ -79,6 +78,14 @@ interface BoundFieldProps {
   error?: string;
 }
 
+/** The builder's dropdown options in the reader's language. */
+export function useJobOptions() {
+  return jobOptions(
+    useTranslations("JobFields"),
+    useTranslations("App.postings.options"),
+  );
+}
+
 /**
  * A step's title and its one-line explanation.
  *
@@ -116,17 +123,18 @@ export function JobTitleField({
   onChange,
   helperText,
 }: BoundFieldProps & { helperText?: string }) {
+  const t = useTranslations("App.postings.fields");
   return (
     <div>
       <FieldLabel htmlFor="job_title" required>
-        Job Title
+        {t("jobTitle")}
       </FieldLabel>
       <input
         id="job_title"
         type="text"
         value={value}
         onChange={(e) => onChange("job_title", e.target.value)}
-        placeholder="e.g., Customer Service Representative"
+        placeholder={t("jobTitlePlaceholder")}
         className={error ? errorInputClasses : inputClasses}
       />
       {helperText && <HelperText>{helperText}</HelperText>}
@@ -249,6 +257,9 @@ export function PayFields({
   maxLabel: string;
   markRequired?: boolean;
 }) {
+  const t = useTranslations("App.postings.fields");
+  const tJobs = useTranslations("Jobs");
+  const options = useJobOptions();
   const volunteer = isVolunteerForm(formData);
   const disabledBy = volunteer ? PAYMENT_TYPE_HELPER_ID : undefined;
   return (
@@ -256,26 +267,26 @@ export function PayFields({
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6">
         <SelectField
           id="payment_type"
-          label="Payment Type"
+          label={t("paymentType")}
           value={formData.payment_type}
           onChange={(v) => onChange("payment_type", v)}
-          options={PAYMENT_TYPES}
-          placeholder="Select payment type"
+          options={options.paymentTypes}
+          placeholder={t("paymentTypePlaceholder")}
           required
           error={errors.payment_type}
           helperText={
             volunteer
-              ? `This role is unpaid, so the salary boxes are switched off. The posting will read ${VOLUNTEER_UNPAID_LABEL}.`
+              ? t("volunteerHelper", { label: tJobs("volunteerBadge") })
               : undefined
           }
         />
         <SelectField
           id="currency"
-          label="Currency"
+          label={t("currency")}
           value={formData.currency}
           onChange={(v) => onChange("currency", v)}
-          options={CURRENCIES}
-          placeholder="Currency"
+          options={options.currencies}
+          placeholder={t("currency")}
         />
       </div>
 
@@ -355,18 +366,19 @@ export function BulletTextarea({
  * StepDescription puts it straight under the step heading.
  */
 export function JobBriefField({ value, onChange, error }: BoundFieldProps) {
+  const t = useTranslations("App.postings.fields");
   return (
     <>
       <FieldLabel htmlFor="description" required>
-        Job Brief
+        {t("brief")}
       </FieldLabel>
       <RichTextEditor
         id="description"
         value={value}
         onChange={(html) => onChange("description", html)}
-        placeholder="What is this role, and what will they do day to day?"
+        placeholder={t("briefPlaceholder")}
         hasError={Boolean(error)}
-        ariaLabel="Job brief"
+        ariaLabel={t("briefAriaLabel")}
       />
       <FieldError message={error} />
     </>
@@ -382,20 +394,19 @@ export function ResponsibilitiesField({
   onChange,
   error,
 }: BoundFieldProps) {
+  const t = useTranslations("App.postings.fields");
   return (
     <>
       <FieldLabel htmlFor="responsibilities" required>
-        What You&apos;ll Do
+        {t("responsibilities")}
       </FieldLabel>
-      <HelperText>List the main responsibilities - one per line.</HelperText>
+      <HelperText>{t("responsibilitiesHelper")}</HelperText>
       <BulletTextarea
         id="responsibilities"
         value={value}
         onChange={(v) => onChange("responsibilities", v)}
         rows={5}
-        placeholder={
-          "Greet and assist customers\nOperate the point-of-sale system\nKeep the work area clean and stocked"
-        }
+        placeholder={t("responsibilitiesPlaceholder")}
         hasError={Boolean(error)}
       />
       <FieldError message={error} />

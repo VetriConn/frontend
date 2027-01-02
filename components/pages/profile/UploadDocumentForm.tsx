@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useRef, useState } from "react";
+import { useFormatter, useTranslations } from "next-intl";
 import { HiOutlineArrowUpTray, HiOutlineDocumentText } from "react-icons/hi2";
 
 interface UploadDocumentFormProps {
@@ -20,6 +21,9 @@ const MAX_SIZE_BYTES = MAX_SIZE_MB * 1024 * 1024;
 export const UploadDocumentForm: React.FC<UploadDocumentFormProps> = ({
   onFileSelected,
 }) => {
+  const t = useTranslations("App.profile.uploadForm");
+  const tCommon = useTranslations("App.profile.common");
+  const format = useFormatter();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -27,10 +31,10 @@ export const UploadDocumentForm: React.FC<UploadDocumentFormProps> = ({
 
   const validateFile = (file: File): string | null => {
     if (!ACCEPTED_TYPES.includes(file.type)) {
-      return "Invalid file type. Please upload a PDF, DOC, or DOCX file.";
+      return t("invalidType");
     }
     if (file.size > MAX_SIZE_BYTES) {
-      return `File is too large. Maximum size is ${MAX_SIZE_MB}MB.`;
+      return t("tooLarge", { size: MAX_SIZE_MB });
     }
     return null;
   };
@@ -70,9 +74,14 @@ export const UploadDocumentForm: React.FC<UploadDocumentFormProps> = ({
   };
 
   const formatFileSize = (bytes: number) => {
-    if (bytes < 1024) return `${bytes} B`;
-    if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
-    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+    if (bytes < 1024) return tCommon("fileSizeBytes", { size: String(bytes) });
+    if (bytes < 1024 * 1024) return tCommon("fileSizeKb", { size: String(Math.round(bytes / 1024)) });
+    return tCommon("fileSizeMb", {
+      size: format.number(bytes / (1024 * 1024), {
+        minimumFractionDigits: 1,
+        maximumFractionDigits: 1,
+      }),
+    });
   };
 
   return (
@@ -95,10 +104,10 @@ export const UploadDocumentForm: React.FC<UploadDocumentFormProps> = ({
           </div>
           <div>
             <p className="text-sm font-medium text-gray-700">
-              Click to upload or drag and drop
+              {t("drop")}
             </p>
             <p className="text-xs text-gray-400 mt-1">
-              PDF, DOC, DOCX (max {MAX_SIZE_MB}MB)
+              {t("types", { size: MAX_SIZE_MB })}
             </p>
           </div>
         </div>
@@ -108,7 +117,7 @@ export const UploadDocumentForm: React.FC<UploadDocumentFormProps> = ({
           accept={ACCEPTED_EXTENSIONS}
           onChange={handleInputChange}
           className="hidden"
-          aria-label="Upload document"
+          aria-label={t("inputAria")}
         />
       </div>
 
@@ -130,7 +139,7 @@ export const UploadDocumentForm: React.FC<UploadDocumentFormProps> = ({
             </p>
           </div>
           <span className="text-xs text-green-600 font-medium shrink-0">
-            Ready to upload
+            {t("ready")}
           </span>
         </div>
       )}

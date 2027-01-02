@@ -8,7 +8,7 @@
  * a count it does not have, and this one now does too.
  */
 
-import { render, screen, within } from "@testing-library/react";
+import { renderWithIntl as render, screen, within } from "@/test-utils/renderWithIntl";
 import "@testing-library/jest-dom";
 import AdminTeam from "@/components/pages/admin/AdminTeam";
 import type { AdminInvite, AdminMember } from "@/hooks/useAdminTeam";

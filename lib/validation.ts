@@ -61,6 +61,35 @@ export function passwordProblemKey(password: string): PasswordRuleKey | null {
   return PASSWORD_RULES.find((rule) => !rule.test(password))?.key ?? null;
 }
 
+/**
+ * Schema messages with a twin in the Auth namespace, for the translated
+ * screens. A message without one is shown as it is.
+ */
+type AuthValidationKey =
+  | "pwMismatch"
+  | "emailInvalid"
+  | "passwordRequired"
+  | "fullNameRequired"
+  | "nameTooShort"
+  | PasswordRuleKey;
+
+const AUTH_KEY_BY_MESSAGE: Partial<Record<string, AuthValidationKey>> = {
+  "Passwords do not match": "pwMismatch",
+  "Please enter a valid email address": "emailInvalid",
+  "Password is required": "passwordRequired",
+  "Full name is required": "fullNameRequired",
+  "Name must be at least 2 characters": "nameTooShort",
+  ...Object.fromEntries(PASSWORD_RULES.map((rule) => [rule.message, rule.key])),
+};
+
+export function localizedValidationMessage(
+  t: (key: AuthValidationKey) => string,
+  message: string,
+): string {
+  const key = AUTH_KEY_BY_MESSAGE[message];
+  return key ? t(key) : message;
+}
+
 // Password validation schema for sign in (only non-empty)
 const signInPasswordSchema = z.string().min(1, "Password is required");
 

@@ -12,7 +12,12 @@
  * a second decision.
  */
 
-import { render, screen, waitFor, within } from "@testing-library/react";
+import {
+  renderWithIntl,
+  screen,
+  waitFor,
+  within,
+} from "@/test-utils/renderWithIntl";
 import userEvent from "@testing-library/user-event";
 import "@testing-library/jest-dom";
 import { SWRConfig } from "swr";
@@ -76,12 +81,13 @@ const listOf = (...applications: ApplicationItem[]) => ({
   pagination: { currentPage: 1, totalPages: 1, totalItems: applications.length },
 });
 
-function renderPage() {
-  return render(
+function renderPage(locale: "en" | "fr" = "en") {
+  return renderWithIntl(
     // A fresh cache per test: SWR's default is module-level and shared.
     <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0 }}>
       <ApplicationsPage />
     </SWRConfig>,
+    { locale },
   );
 }
 
@@ -411,5 +417,45 @@ describe("changing a status", () => {
         description: "Something broke",
       }),
     );
+  });
+});
+
+describe("the applicants list in French", () => {
+  it("has French headings, menu and confirmation", async () => {
+    const user = userEvent.setup();
+    mockedList.mockResolvedValue(listOf(application("accepted")));
+    renderPage("fr");
+
+    expect(
+      await screen.findByRole("button", { name: "Actions pour Omar Haddad" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Candidatures reçues" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("columnheader", { name: "Poste visé" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Acceptée")).toBeInTheDocument();
+    expect(
+      screen.queryByText(/Applicant|Applied For|Accepted|Search/),
+    ).not.toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole("button", { name: "Actions pour Omar Haddad" }),
+    );
+    await user.click(
+      within(await screen.findByRole("menu")).getByText(
+        "Changer pour « refusée »",
+      ),
+    );
+    const dialog = await screen.findByRole("dialog");
+    expect(
+      within(dialog).getByText(
+        /communiquée à Omar Haddad : candidature acceptée\./,
+      ),
+    ).toBeInTheDocument();
+    expect(
+      within(dialog).getByRole("button", { name: "Annuler" }),
+    ).toBeInTheDocument();
   });
 });

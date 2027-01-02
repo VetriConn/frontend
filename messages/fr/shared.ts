@@ -1,0 +1,110 @@
+import type en from "@/messages/en/shared";
+
+const messages: typeof en = {
+  breadcrumbs: {
+    label: "Fil d'Ariane",
+    details: "Détails",
+    dashboard: "Tableau de bord",
+    profile: "Mon profil",
+    settings: "Paramètres du compte",
+    findJobs: "Parcourir les emplois",
+    appliedJobs: "Candidatures envoyées",
+    savedJobs: "Emplois enregistrés",
+    savedSearches: "Recherches enregistrées",
+    applicationDrafts: "Brouillons de candidature",
+    notifications: "Notifications",
+    community: "Communauté",
+    inbox: "Messagerie",
+    companies: "Entreprises",
+    apply: "Demande",
+    postJob: "Publier une offre",
+    postings: "Mes offres",
+    drafts: "Brouillons",
+    applications: "Candidatures reçues",
+    billing: "Facturation",
+  },
+  field: {
+    required: "(obligatoire)",
+    optional: "(facultatif)",
+    selectPlaceholder: "Sélectionner…",
+  },
+  dropdown: {
+    searchPlaceholder: "Chercher…",
+    searchLabel: "Chercher : {label}",
+    searchOptions: "Chercher parmi les options",
+    noMatches: "Aucun résultat",
+  },
+  filters: {
+    title: "Filtrer les emplois",
+    close: "Fermer les filtres",
+    location: "Lieu",
+    anyLocation: "Tous les lieux",
+    jobType: "Type d'emploi",
+    anyType: "Tous les types",
+    experienceLevel: "Niveau d'expérience",
+    anyLevel: "Tous les niveaux",
+    arrangement: "Mode de travail",
+    anyArrangement: "Tous les modes",
+    apply: "Appliquer les filtres",
+    clear: "Tout effacer",
+  },
+  pagination: {
+    label: "Navigation par pages",
+    previous: "Page précédente",
+    next: "Page suivante",
+    page: "Page {page}",
+  },
+  searchBar: {
+    placeholder: "Chercher par titre, entreprise ou mot-clé...",
+    regionLabel: "Recherche d'emploi",
+    inputLabel: "Chercher des emplois par titre, entreprise ou mot-clé",
+    hint: "Appuyez sur Entrée ou cliquez sur Chercher pour trouver des emplois",
+    submit: "Chercher",
+    searching: "Recherche en cours…",
+  },
+  errorState: {
+    title: "Un problème est survenu",
+    message: "Une erreur s'est produite pendant le chargement de vos données.",
+    retry: "Réessayer",
+  },
+  listLoadError: {
+    title: "Impossible de charger {what}",
+    message:
+      "Un problème est survenu de notre côté. Vos données sont en sécurité.",
+    retry: "Réessayer",
+  },
+  phone: {
+    country: "Pays",
+    countryOf: "{label} : pays",
+    searchCountries: "Chercher un pays",
+    noCountries: "Aucun pays trouvé",
+    required: "Le numéro de téléphone est obligatoire",
+    invalid: "Veuillez entrer un numéro de téléphone valide",
+  },
+  location: {
+    country: "Pays",
+    selectCountry: "Sélectionnez votre pays",
+    selectRegion: "Sélectionner : {region}",
+    regionExample: "p. ex. {example}",
+    regionWord: "Région",
+    city: "Ville",
+    cityPlaceholder: "p. ex. Toronto",
+  },
+  // Only the states whose French name differs from the English one.
+  confirmDialog: {
+    cancel: "Annuler",
+    working: "Traitement en cours…",
+  },
+  rowActions: "Actions sur la ligne",
+  toaster: {
+    dismiss: "Fermer la notification",
+  },
+  editDialog: {
+    save: "Enregistrer les modifications",
+    saving: "Enregistrement...",
+    cancel: "Annuler",
+    close: "Fermer la boîte de dialogue",
+  },
+};
+
+export default messages;

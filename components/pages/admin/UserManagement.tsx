@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { useFormatter, useTranslations } from "next-intl";
 import {
   HiOutlineUsers,
   HiOutlineUserCircle,
@@ -34,13 +35,16 @@ import {
 import KebabMenu, { type KebabAction } from "./KebabMenu";
 import StepUpDialog, { type StepUpCreds } from "./StepUpDialog";
 import type { StepUpRefusal } from "./StepUpFields";
-import { userStandingConfirm } from "./confirmCopy";
+import { useConfirmCopy } from "./confirmCopy";
 import { applyMemberStanding, memberStandingError } from "./memberStanding";
 import { useToaster } from "@/components/ui/Toaster";
-import { formatDate } from "@/lib/date-utils";
-
+import { localizedDay } from "@/lib/date-utils";
 
 const UserManagement = () => {
+  const t = useTranslations("Admin.people.users");
+  const tStanding = useTranslations("Admin.people.standing");
+  const format = useFormatter();
+  const confirm = useConfirmCopy();
   const router = useRouter();
   const [page, setPage] = useState(1);
   const { users, total, totalPages, isLoading, isError, mutate } =
@@ -83,13 +87,17 @@ const UserManagement = () => {
         isSuspending
           ? {
               type: "success",
-              title: "User suspended",
-              description: `${target.full_name} cannot sign in.`,
+              title: t("suspendedTitle"),
+              description: t("suspendedDescription", {
+                name: target.full_name,
+              }),
             }
           : {
               type: "success",
-              title: "User reinstated",
-              description: `${target.full_name} can sign in again.`,
+              title: t("reinstatedTitle"),
+              description: t("reinstatedDescription", {
+                name: target.full_name,
+              }),
             },
       );
       const next = users.map(
@@ -103,7 +111,7 @@ const UserManagement = () => {
     } catch (caught) {
       // In the dialog, beside the field, and the dialog stays open: the usual
       // cause is a mistyped password, and the admin's reason is still typed.
-      setRefusal(memberStandingError(caught));
+      setRefusal(memberStandingError(caught, tStanding));
     } finally {
       setBusy(false);
     }
@@ -111,18 +119,18 @@ const UserManagement = () => {
 
   const rowActions = (u: AdminUser): KebabAction[] => [
     {
-      label: "View profile",
+      label: t("viewProfile"),
       icon: HiOutlineEye,
       onClick: () => router.push(`/admin/users/${u.id}`),
     },
     u.status === "suspended"
       ? {
-          label: "Reinstate",
+          label: t("reinstate"),
           icon: HiOutlineCheckCircle,
           onClick: () => setTarget(u),
         }
       : {
-          label: "Suspend",
+          label: t("suspend"),
           icon: HiOutlineNoSymbol,
           danger: true,
           onClick: () => setTarget(u),
@@ -132,32 +140,32 @@ const UserManagement = () => {
   return (
     <div className="max-w-7xl mx-auto space-y-6">
       <AdminPageHeader
-        title="User Management"
-        description="Manage job seeker accounts"
+        title={t("title")}
+        description={t("description")}
       />
 
       <AdminStatRow>
         <AdminStatCard
           icon={HiOutlineUsers}
-          label="Total members"
+          label={t("totalMembers")}
           value={counts?.total ?? "-"}
           tone="indigo"
         />
         <AdminStatCard
           icon={HiOutlineCheckCircle}
-          label="Active"
+          label={t("active")}
           value={counts?.active ?? "-"}
           tone="emerald"
         />
         <AdminStatCard
           icon={HiOutlineNoSymbol}
-          label="Suspended"
+          label={t("suspended")}
           value={counts?.suspended ?? "-"}
           tone="rose"
         />
         <AdminStatCard
           icon={HiOutlineUserCircle}
-          label="Showing"
+          label={t("showing")}
           // Unknown while the page loads and when the request failed: the
           // hook hands back an empty list in both cases, and 0 would be a
           // claim that nobody matched.
@@ -169,12 +177,12 @@ const UserManagement = () => {
       <AdminTablePanel>
         <AdminTable>
           <AdminTableHead>
-            <AdminTableTh>User Name</AdminTableTh>
-            <AdminTableTh>Email</AdminTableTh>
-            <AdminTableTh>Registered</AdminTableTh>
-            <AdminTableTh>Applications</AdminTableTh>
-            <AdminTableTh>Status</AdminTableTh>
-            <AdminTableTh align="right">Actions</AdminTableTh>
+            <AdminTableTh>{t("columns.name")}</AdminTableTh>
+            <AdminTableTh>{t("columns.email")}</AdminTableTh>
+            <AdminTableTh>{t("columns.registered")}</AdminTableTh>
+            <AdminTableTh>{t("columns.applications")}</AdminTableTh>
+            <AdminTableTh>{t("columns.status")}</AdminTableTh>
+            <AdminTableTh align="right">{t("columns.actions")}</AdminTableTh>
           </AdminTableHead>
           <AdminTableBody>
             {isLoading
@@ -189,7 +197,9 @@ const UserManagement = () => {
                     <AdminTableTd className="text-gray-600">
                       {u.email}
                     </AdminTableTd>
-                    <AdminTableTd>{formatDate(u.registeredAt)}</AdminTableTd>
+                    <AdminTableTd>
+                      {localizedDay(format.dateTime, u.registeredAt) || "-"}
+                    </AdminTableTd>
                     <AdminTableTd className="tabular-nums">
                       {u.applications}
                     </AdminTableTd>
@@ -197,7 +207,7 @@ const UserManagement = () => {
                       <StatusPill
                         tone={u.status === "suspended" ? "rose" : "emerald"}
                       >
-                        {u.status}
+                        {t(`status.${u.status}`)}
                       </StatusPill>
                     </AdminTableTd>
                     <AdminTableTd align="right">
@@ -208,12 +218,12 @@ const UserManagement = () => {
           </AdminTableBody>
         </AdminTable>
         {!isLoading && isError && (
-          <AdminLoadError what="users" onRetry={() => mutate()} />
+          <AdminLoadError what={t("loadWhat")} onRetry={() => mutate()} />
         )}
         {!isLoading && !isError && users.length === 0 && (
           <AdminEmptyState
-            title="No users yet"
-            description="Job seekers will appear here once they create an account."
+            title={t("emptyTitle")}
+            description={t("emptyDescription")}
             icon={HiOutlineUsers}
           />
         )}
@@ -229,7 +239,7 @@ const UserManagement = () => {
 
       {target && (
         <StepUpDialog
-          {...userStandingConfirm(isSuspending, target.full_name)}
+          {...confirm.userStanding(isSuspending, target.full_name)}
           open
           busy={busy}
           error={refusal}

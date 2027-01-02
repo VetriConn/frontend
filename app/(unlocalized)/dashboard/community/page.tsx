@@ -1,10 +1,13 @@
 "use client";
 
 import Link from "next/link";
+import { useTranslations } from "next-intl";
 import { HiOutlineUsers, HiOutlineArrowLeft } from "react-icons/hi2";
 import { AuthGuard } from "@/components/auth/AuthGuard";
 
 export default function CommunityComingSoonPage() {
+  const t = useTranslations("App.hiring.community");
+  const tCommon = useTranslations("Common");
   return (
     <AuthGuard>
       <div className="max-w-3xl mx-auto py-10">
@@ -13,26 +16,24 @@ export default function CommunityComingSoonPage() {
             <HiOutlineUsers className="w-7 h-7" />
           </div>
           <h1 className="text-2xl md:text-3xl font-bold text-gray-900 tracking-tight">
-            Community is coming soon
+            {t("title")}
           </h1>
           <p className="mt-2 text-sm md:text-base text-gray-600 max-w-md mx-auto leading-relaxed">
-            Share advice, swap stories, and connect with other Vetriconn
-            members. We&apos;re putting the finishing touches on it - check
-            back shortly.
+            {t("body")}
           </p>
           <div className="mt-7 flex flex-wrap items-center justify-center gap-2">
             <Link
               href="/dashboard"
               className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-sm font-semibold bg-primary text-white hover:bg-primary-hover transition-colors shadow-[0_8px_20px_-12px_rgba(229,62,62,0.7)]"
             >
-              <HiOutlineArrowLeft className="w-4 h-4" />
-              Back to dashboard
+              <HiOutlineArrowLeft className="w-4 h-4 shrink-0" />
+              {t("back")}
             </Link>
             <Link
               href="/jobs"
               className="inline-flex items-center px-4 py-2.5 rounded-xl text-sm font-semibold border border-gray-200 bg-white text-gray-800 hover:bg-gray-50 transition-colors"
             >
-              Browse jobs
+              {tCommon("browseJobs")}
             </Link>
           </div>
         </div>

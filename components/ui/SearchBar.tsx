@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, KeyboardEvent } from "react";
+import { useTranslations } from "next-intl";
 import { HiOutlineMagnifyingGlass } from "react-icons/hi2";
 
 interface SearchBarProps {
@@ -28,9 +29,10 @@ export const SearchBar = ({
   value,
   onChange,
   onSearch,
-  placeholder = "Search jobs by title, company, or keyword...",
+  placeholder,
   isSearching = false,
 }: SearchBarProps) => {
+  const t = useTranslations("Shared.searchBar");
   const inputId = useId();
 
   const handleKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
@@ -43,11 +45,11 @@ export const SearchBar = ({
     <div
       className="w-full flex flex-col sm:flex-row items-stretch bg-white border border-gray-200 rounded-xl shadow-sm transition-[border-color,box-shadow] focus-within:border-gray-500 focus-within:ring-2 focus-within:ring-gray-300/60"
       role="search"
-      aria-label="Job search"
+      aria-label={t("regionLabel")}
     >
       <div className="flex items-center flex-1 min-w-0 gap-3 px-4">
         <label htmlFor={inputId} className="sr-only">
-          Search jobs by title, company, or keyword
+          {t("inputLabel")}
         </label>
         <HiOutlineMagnifyingGlass
           className="w-5 h-5 md:w-6 md:h-6 text-gray-400 shrink-0"
@@ -59,12 +61,12 @@ export const SearchBar = ({
           value={value}
           onChange={(e) => onChange(e.target.value)}
           onKeyDown={handleKeyDown}
-          placeholder={placeholder}
+          placeholder={placeholder ?? t("placeholder")}
           className="search-bar-input flex-1 min-w-0 py-3 text-base bg-transparent text-gray-900 placeholder:text-gray-400 min-h-12 border-0 shadow-none ring-0"
           aria-describedby={`${inputId}-description`}
         />
         <span id={`${inputId}-description`} className="sr-only">
-          Press Enter or click Search to find jobs
+          {t("hint")}
         </span>
       </div>
       <button
@@ -99,7 +101,7 @@ export const SearchBar = ({
             />
           </svg>
         )}
-        {isSearching ? "Searching…" : "Search"}
+        {isSearching ? t("searching") : t("submit")}
       </button>
     </div>
   );

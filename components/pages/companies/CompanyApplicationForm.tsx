@@ -1,7 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { COMPANY_INDUSTRY_OPTIONS } from "@/lib/company-fields";
+import {
+  localizedCompanyIndustryOptions,
+  localizedCompanySizeOptions,
+} from "@/lib/company-fields";
+import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { HiOutlineBuildingOffice2 } from "react-icons/hi2";
@@ -20,16 +24,6 @@ import { PANEL_SURFACE } from "@/components/ui/panelStyles";
  * company's profile editor. The application lands as `pending` and an admin
  * reviews it, so this deliberately sets that expectation before submitting.
  */
-
-const COMPANY_SIZE_OPTIONS = [
-  { value: "1-10", label: "1 to 10 employees" },
-  { value: "11-50", label: "11 to 50 employees" },
-  { value: "50-200", label: "50 to 200 employees" },
-  { value: "201-500", label: "201 to 500 employees" },
-  { value: "501-1000", label: "501 to 1,000 employees" },
-  { value: "1001-5000", label: "1,001 to 5,000 employees" },
-  { value: "5001+", label: "5,001+ employees" },
-];
 
 type FormState = Required<
   Omit<ApplyForCompanyInput, "name" | "authorized_rep_verified">
@@ -52,6 +46,10 @@ const EMPTY: FormState = {
 };
 
 const CompanyApplicationForm = () => {
+  const t = useTranslations("App.companies.apply");
+  const tFields = useTranslations("App.companies.fields");
+  const tErrors = useTranslations("App.companies.errors");
+  const tVocabulary = useTranslations("App.companies.vocabulary");
   const router = useRouter();
   const { showToast } = useToaster();
   const { mutate } = useMyCompanies();
@@ -75,24 +73,23 @@ const CompanyApplicationForm = () => {
   const validate = (): boolean => {
     const next: Record<string, string> = {};
 
-    if (!form.name.trim()) next.name = "Company name is required";
+    if (!form.name.trim()) next.name = tErrors("nameRequired");
 
     // Mirror the server's rules so a round-trip isn't needed to learn these.
     if (
       form.email &&
       !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)
     ) {
-      next.email = "Enter a valid email address";
+      next.email = tErrors("email");
     }
     if (form.website && !/^https?:\/\/.+\..+/.test(form.website)) {
-      next.website = "Enter a full URL, including https://";
+      next.website = tErrors("website");
     }
     if (form.about_company.length > 2000) {
-      next.about_company = "Keep this under 2,000 characters";
+      next.about_company = tErrors("aboutTooLong");
     }
     if (!authorizedRep) {
-      next.authorized =
-        "Please confirm you're authorized to create this page";
+      next.authorized = tErrors("authorized");
     }
 
     setErrors(next);
@@ -123,15 +120,15 @@ const CompanyApplicationForm = () => {
 
       showToast({
         type: "success",
-        title: "Application submitted",
-        description: "We'll review your company and let you know by email.",
+        title: t("submittedTitle"),
+        description: t("submittedDescription"),
       });
       router.push("/dashboard/companies");
     } catch (err) {
       setSubmitError(
         err instanceof Error
           ? err.message
-          : "We couldn't submit your application. Please try again.",
+          : t("submitFailed"),
       );
     } finally {
       setIsSubmitting(false);
@@ -144,20 +141,17 @@ const CompanyApplicationForm = () => {
         href="/dashboard/companies"
         className="text-sm text-gray-500 hover:text-gray-700 no-underline mb-6 inline-block"
       >
-        ← Back to companies
+        {t("back")}
       </Link>
 
       <div className="flex items-start gap-3 mb-2">
         <HiOutlineBuildingOffice2 className="w-7 h-7 text-primary shrink-0 mt-0.5" />
         <h1 className="text-2xl md:text-3xl font-bold text-gray-900">
-          Apply for a Company Page
+          {t("heading")}
         </h1>
       </div>
       <p className="text-sm text-gray-500 mb-8">
-        A Company Page lets you hire as an organisation rather than as an
-        individual - invite teammates to review applicants, and keep job
-        postings with the company if someone leaves. An admin reviews every
-        application before the page goes live.
+        {t("intro")}
       </p>
 
       <form
@@ -166,42 +160,42 @@ const CompanyApplicationForm = () => {
         noValidate
       >
         <FormField
-          label="Company name"
+          label={tFields("companyName")}
           name="name"
           value={form.name}
           onChange={(value) => setField("name", value)}
           error={errors.name}
-          placeholder="Acme Logistics Ltd."
+          placeholder={t("namePlaceholder")}
           required
         />
 
         <FormField
-          label="Tagline"
+          label={t("tagline")}
           name="tagline"
           value={form.tagline}
           onChange={(value) => setField("tagline", value)}
-          placeholder="A short line describing what your company does"
+          placeholder={t("taglinePlaceholder")}
           optional
         />
 
         <CustomDropdown
-          label="Industry"
+          label={tFields("industry")}
           name="industry"
-          placeholder="Select an industry"
+          placeholder={t("industryPlaceholder")}
           value={form.industry}
           onChange={(value) => setField("industry", value)}
-          options={COMPANY_INDUSTRY_OPTIONS}
+          options={localizedCompanyIndustryOptions(tVocabulary)}
         />
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-x-4">
           <CountrySelect
-            label="Country"
+            label={tFields("country")}
             name="country"
             value={form.country}
             onChange={(value) => setField("country", value)}
           />
           <FormField
-            label="City"
+            label={tFields("city")}
             name="city"
             value={form.city}
             onChange={(value) => setField("city", value)}
@@ -212,7 +206,7 @@ const CompanyApplicationForm = () => {
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-x-4">
           <FormField
-            label="Company email"
+            label={tFields("companyEmail")}
             name="email"
             type="email"
             value={form.email}
@@ -222,7 +216,7 @@ const CompanyApplicationForm = () => {
             optional
           />
           <FormField
-            label="Phone number"
+            label={tFields("phone")}
             name="phone_number"
             type="tel"
             value={form.phone_number}
@@ -233,7 +227,7 @@ const CompanyApplicationForm = () => {
         </div>
 
         <FormField
-          label="Website"
+          label={tFields("website")}
           name="website"
           value={form.website}
           onChange={(value) => setField("website", value)}
@@ -243,39 +237,40 @@ const CompanyApplicationForm = () => {
         />
 
         <CustomDropdown
-          label="Company size"
+          label={tFields("companySize")}
           name="size"
-          placeholder="Select a size"
+          placeholder={t("sizePlaceholder")}
           value={form.size}
           onChange={(value) => setField("size", value)}
-          options={COMPANY_SIZE_OPTIONS}
+          options={localizedCompanySizeOptions(tVocabulary)}
         />
 
         {/* Business registration — helps our team vet the organisation. */}
         <div className="mt-2 mb-4 rounded-lg border border-gray-200 bg-gray-50/60 p-4">
           <p className="text-sm font-semibold text-gray-900">
-            Business registration{" "}
-            <span className="font-normal text-gray-400">(optional)</span>
+            {t("registrationHeading")}{" "}
+            <span className="font-normal text-gray-400">
+              {tFields("optional")}
+            </span>
           </p>
           <p className="mb-3 text-xs text-gray-500">
-            Speeds up verification. Your RC number (for CAC-registered
-            companies) or business/corporation number, and who issued it.
+            {t("registrationHelp")}
           </p>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-x-4">
             <FormField
-              label="RC / Registration number"
+              label={t("rcNumber")}
               name="rc_number"
               value={form.rc_number}
               onChange={(value) => setField("rc_number", value)}
-              placeholder="e.g. RC 1234567"
+              placeholder={t("rcPlaceholder")}
               optional
             />
             <FormField
-              label="Registration authority"
+              label={t("authority")}
               name="registration_authority"
               value={form.registration_authority}
               onChange={(value) => setField("registration_authority", value)}
-              placeholder="e.g. CAC, Corporations Canada"
+              placeholder={t("authorityPlaceholder")}
               optional
             />
           </div>
@@ -286,8 +281,10 @@ const CompanyApplicationForm = () => {
             htmlFor="about_company"
             className="block text-sm text-text-muted mb-1.5 md:mb-2 font-medium"
           >
-            About the company
-            <span className="text-gray-400 font-normal ml-1">(optional)</span>
+            {tFields("about")}
+            <span className="text-gray-400 font-normal ml-1">
+              {tFields("optional")}
+            </span>
           </label>
           <textarea
             id="about_company"
@@ -295,12 +292,12 @@ const CompanyApplicationForm = () => {
             rows={5}
             value={form.about_company}
             onChange={(event) => setField("about_company", event.target.value)}
-            placeholder="What does your company do, and who do you usually hire?"
+            placeholder={t("aboutPlaceholder")}
             className="block w-full px-3 py-2 md:px-4 md:py-3 border border-gray-300 rounded-lg text-sm md:text-base outline-none transition-colors focus:border-gray-500 focus:ring-2 focus:ring-gray-300/60 bg-white"
             aria-describedby="about_company-count"
           />
           <p id="about_company-count" className="text-xs text-gray-500 mt-1">
-            {form.about_company.length.toLocaleString()} / 2,000 characters
+            {t("characters", { count: form.about_company.length })}
           </p>
           {errors.about_company && (
             <p className="text-sm text-red-700 mt-1" role="alert">
@@ -330,8 +327,7 @@ const CompanyApplicationForm = () => {
             className="mt-0.5 h-5 w-5 shrink-0 accent-[var(--color-primary)]"
           />
           <span className="text-sm text-gray-700">
-            I verify that I am an authorized representative of this organisation
-            and may act on its behalf in creating and managing this page.
+            {t("attestation")}
           </span>
         </label>
         {errors.authorized && (
@@ -354,7 +350,7 @@ const CompanyApplicationForm = () => {
           disabled={isSubmitting}
           className="w-full py-3 px-4 bg-primary hover:bg-primary-hover disabled:opacity-60 disabled:cursor-not-allowed text-white font-semibold text-sm rounded-lg transition-colors"
         >
-          {isSubmitting ? "Submitting…" : "Submit for review"}
+          {isSubmitting ? t("submitting") : t("submit")}
         </button>
       </form>
     </div>

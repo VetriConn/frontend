@@ -1,24 +1,23 @@
 "use client";
 
+import { useFormatter, useTranslations } from "next-intl";
 import { HiCheck } from "react-icons/hi2";
+import { localizedRegionName } from "@/lib/regions";
+import { localizedJobPay } from "@/lib/job-display";
 import {
-  regionName,
-} from "@/lib/regions";
-import { formatJobPay } from "@/lib/job-display";
-import {
-  JOB_CATEGORIES,
-  JOB_TYPES,
-  WORK_ARRANGEMENTS,
-  EXPERIENCE_LEVELS,
-  WORK_SCHEDULES,
-  PHYSICAL_DEMANDS,
-  PAYMENT_TYPES,
   formCompensation,
   isSalaryMissing,
   type JobFormData,
 } from "../jobForm";
+import { useJobOptions } from "./stepKit";
 
 export function StepReview({ formData }: { formData: JobFormData }) {
+  const t = useTranslations("App.postings.review");
+  const tJobs = useTranslations("Jobs");
+  const tProvinces = useTranslations("Provinces");
+  const format = useFormatter();
+  const options = useJobOptions();
+
   // The brief is HTML; show plain text in the compact preview.
   const plainDescription = formData.description
     .replace(/<[^>]*>/g, " ")
@@ -31,69 +30,57 @@ export function StepReview({ formData }: { formData: JobFormData }) {
   // salary typed beside it previewed as an ordinary paid one, and the last
   // screen before publishing could not show the contradiction. Null means
   // the form states nothing about pay.
-  const payLine = formatJobPay(
+  const payLine = localizedJobPay(
+    tJobs,
+    format.number,
     { compensation: formCompensation(formData) },
     "full",
   );
 
   const displayLocation = [
     formData.city,
-    regionName(formData.country, formData.state_province),
+    localizedRegionName(tProvinces, formData.country, formData.state_province),
     formData.country,
   ]
     .filter(Boolean)
     .join(", ");
 
-  const displayJobType = JOB_TYPES.find(
-    (t) => t.value === formData.job_type,
-  )?.label;
-  const displayArrangement = WORK_ARRANGEMENTS.find(
-    (t) => t.value === formData.work_arrangement,
-  )?.label;
-  const displayCategory = JOB_CATEGORIES.find(
-    (c) => c.value === formData.job_category,
-  )?.label;
-  const displaySchedule = WORK_SCHEDULES.find(
-    (ws) => ws.value === formData.work_schedule,
-  )?.label;
-  const displayExperience = EXPERIENCE_LEVELS.find(
-    (l) => l.value === formData.experience_level,
-  )?.label;
-  const displayPaymentType = PAYMENT_TYPES.find(
-    (p) => p.value === formData.payment_type,
-  )?.label;
+  const labelOf = (
+    list: readonly { value: string; label: string }[],
+    value: string,
+  ) => list.find((option) => option.value === value)?.label;
+
+  const displayJobType = labelOf(options.jobTypes, formData.job_type);
+  const displayArrangement = labelOf(
+    options.workArrangements,
+    formData.work_arrangement,
+  );
+  const displayCategory = labelOf(options.categories, formData.job_category);
+  const displaySchedule = labelOf(
+    options.workSchedules,
+    formData.work_schedule,
+  );
+  const displayExperience = labelOf(
+    options.experienceLevels,
+    formData.experience_level,
+  );
+  const displayPaymentType = labelOf(
+    options.paymentTypes,
+    formData.payment_type,
+  );
 
   // Summary checklist
-  const summaryItems = [
-    {
-      label: "Title",
-      value: formData.job_title,
-    },
-    {
-      label: "Category",
-      value: displayCategory,
-    },
-    {
-      label: "Type",
-      value: displayJobType,
-    },
-    {
-      label: "Salary",
-      value: payLine ?? "",
-    },
-    {
-      label: "Payment type",
-      value: displayPaymentType,
-    },
-    {
-      label: "Location",
-      value: displayLocation,
-    },
-    {
-      label: "Experience",
-      value: displayExperience,
-    },
-  ];
+  const summaryItems = (
+    [
+      ["title", formData.job_title],
+      ["category", displayCategory],
+      ["type", displayJobType],
+      ["salary", payLine ?? ""],
+      ["paymentType", displayPaymentType],
+      ["location", displayLocation],
+      ["experience", displayExperience],
+    ] as const
+  ).map(([key, value]) => ({ key, label: t(`items.${key}`), value }));
 
   const missingRequired =
     !formData.job_title ||
@@ -107,11 +94,10 @@ export function StepReview({ formData }: { formData: JobFormData }) {
   return (
     <div>
       <h2 className="text-2xl font-bold text-gray-900 mb-1">
-        Review Your Posting
+        {t("heading")}
       </h2>
       <p className="text-sm md:text-base text-gray-600 mb-6">
-        Review all the details before submitting. This is how candidates will
-        see your posting.
+        {t("intro")}
       </p>
 
       <div className="grid grid-cols-1 lg:grid-cols-5 gap-4 md:gap-6">
@@ -120,62 +106,62 @@ export function StepReview({ formData }: { formData: JobFormData }) {
           {/* Header */}
           <div className="flex items-center justify-between mb-1">
             <h3 className="text-lg md:text-2xl font-bold text-gray-900">
-              {formData.job_title || "Job Title"}
+              {formData.job_title || t("titleFallback")}
             </h3>
             <span className="text-sm font-medium text-gray-500 bg-gray-100 px-2.5 py-1 rounded-full">
-              Preview
+              {t("preview")}
             </span>
           </div>
           <p className="text-sm md:text-base text-gray-600 mb-3">
-            {displayCategory || "Category"}
+            {displayCategory || t("categoryFallback")}
           </p>
 
           {/* Tags row */}
           <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-gray-500 mb-5">
             <span className="flex items-center gap-1">
               <span className="w-1 h-1 rounded-full bg-gray-300" />
-              {displayJobType || "Not specified"}
+              {displayJobType || t("notSpecified")}
               {displayArrangement ? ` · ${displayArrangement}` : ""}
             </span>
             <span className="flex items-center gap-1">
               <span className="w-1 h-1 rounded-full bg-gray-300" />
-              {payLine ?? "Not specified"}
+              {payLine ?? t("notSpecified")}
             </span>
             <span className="flex items-center gap-1">
               <span className="w-1 h-1 rounded-full bg-gray-300" />
-              {displaySchedule || "Schedule"}
+              {displaySchedule || t("scheduleFallback")}
             </span>
           </div>
 
           {/* About this role */}
           <div className="mb-4">
             <h4 className="text-sm font-semibold text-gray-900 mb-1">
-              About this role
+              {t("about")}
             </h4>
             <p className="text-sm md:text-base text-gray-600 leading-relaxed">
               {plainDescription
                 ? plainDescription.slice(0, 300) +
                   (plainDescription.length > 300 ? "..." : "")
-                : "No description provided."}
+                : t("noDescription")}
             </p>
           </div>
 
           {/* Requirements */}
           <div>
             <h4 className="text-sm font-semibold text-gray-900 mb-1">
-              Requirements
+              {t("requirements")}
             </h4>
             <div className="space-y-1">
               <p className="text-sm md:text-base text-gray-600">
                 <span className="font-medium text-gray-600">
-                  Experience Level:
+                  {t("experienceLevel")}
                 </span>{" "}
-                {displayExperience || "Not specified"}
+                {displayExperience || t("notSpecified")}
               </p>
               {formData.skills && (
                 <p className="text-sm md:text-base text-gray-600">
                   <span className="font-medium text-gray-600">
-                    Required Skills:
+                    {t("skills")}
                   </span>{" "}
                   {formData.skills}
                 </p>
@@ -183,9 +169,10 @@ export function StepReview({ formData }: { formData: JobFormData }) {
               {formData.physical_demands && (
                 <p className="text-sm md:text-base text-gray-600">
                   <span className="font-medium text-gray-600">
-                    Physical Demands:
+                    {t("physicalDemands")}
                   </span>{" "}
-                  {PHYSICAL_DEMANDS.find((d) => d.value === formData.physical_demands)?.label || formData.physical_demands}
+                  {labelOf(options.physicalDemands, formData.physical_demands) ||
+                    formData.physical_demands}
                 </p>
               )}
             </div>
@@ -196,11 +183,11 @@ export function StepReview({ formData }: { formData: JobFormData }) {
         <div className="lg:col-span-2">
           <div className="border border-gray-200 rounded-xl p-5">
             <h3 className="text-lg md:text-2xl font-semibold text-gray-900 mb-4">
-              Summary
+              {t("summary")}
             </h3>
             <div className="space-y-3">
               {summaryItems.map((item) => (
-                <div key={item.label} className="flex items-start gap-2.5">
+                <div key={item.key} className="flex items-start gap-2.5">
                   <div
                     className={`w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 mt-0.5 ${
                       item.value
@@ -217,7 +204,7 @@ export function StepReview({ formData }: { formData: JobFormData }) {
                       {item.label}
                     </p>
                     <p className="text-sm text-gray-500">
-                      {item.value || "Not specified"}
+                      {item.value || t("notSpecified")}
                     </p>
                   </div>
                 </div>
@@ -228,9 +215,7 @@ export function StepReview({ formData }: { formData: JobFormData }) {
             {missingRequired && (
               <div className="mt-5 p-3 bg-red-50 border border-red-200 rounded-lg">
                 <p className="text-sm text-red-600 leading-relaxed">
-                  Please complete the required fields (Title, Category,
-                  Location, Salary, Job Brief and What You&apos;ll Do) before
-                  submitting.
+                  {t("missing")}
                 </p>
               </div>
             )}

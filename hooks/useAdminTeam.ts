@@ -109,18 +109,3 @@ export const ADMIN_ROLES: AdminMemberRole[] = [
   "moderator",
   "billing",
 ];
-
-export const ROLE_LABEL: Record<AdminMemberRole, string> = {
-  super_admin: "Super Admin",
-  reviewer: "Reviewer",
-  moderator: "Moderator",
-  billing: "Billing",
-};
-
-export const ROLE_DESCRIPTION: Record<AdminMemberRole, string> = {
-  super_admin:
-    "Full access, including team management and the audit log.",
-  reviewer: "Reviews and approves jobs, companies, and scraper runs.",
-  moderator: "Moderates users, company members, reports, and community posts.",
-  billing: "Manages subscriptions and billing.",
-};

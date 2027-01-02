@@ -10,6 +10,7 @@ import {
 } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
+import { useTranslations } from "next-intl";
 import {
   HiOutlineArrowLeft,
   HiOutlineBookmarkSquare,
@@ -52,6 +53,7 @@ const URL_PARAMS = {
 const PAGE_SIZE = 6;
 
 const SearchResultsPage = () => {
+  const t = useTranslations("App.search.findJobs");
   const router = useRouter();
   const searchParams = useSearchParams();
   const { showToast } = useToaster();
@@ -178,7 +180,7 @@ const SearchResultsPage = () => {
 
   const handlePageChange = useCallback((nextPage: number) => {
     setCurrentPage(nextPage);
-    // The results column scrolls now, not the window — scrolling the window
+    // The results column scrolls now, not the window, scrolling the window
     // would do nothing and leave the reader partway down the new page.
     resultsRef.current?.scrollTo({ top: 0, behavior: "smooth" });
   }, []);
@@ -220,33 +222,33 @@ const SearchResultsPage = () => {
     addSearch(currentSearchFilters);
     showToast({
       type: "success",
-      title: "Search saved",
-      description: "You can access it from Saved Searches in the menu.",
+      title: t("toastTitle"),
+      description: t("toastBody"),
     });
-  }, [currentSearchFilters, addSearch, showToast]);
+  }, [currentSearchFilters, addSearch, showToast, t]);
 
   // The page itself no longer grows with the results. The header and the
   // filters hold their place and only the list scrolls, so the controls stay
   // reachable however far down the list you are.
   //
   // The height is pure CSS: 100dvh minus the dashboard chrome above and below
-  // — 66px of fixed parts (logo 64px + two borders) plus the rem-sized parts
+  //, 66px of fixed parts (logo 64px + two borders) plus the rem-sized parts
   // (navbar/breadcrumb padding, breadcrumb line, layout main's py-6/py-8:
   // 7rem, 8rem at md). Split px/rem so the app's own accessibility text-size
   // setting (which scales the root font-size, and with it all that rem
   // chrome) keeps the shell exactly fitting instead of overflowing. No
   // post-mount remeasure, no resize listener; dvh tracks the mobile URL-bar
-  // collapse that vh ignores. The constants live in the shared layout — if
+  // collapse that vh ignores. The constants live in the shared layout, if
   // its chrome changes, retune these two calc()s.
   //
   // The floor is 20rem, not the 320px it used to be. Identical length at the
-  // default root size, so nothing moves for a reader at 100% — but it was the
+  // default root size, so nothing moves for a reader at 100%, but it was the
   // one term in these two expressions that ignored the text-size setting,
   // while everything it has to cover is rem and grows with it: the back link,
   // the h1, the subtitle, the SearchBar and the save-search row all live
   // INSIDE the shell, unlike the chrome subtracted above. At 125% on a short
   // window the shell stayed pinned at 320px while that in-shell header grew
-  // past two thirds of it, leaving the results column less than one card — on
+  // past two thirds of it, leaving the results column less than one card, on
   // the one setting a reader picks precisely because they need more room to
   // read. The floor still does not reserve a card ON TOP OF that header:
   // sizing it that way would push the shell past a short viewport for the
@@ -263,17 +265,16 @@ const SearchResultsPage = () => {
             className="inline-flex items-center gap-2 text-sm text-gray-600 hover:text-gray-900 font-medium transition-colors no-underline mb-3"
           >
             <HiOutlineArrowLeft className="w-4 h-4 md:w-5 md:h-5" />
-            Back to Dashboard
+            {t("back")}
           </Link>
 
           {/* Page Header */}
           <header className="mb-4">
             <h1 className="text-xl sm:text-2xl font-bold text-gray-900 leading-tight tracking-tight mb-1">
-              Browse Jobs
+              {t("title")}
             </h1>
             <p className="text-gray-600 text-sm">
-              Browse flexible positions designed for experienced professionals
-              like you.
+              {t("subtitle")}
             </p>
           </header>
 
@@ -292,7 +293,7 @@ const SearchResultsPage = () => {
                 {isCurrentSearchSaved ? (
                   <span className="inline-flex items-center gap-1.5 text-sm text-emerald-600 font-medium">
                     <HiOutlineBookmarkSquare className="w-4 h-4" />
-                    Search saved
+                    {t("searchSaved")}
                   </span>
                 ) : (
                   <button
@@ -300,14 +301,14 @@ const SearchResultsPage = () => {
                     className="inline-flex items-center gap-1.5 text-sm text-primary hover:text-primary-hover font-medium cursor-pointer transition-colors"
                   >
                     <HiOutlineBookmarkSquare className="w-4 h-4" />
-                    Save this search
+                    {t("saveSearch")}
                   </button>
                 )}
                 <Link
                   href="/dashboard/saved-searches"
                   className="text-sm text-gray-500 hover:text-gray-600 transition-colors no-underline"
                 >
-                  View saved searches
+                  {t("viewSaved")}
                 </Link>
               </div>
             )}
@@ -317,7 +318,7 @@ const SearchResultsPage = () => {
           {/* The split starts at md, which is exactly where FilterPanel swaps
               its one-line mobile button for the full filter card. It used to
               start at lg, and between the two the card stacked above the
-              results inside a shell with a definite height — which does not
+              results inside a shell with a definite height, which does not
               work: both are auto-sized rows, auto rows do not shrink to fit,
               so the results row kept its entire content height, the shell's
               overflow-hidden clipped it, and the results column's own
@@ -332,7 +333,7 @@ const SearchResultsPage = () => {
               to render at.
 
               Below md the panel really is one short button, so the stack is
-              right there — it just has to say so: the row template gives the
+              right there, it just has to say so: the row template gives the
               results the space that is LEFT instead of the space it wants,
               which is what lets it scroll inside the shell rather than
               overflow it. From md up there is only one row, so the template
@@ -340,13 +341,13 @@ const SearchResultsPage = () => {
           <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 grid-rows-[auto_minmax(0,1fr)] md:grid-rows-none gap-4 md:gap-6 flex-1 min-h-0">
             {/* Sticky from md so the filters never scroll away, with its own
                 overflow in case the filter list outgrows the row. Between md
-                and lg that is the normal case rather than the exception — the
-                full card is taller than the grid area at those widths — so
+                and lg that is the normal case rather than the exception, the
+                full card is taller than the grid area at those widths, so
                 the aside scrolls itself instead of stealing the room the
                 results need. */}
             <aside
               className="md:col-span-1 md:self-start md:sticky md:top-0 md:max-h-full md:overflow-y-auto"
-              aria-label="Job filters"
+              aria-label={t("filtersLabel")}
             >
               <FilterPanel
                 filters={filters}
@@ -363,7 +364,7 @@ const SearchResultsPage = () => {
               className="md:col-span-2 lg:col-span-3 min-h-0 overflow-y-auto pb-6"
               // Dimmed and inert while the next page is on its way. Paging
               // scrolled the reader to the top of the page they had just
-              // left and gave them nothing — no spinner, no change — for the
+              // left and gave them nothing, no spinner, no change, for the
               // length of the round trip, which reads as a dead click. The
               // old rows stay legible on purpose; they are simply marked as
               // no longer current.
@@ -371,7 +372,7 @@ const SearchResultsPage = () => {
             >
               {/* Above the dim, deliberately. The one line that has to stay
                   legible while the results fade is the line explaining why
-                  they faded — putting it inside the faded block at 50% opacity
+                  they faded, putting it inside the faded block at 50% opacity
                   would be the least readable text on the page at the moment it
                   matters most, on a board whose readers skew 45+.
 
@@ -403,8 +404,9 @@ const SearchResultsPage = () => {
                       d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"
                     />
                   </svg>
-                  Searching
-                  {appliedSearchQuery ? ` for “${appliedSearchQuery}”` : ""}…
+                  {appliedSearchQuery
+                    ? t("searchingFor", { query: appliedSearchQuery })
+                    : t("searching")}
                 </div>
               )}
               <div
@@ -429,14 +431,12 @@ const SearchResultsPage = () => {
                   </span>
                   <div className="min-w-0">
                     <p className="text-sm font-semibold text-gray-900">
-                      Still looking for more matches
+                      {t("stillLooking")}
                     </p>
                     <p className="text-sm text-gray-600 mt-0.5">
-                      We&apos;re searching further afield for
                       {appliedSearchQuery
-                        ? ` “${appliedSearchQuery}”`
-                        : " this"}
-                      . New listings will appear here as we find them.
+                        ? t("furtherForQuery", { query: appliedSearchQuery })
+                        : t("furtherForThis")}
                     </p>
                   </div>
                 </div>
@@ -457,16 +457,17 @@ const SearchResultsPage = () => {
               {/* The pagination stays put while the next page loads. Hiding
                   it made the control vanish from under the cursor, and with
                   keepPreviousData the list below it is still perfectly
-                  readable — there was never a reason to take it away. */}
+                  readable, there was never a reason to take it away. */}
               {!effectiveError && effectiveJobs.length > 0 && (
                 <Pagination
                   page={currentPage}
                   totalPages={totalPages}
                   onPageChange={handlePageChange}
-                  summary={`Showing ${(currentPage - 1) * PAGE_SIZE + 1} to ${Math.min(
-                    currentPage * PAGE_SIZE,
-                    totalJobs,
-                  )} of ${totalJobs}`}
+                  summary={t("showing", {
+                    from: (currentPage - 1) * PAGE_SIZE + 1,
+                    to: Math.min(currentPage * PAGE_SIZE, totalJobs),
+                    total: totalJobs,
+                  })}
                 />
               )}
             </div>
@@ -478,7 +479,7 @@ const SearchResultsPage = () => {
 };
 
 // Suspense boundary at the page level because SearchResultsPage calls
-// useSearchParams() directly — Next.js requires a Suspense ancestor for
+// useSearchParams() directly, Next.js requires a Suspense ancestor for
 // this hook during static rendering. Keep this wrapper if refactoring.
 export default function SearchResultsPageWrapper() {
   return (

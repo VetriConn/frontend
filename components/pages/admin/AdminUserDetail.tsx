@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { useFormatter, useTranslations } from "next-intl";
 import {
   HiOutlineUser,
   HiOutlineShieldCheck,
@@ -30,10 +31,14 @@ import {
 } from "./AdminTablePanel";
 import StepUpDialog, { type StepUpCreds } from "./StepUpDialog";
 import type { StepUpRefusal } from "./StepUpFields";
-import { userStandingConfirm } from "./confirmCopy";
+import { useConfirmCopy } from "./confirmCopy";
 import { applyMemberStanding, memberStandingError } from "./memberStanding";
 import { useToaster } from "@/components/ui/Toaster";
-import { formatDate, formatDateTime } from "@/lib/date-utils";
+import { localizedDay } from "@/lib/date-utils";
+import {
+  localizedExperienceLevels,
+  localizedIndustryOptions,
+} from "@/lib/profile-options";
 import { describeAgent } from "@/lib/user-agent";
 import { ADMIN_PANEL_SURFACE } from "@/components/ui/panelStyles";
 
@@ -70,7 +75,9 @@ const Field = ({
   label: string;
   value?: React.ReactNode;
   href?: string;
-}) => (
+}) => {
+  const t = useTranslations("Admin.people.userDetail");
+  return (
   <div>
     <dt className="text-xs font-semibold text-gray-500 uppercase tracking-wide">
       {label}
@@ -83,11 +90,12 @@ const Field = ({
       ) : value || value === 0 ? (
         value
       ) : (
-        <span className="text-gray-400">Not provided</span>
+        <span className="text-gray-400">{t("notProvided")}</span>
       )}
     </dd>
   </div>
-);
+  );
+};
 
 const Section = ({
   icon: Icon,
@@ -127,8 +135,6 @@ const FieldGrid = ({ children }: { children: React.ReactNode }) => (
   </dl>
 );
 
-const yesNo = (value?: boolean) => (value ? "Yes" : "No");
-
 /**
  * Each count links to the list it counts, so the number is a starting point
  * rather than a dead end. Where no admin list exists for a thing yet, the
@@ -137,7 +143,6 @@ const yesNo = (value?: boolean) => (value ? "Yes" : "No");
  */
 const COUNT_TILES: {
   key: keyof AdminMemberCountsDetail;
-  label: string;
   /**
    * The list this count belongs to. Not per-member: none of these pages
    * filters by user, so the link opens the whole queue and the reader
@@ -146,18 +151,18 @@ const COUNT_TILES: {
    */
   href?: string;
 }[] = [
-  { key: "applications", label: "Applications sent" },
-  { key: "applications_received", label: "Applications received" },
-  { key: "postings", label: "Jobs posted", href: "/admin/jobs" },
-  { key: "companies", label: "Companies", href: "/admin/companies" },
-  { key: "drafts", label: "Application drafts" },
-  { key: "tracker_entries", label: "Tracker entries" },
-  { key: "saved_jobs", label: "Saved jobs" },
-  { key: "saved_searches", label: "Saved searches" },
-  { key: "messages", label: "Messages" },
-  { key: "community_posts", label: "Community posts" },
-  { key: "reports_filed", label: "Reports filed", href: "/admin/reports" },
-  { key: "support_tickets", label: "Support tickets", href: "/admin/support" },
+  { key: "applications" },
+  { key: "applications_received" },
+  { key: "postings", href: "/admin/jobs" },
+  { key: "companies", href: "/admin/companies" },
+  { key: "drafts" },
+  { key: "tracker_entries" },
+  { key: "saved_jobs" },
+  { key: "saved_searches" },
+  { key: "messages" },
+  { key: "community_posts" },
+  { key: "reports_filed", href: "/admin/reports" },
+  { key: "support_tickets", href: "/admin/support" },
 ];
 
 /**
@@ -170,59 +175,84 @@ const COUNT_TILES: {
  * is the member's own decision, and "pending" is an unverified email, neither
  * of which is a moderation outcome.
  */
-const STANDING: Record<
-  string,
-  { label: string; tone: "emerald" | "rose" | "amber" | "gray"; action?: "suspend" | "reinstate" }
-> = {
-  active: { label: "Active", tone: "emerald", action: "suspend" },
-  suspended: { label: "Suspended", tone: "rose", action: "reinstate" },
-  pending: { label: "Pending verification", tone: "amber", action: "suspend" },
-  deactivated: { label: "Deactivated", tone: "gray" },
-};
+const STANDING = {
+  active: { tone: "emerald", action: "suspend" },
+  suspended: { tone: "rose", action: "reinstate" },
+  pending: { tone: "amber", action: "suspend" },
+  deactivated: { tone: "gray", action: undefined },
+} as const;
 
-const standingOf = (status?: string) =>
-  STANDING[status ?? ""] ?? { label: status ?? "Unknown", tone: "gray" as const };
+const isStanding = (status: string): status is keyof typeof STANDING =>
+  Object.hasOwn(STANDING, status);
 
 type NotificationPrefs = NonNullable<
   NonNullable<AdminMemberProfile["notification_preferences"]>
 >;
 
 /** Every switch in the member's one notification set, in the schema's order. */
-const NOTIFICATION_FIELDS: { key: keyof NotificationPrefs; label: string }[] = [
-  { key: "email_notifications", label: "Email notifications" },
-  { key: "job_alerts", label: "Job alerts" },
-  { key: "application_updates", label: "Application updates" },
-  { key: "posting_updates", label: "Posting updates" },
-  { key: "new_applications", label: "New applications" },
-  { key: "messages", label: "Message emails" },
-  { key: "community_updates", label: "Community updates" },
-];
+const NOTIFICATION_FIELDS = [
+  "email_notifications",
+  "job_alerts",
+  "application_updates",
+  "posting_updates",
+  "new_applications",
+  "messages",
+  "community_updates",
+] as const satisfies readonly (keyof NotificationPrefs)[];
 
 /**
- * Labels for both tables on this page: the sign-in history and the moderation
- * list below Standing. No rate-limit entry, because the limiter runs before
- * anything has authenticated and its rows carry no user, so the server cannot
- * return one however it is labelled here.
+ * The events both tables on this page can name: the sign-in history and the
+ * moderation list below Standing. No rate-limit entry, because the limiter
+ * runs before anything has authenticated and its rows carry no user, so the
+ * server cannot return one however it is labelled here.
  */
-const EVENT_LABELS: Record<string, string> = {
-  LOGIN_SUCCESS: "Signed in",
-  LOGIN_FAILURE: "Failed sign in",
-  LOGOUT: "Signed out",
-  PASSWORD_CHANGE: "Password changed",
-  PASSWORD_RESET_COMPLETE: "Password reset",
-  EMAIL_CHANGED: "Email changed",
-  USER_SUSPENDED: "Suspended",
-  USER_REINSTATED: "Reinstated",
+const KNOWN_EVENTS = [
+  "LOGIN_SUCCESS",
+  "LOGIN_FAILURE",
+  "LOGOUT",
+  "PASSWORD_CHANGE",
+  "PASSWORD_RESET_COMPLETE",
+  "EMAIL_CHANGED",
+  "USER_SUSPENDED",
+  "USER_REINSTATED",
+] as const;
+
+const JOB_SEEKING = [
+  "actively_looking",
+  "open_to_opportunities",
+  "open_to_offers",
+  "not_looking",
+] as const;
+const VISIBILITY = ["everyone", "employers-only", "private"] as const;
+const EXPORT_STATUSES = [
+  "requested",
+  "building",
+  "ready",
+  "failed",
+  "expired",
+] as const;
+
+/** The code as one the catalogue names, or undefined to show it as it came. */
+const known = <T extends string>(codes: readonly T[], code: string) =>
+  codes.find((candidate) => candidate === code);
+
+const useEventLabel = () => {
+  const t = useTranslations("Admin.people.userDetail");
+  return (eventType: string) => {
+    const code = known(KNOWN_EVENTS, eventType);
+    return code
+      ? t(`events.${code}`)
+      : eventType
+          .toLowerCase()
+          .replace(/_/g, " ")
+          .replace(/^./, (c) => c.toUpperCase());
+  };
 };
 
-const eventLabel = (eventType: string) =>
-  EVENT_LABELS[eventType] ??
-  eventType
-    .toLowerCase()
-    .replace(/_/g, " ")
-    .replace(/^./, (c) => c.toUpperCase());
-
 const SignInRow = ({ event }: { event: AdminMemberSignIn }) => {
+  const t = useTranslations("Admin.people.userDetail");
+  const format = useFormatter();
+  const eventLabel = useEventLabel();
   // Colour rather than a pill. The label already reads "Failed sign in", and
   // a "Failed" badge next to it says the same word twice.
   const failed = /FAILURE|RATE_LIMIT/.test(event.eventType);
@@ -233,7 +263,13 @@ const SignInRow = ({ event }: { event: AdminMemberSignIn }) => {
           breaks across four lines and the column stops being readable. */}
       <AdminTableTd className="whitespace-nowrap">
         <span className="tabular-nums text-gray-500">
-          {formatDateTime(event.timestamp)}
+          {format.dateTime(new Date(event.timestamp), {
+            month: "short",
+            day: "numeric",
+            year: "numeric",
+            hour: "2-digit",
+            minute: "2-digit",
+          })}
         </span>
       </AdminTableTd>
       <AdminTableTd className="whitespace-nowrap">
@@ -245,17 +281,28 @@ const SignInRow = ({ event }: { event: AdminMemberSignIn }) => {
       </AdminTableTd>
       <AdminTableTd>
         <span className="tabular-nums text-gray-500">
-          {event.ipAddress || "Unknown"}
+          {event.ipAddress || t("unknown")}
         </span>
       </AdminTableTd>
       <AdminTableTd className="whitespace-nowrap">
-        {describeAgent(event.userAgent) || "Unknown"}
+        {describeAgent(event.userAgent, (browser, platform) =>
+          t("signIns.onPlatform", { browser, platform }),
+        ) || t("unknown")}
       </AdminTableTd>
     </AdminTableRow>
   );
 };
 
 const AdminUserDetail = ({ userId }: Props) => {
+  const t = useTranslations("Admin.people.userDetail");
+  const tStanding = useTranslations("Admin.people.standing");
+  const tToast = useTranslations("Admin.people.users");
+  const tSignup = useTranslations("Signup");
+  const confirm = useConfirmCopy();
+  const format = useFormatter();
+  const eventLabel = useEventLabel();
+  const day = (value?: string) => localizedDay(format.dateTime, value) || "-";
+  const yesNo = (value?: boolean) => t(value ? "yes" : "no");
   const { member, isLoading, mutate } = useAdminMemberDetail(userId);
   const { showToast } = useToaster();
   const [confirmOpen, setConfirmOpen] = useState(false);
@@ -263,7 +310,14 @@ const AdminUserDetail = ({ userId }: Props) => {
   /** Why the last attempt in the open dialog was refused, shown inside it. */
   const [refusal, setRefusal] = useState<StepUpRefusal | null>(null);
 
-  const standing = standingOf(member?.status);
+  const status = member?.status ?? "";
+  const standing = isStanding(status)
+    ? { ...STANDING[status], label: t(`standing.${status}`) }
+    : {
+        tone: "gray" as const,
+        action: undefined,
+        label: member?.status ?? t("unknown"),
+      };
   const isSuspending = standing.action === "suspend";
 
   const closeDialog = () => {
@@ -286,7 +340,9 @@ const AdminUserDetail = ({ userId }: Props) => {
       );
       showToast({
         type: "success",
-        title: isSuspending ? "User suspended" : "User reinstated",
+        title: isSuspending
+          ? tToast("suspendedTitle")
+          : tToast("reinstatedTitle"),
       });
       // Refetch rather than patch: suspending writes a moderation row this
       // page shows, so a local status flip would leave the history stale.
@@ -295,7 +351,7 @@ const AdminUserDetail = ({ userId }: Props) => {
     } catch (caught) {
       // In the dialog, beside the field, and the dialog stays open: the usual
       // cause is a mistyped password, and the admin's reason is still typed.
-      setRefusal(memberStandingError(caught));
+      setRefusal(memberStandingError(caught, tStanding));
     } finally {
       setBusy(false);
     }
@@ -320,10 +376,10 @@ const AdminUserDetail = ({ userId }: Props) => {
   if (!member) {
     return (
       <AdminNotFound
-        title="User not found"
-        description="The account you're looking for may have been removed."
+        title={t("notFoundTitle")}
+        description={t("notFoundDescription")}
         backHref="/admin/users"
-        backLabel="Back to users"
+        backLabel={t("back")}
       />
     );
   }
@@ -344,17 +400,30 @@ const AdminUserDetail = ({ userId }: Props) => {
   const files = [...(profile?.documents ?? []), ...(profile?.attachments ?? [])]
     .map((file) => file.name)
     .filter(Boolean);
+  const named = (
+    options: { value: string; label: string }[],
+    value?: string,
+  ) => options.find((option) => option.value === value)?.label ?? value;
+  const seeking = profile?.job_seeking_settings?.status;
+  const seekingCode = known(JOB_SEEKING, seeking ?? "");
+  const visibility = profile?.privacy_preferences?.profile_visibility;
+  const visibilityCode = known(VISIBILITY, visibility ?? "");
+  const exportStatus = member.last_export?.status;
+  const exportCode = known(EXPORT_STATUSES, exportStatus ?? "");
+  const exportLabel = exportCode
+    ? t(`exportStatus.${exportCode}`)
+    : exportStatus;
 
   return (
     <div className="max-w-5xl mx-auto space-y-6">
-      <AdminBackLink href="/admin/users">Back to users</AdminBackLink>
+      <AdminBackLink href="/admin/users">{t("back")}</AdminBackLink>
 
       <AdminPageHeader
         title={member.full_name}
         description={
           counts && counts.postings > 0
-            ? "Member account, posts jobs"
-            : "Member account"
+            ? t("memberPosts")
+            : t("member")
         }
         actions={
           // A deactivated account gets no button. Suspending somebody who has
@@ -369,7 +438,7 @@ const AdminUserDetail = ({ userId }: Props) => {
                   : "border-gray-200 text-gray-700 hover:bg-gray-50"
               }`}
             >
-              {isSuspending ? "Suspend User" : "Reinstate User"}
+              {isSuspending ? t("suspendUser") : t("reinstateUser")}
             </button>
           ) : undefined
         }
@@ -377,36 +446,39 @@ const AdminUserDetail = ({ userId }: Props) => {
 
       <Section
         icon={HiOutlineUser}
-        title="Identity"
-        description="Who this is and how to reach them."
+        title={t("identity.title")}
+        description={t("identity.description")}
         aside={
           <StatusPill tone={standing.tone}>{standing.label}</StatusPill>
         }
       >
         <FieldGrid>
           <Field
-            label="Email"
+            label={t("identity.email")}
             value={member.email}
             href={`mailto:${member.email}`}
           />
-          <Field label="Email verified" value={yesNo(member.emailVerified)} />
-          <Field label="Phone" value={profile?.phone_number} />
-          <Field label="Location" value={location} />
-          <Field label="Registered" value={formatDate(member.createdAt ?? "")} />
+          <Field label={t("identity.emailVerified")} value={yesNo(member.emailVerified)} />
+          <Field label={t("identity.phone")} value={profile?.phone_number} />
+          <Field label={t("identity.location")} value={location} />
           <Field
-            label="Last active"
+            label={t("identity.registered")}
+            value={day(member.createdAt)}
+          />
+          <Field
+            label={t("identity.lastActive")}
             value={
-              member.last_active_at ? formatDate(member.last_active_at) : undefined
+              member.last_active_at ? day(member.last_active_at) : undefined
             }
           />
-          <Field label="Account ID" value={member._id} />
+          <Field label={t("identity.accountId")} value={member._id} />
         </FieldGrid>
       </Section>
 
       <Section
         icon={HiOutlineShieldCheck}
-        title="Standing"
-        description="Everything bearing on whether this account can sign in."
+        title={t("account.title")}
+        description={t("account.description")}
       >
         {/* The conditional fields are conditional on purpose. "Suspension
             reason: Not provided" on an active account is not a gap in the
@@ -414,36 +486,43 @@ const AdminUserDetail = ({ userId }: Props) => {
             "Not provided" for inapplicable things trains the reader to skim
             past the ones that do matter. */}
         <FieldGrid>
-          <Field label="Status" value={standing.label} />
+          <Field label={t("account.status")} value={standing.label} />
           {suspended && (
             <>
               <Field
-                label="Suspension reason"
+                label={t("account.suspensionReason")}
                 value={lastSuspension?.metadata?.reason}
               />
               <Field
-                label="Suspended on"
+                label={t("account.suspendedOn")}
                 value={
-                  lastSuspension ? formatDate(lastSuspension.timestamp) : undefined
+                  lastSuspension ? day(lastSuspension.timestamp) : undefined
                 }
               />
             </>
           )}
           <Field
-            label="Two factor"
-            value={member.two_factor_enabled ? "On" : "Off"}
+            label={t("account.twoFactor")}
+            value={t(member.two_factor_enabled ? "account.on" : "account.off")}
           />
           <Field
-            label="Onboarding"
-            value={member.onboarding_completed ? "Complete" : "Incomplete"}
+            label={t("account.onboarding")}
+            value={t(
+              member.onboarding_completed
+                ? "account.complete"
+                : "account.incomplete",
+            )}
           />
           {member.must_change_password && (
-            <Field label="Temporary password" value="Must be changed" />
+            <Field
+              label={t("account.temporaryPassword")}
+              value={t("account.mustChange")}
+            />
           )}
           {member.deactivated_at && (
             <Field
-              label="Deactivated"
-              value={formatDate(member.deactivated_at)}
+              label={t("account.deactivated")}
+              value={day(member.deactivated_at)}
             />
           )}
         </FieldGrid>
@@ -451,7 +530,7 @@ const AdminUserDetail = ({ userId }: Props) => {
         {member.moderation && member.moderation.length > 0 && (
           <div className="mt-6 pt-5 border-t border-gray-100">
             <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-3">
-              Moderation history
+              {t("account.history")}
             </p>
             <ul className="space-y-2.5">
               {member.moderation.map((row) => (
@@ -461,8 +540,12 @@ const AdminUserDetail = ({ userId }: Props) => {
                   </span>
                   <span className="text-gray-500">
                     {" "}
-                    {formatDate(row.timestamp)}
-                    {row.email ? ` by ${row.email}` : ""}
+                    {row.email
+                      ? t("account.historyBy", {
+                          date: day(row.timestamp),
+                          email: row.email,
+                        })
+                      : day(row.timestamp)}
                   </span>
                   {row.metadata?.reason && (
                     <span className="block text-gray-500">
@@ -478,32 +561,44 @@ const AdminUserDetail = ({ userId }: Props) => {
 
       <Section
         icon={HiOutlineBriefcase}
-        title="Profile"
-        description="What they told us about themselves."
+        title={t("profile.title")}
+        description={t("profile.description")}
       >
         <FieldGrid>
-          <Field label="Job title" value={profile?.job_title} />
-          <Field label="Industry" value={profile?.industry} />
-          <Field label="Experience" value={profile?.years_of_experience} />
+          <Field label={t("profile.jobTitle")} value={profile?.job_title} />
           <Field
-            label="Job seeking"
+            label={t("profile.industry")}
+            value={named(localizedIndustryOptions(tSignup), profile?.industry)}
+          />
+          <Field
+            label={t("profile.experience")}
+            value={named(
+              localizedExperienceLevels(tSignup),
+              profile?.years_of_experience,
+            )}
+          />
+          <Field
+            label={t("profile.jobSeeking")}
             value={
-              profile?.job_seeking_settings?.status &&
-              profile.job_seeking_settings.status !== "none"
-                ? profile.job_seeking_settings.status.replace(/_/g, " ")
-                : undefined
+              seekingCode
+                ? t(`jobSeeking.${seekingCode}`)
+                : seeking && seeking !== "none"
+                  ? seeking.replace(/_/g, " ")
+                  : undefined
             }
           />
           <Field
-            label="Profile visibility"
-            value={profile?.privacy_preferences?.profile_visibility}
+            label={t("profile.visibility")}
+            value={
+              visibilityCode ? t(`visibility.${visibilityCode}`) : visibility
+            }
           />
-          <Field label="Skills" value={profile?.skills?.length ?? 0} />
+          <Field label={t("profile.skills")} value={profile?.skills?.length ?? 0} />
           {/* Names, not links. Whether somebody uploaded a resume answers the
               support question; reading it is not this screen's business, and
               the server does not send a url for it to link to. */}
           <Field
-            label="Documents"
+            label={t("profile.documents")}
             value={files.length ? files.join(", ") : undefined}
           />
         </FieldGrid>
@@ -512,15 +607,17 @@ const AdminUserDetail = ({ userId }: Props) => {
       {counts && (
         <Section
           icon={HiOutlineChartBar}
-          title="Activity"
-          description="How much of each thing this account has. Counts only, never contents."
+          title={t("activity.title")}
+          description={t("activity.description")}
         >
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
             {COUNT_TILES.map((tile) => {
               const value = counts[tile.key];
               const body = (
                 <>
-                  <p className="text-xs text-gray-500">{tile.label}</p>
+                  <p className="text-xs text-gray-500">
+                    {t(`activity.${tile.key}`)}
+                  </p>
                   <p className="mt-1 text-2xl font-bold tabular-nums text-gray-900">
                     {value}
                   </p>
@@ -548,17 +645,17 @@ const AdminUserDetail = ({ userId }: Props) => {
 
       <Section
         icon={HiOutlineClock}
-        title="Recent sign ins"
-        description="The last ten security events. The member's full history is in their own data export."
+        title={t("signIns.title")}
+        description={t("signIns.description")}
       >
         {member.sign_ins && member.sign_ins.length > 0 ? (
           <div className="-mx-5 md:-mx-6 overflow-x-auto">
             <AdminTable>
               <AdminTableHead>
-                <AdminTableTh className="whitespace-nowrap">When</AdminTableTh>
-                <AdminTableTh className="whitespace-nowrap">Event</AdminTableTh>
-                <AdminTableTh className="whitespace-nowrap">From</AdminTableTh>
-                <AdminTableTh className="whitespace-nowrap">Using</AdminTableTh>
+                <AdminTableTh>{t("signIns.when")}</AdminTableTh>
+                <AdminTableTh>{t("signIns.event")}</AdminTableTh>
+                <AdminTableTh>{t("signIns.from")}</AdminTableTh>
+                <AdminTableTh>{t("signIns.using")}</AdminTableTh>
               </AdminTableHead>
               <AdminTableBody>
                 {member.sign_ins.map((event) => (
@@ -569,25 +666,29 @@ const AdminUserDetail = ({ userId }: Props) => {
           </div>
         ) : (
           <p className="text-sm text-gray-500">
-            No sign in events in the last 180 days.
+            {t("signIns.empty")}
           </p>
         )}
       </Section>
 
       <Section
         icon={HiOutlineEnvelope}
-        title="Email and consent"
-        description="What this account agreed to receive."
+        title={t("consent.title")}
+        description={t("consent.description")}
       >
         <FieldGrid>
           <Field
-            label="Marketing email"
-            value={member.promotional_emails ? "Consented" : "Not consented"}
+            label={t("consent.marketing")}
+            value={t(
+              member.promotional_emails
+                ? "consent.consented"
+                : "consent.notConsented",
+            )}
           />
           {member.marketing_consent_at && (
             <Field
-              label="Consent given"
-              value={formatDate(member.marketing_consent_at)}
+              label={t("consent.consentGiven")}
+              value={day(member.marketing_consent_at)}
             />
           )}
           {/* All seven, not the four that happen to apply to a job seeker.
@@ -595,27 +696,28 @@ const AdminUserDetail = ({ userId }: Props) => {
               partial list answers it wrongly: one account both applies and
               posts, so the poster-side switches are as likely to be the
               cause as the seeker-side ones. */}
-          {NOTIFICATION_FIELDS.map(({ key, label }) => (
+          {NOTIFICATION_FIELDS.map((key) => (
             <Field
               key={key}
-              label={label}
+              label={t(`consent.${key}`)}
               value={notifications ? yesNo(notifications[key]) : undefined}
             />
           ))}
           {/* Status and dates, never a download link. Whether their export
               worked is a support question; its contents are not. */}
           <Field
-            label="Last data export"
+            label={t("consent.lastExport")}
             value={
               member.last_export
-                ? `${member.last_export.status}${
-                    member.last_export.requested_at
-                      ? ` on ${formatDate(member.last_export.requested_at)}`
-                      : ""
-                  }`
+                ? member.last_export.requested_at
+                  ? t("consent.exportOn", {
+                      status: exportLabel ?? "",
+                      date: day(member.last_export.requested_at),
+                    })
+                  : exportLabel
                 : // Not the same as a missing value. Nobody failed to fill
                   // this in; the member has never asked for their archive.
-                  "None requested"
+                  t("consent.noExport")
             }
           />
         </FieldGrid>
@@ -623,7 +725,7 @@ const AdminUserDetail = ({ userId }: Props) => {
 
       {confirmOpen && (
         <StepUpDialog
-          {...userStandingConfirm(isSuspending, member.full_name)}
+          {...confirm.userStanding(isSuspending, member.full_name)}
           open
           busy={busy}
           error={refusal}

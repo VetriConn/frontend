@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { useTranslations } from "next-intl";
 import {
   HiOutlineShieldCheck,
   HiOutlineXMark,
@@ -9,6 +10,7 @@ import {
   HiOutlineExclamationTriangle,
   HiOutlineArrowLeft,
 } from "react-icons/hi2";
+import { errorSentence } from "@/lib/api/client";
 import {
   startTwoFactorSetup,
   verifyTwoFactorSetup,
@@ -25,14 +27,12 @@ interface TwoFactorSetupDialogProps {
   onEnrolled: () => void;
 }
 
-const COPY_LABEL_DEFAULT = "Copy";
-const COPY_LABEL_DONE = "Copied";
-
 const TwoFactorSetupDialog = ({
   open,
   onClose,
   onEnrolled,
 }: TwoFactorSetupDialogProps) => {
+  const t = useTranslations("App.settings");
   const { showToast } = useToaster();
 
   const [step, setStep] = useState<Step>("loading");
@@ -40,9 +40,9 @@ const TwoFactorSetupDialog = ({
   const [code, setCode] = useState("");
   const [verifyError, setVerifyError] = useState("");
   const [busy, setBusy] = useState(false);
-  const [copyLabel, setCopyLabel] = useState(COPY_LABEL_DEFAULT);
+  const [secretCopied, setSecretCopied] = useState(false);
   const [recoveryCopied, setRecoveryCopied] = useState(false);
-  const [setupLoadError, setSetupLoadError] = useState<string | null>(null);
+  const [setupLoadError, setSetupLoadError] = useState<Error | null>(null);
 
   // Reset on open / close
   useEffect(() => {
@@ -52,7 +52,7 @@ const TwoFactorSetupDialog = ({
     setSetup(null);
     setCode("");
     setVerifyError("");
-    setCopyLabel(COPY_LABEL_DEFAULT);
+    setSecretCopied(false);
     setRecoveryCopied(false);
     setSetupLoadError(null);
     setBusy(false);
@@ -65,7 +65,7 @@ const TwoFactorSetupDialog = ({
       })
       .catch((err: Error) => {
         if (cancelled) return;
-        setSetupLoadError(err.message || "Couldn't start setup.");
+        setSetupLoadError(err);
       });
 
     return () => {
@@ -106,10 +106,10 @@ const TwoFactorSetupDialog = ({
     if (!setup) return;
     try {
       await navigator.clipboard.writeText(setup.secret);
-      setCopyLabel(COPY_LABEL_DONE);
-      setTimeout(() => setCopyLabel(COPY_LABEL_DEFAULT), 1500);
+      setSecretCopied(true);
+      setTimeout(() => setSecretCopied(false), 1500);
     } catch {
-      showToast({ type: "error", title: "Couldn't copy to clipboard" });
+      showToast({ type: "error", title: t("twoStepSetup.copyFailed") });
     }
   };
 
@@ -119,7 +119,7 @@ const TwoFactorSetupDialog = ({
       setRecoveryCopied(true);
       setTimeout(() => setRecoveryCopied(false), 1500);
     } catch {
-      showToast({ type: "error", title: "Couldn't copy to clipboard" });
+      showToast({ type: "error", title: t("twoStepSetup.copyFailed") });
     }
   };
 
@@ -140,7 +140,7 @@ const TwoFactorSetupDialog = ({
     if (busy) return;
     setVerifyError("");
     if (!/^\d{6}$/.test(code)) {
-      setVerifyError("Enter the 6-digit code from your authenticator app.");
+      setVerifyError(t("twoStepSetup.codeMissing"));
       return;
     }
     setBusy(true);
@@ -150,7 +150,8 @@ const TwoFactorSetupDialog = ({
       setStep("recovery");
     } catch (err) {
       setVerifyError(
-        err instanceof Error ? err.message : "Verification failed.",
+        errorSentence(err, t("twoStepSetup.verifyFailed"),
+        ),
       );
     } finally {
       setBusy(false);
@@ -162,8 +163,8 @@ const TwoFactorSetupDialog = ({
     onEnrolled();
     showToast({
       type: "success",
-      title: "Two-step verification on",
-      description: "You'll be asked for a code next time you sign in.",
+      title: t("twoStepSetup.successTitle"),
+      description: t("twoStepSetup.successBody"),
     });
     onClose();
   };
@@ -195,14 +196,14 @@ const TwoFactorSetupDialog = ({
               id="2fa-setup-title"
               className="text-base font-semibold text-gray-900"
             >
-              Set up two-step verification
+              {t("twoStepSetup.title")}
             </h2>
             <p className="text-xs text-gray-500 mt-0.5">
-              {step === "scan" && "Step 1 of 3 - Scan the QR code"}
-              {step === "verify" && "Step 2 of 3 - Verify the code"}
-              {step === "recovery" && "Step 3 of 3 - Save recovery codes"}
-              {step === "loading" && "Preparing setup…"}
-              {step === "done" && "All set"}
+              {step === "scan" && t("twoStepSetup.stepScan")}
+              {step === "verify" && t("twoStepSetup.stepVerify")}
+              {step === "recovery" && t("twoStepSetup.stepRecovery")}
+              {step === "loading" && t("twoStepSetup.preparing")}
+              {step === "done" && t("twoStepSetup.allSet")}
             </p>
           </div>
           <button
@@ -210,7 +211,7 @@ const TwoFactorSetupDialog = ({
             disabled={busy || step === "recovery"}
             onClick={onClose}
             className="shrink-0 p-1.5 rounded-lg text-gray-400 hover:bg-gray-100 hover:text-gray-700 disabled:opacity-50"
-            aria-label="Close"
+            aria-label={t("close")}
           >
             <HiOutlineXMark className="w-5 h-5" />
           </button>
@@ -228,7 +229,8 @@ const TwoFactorSetupDialog = ({
           )}
           {setupLoadError && (
             <div className="rounded-xl bg-rose-50 border border-rose-100 p-3.5 text-sm text-rose-700">
-              {setupLoadError}
+              {errorSentence(setupLoadError, t("twoStepSetup.startFailed"),
+              ) || t("twoStepSetup.startFailed")}
             </div>
           )}
 
@@ -236,21 +238,20 @@ const TwoFactorSetupDialog = ({
           {step === "scan" && setup && (
             <div className="space-y-4">
               <p className="text-sm text-gray-600">
-                Open an authenticator app like 1Password, Google Authenticator,
-                or Authy and scan this QR code.
+                {t("twoStepSetup.scanBody")}
               </p>
               <div className="rounded-xl border border-gray-200 bg-gray-50 p-4 flex items-center justify-center">
                 {/* Using a regular img is fine — this is a data URL. */}
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={setup.qrCodeDataUrl}
-                  alt="Two-factor QR code"
+                  alt={t("twoStepSetup.qrAlt")}
                   className="w-44 h-44"
                 />
               </div>
               <div className="rounded-xl bg-gray-50 border border-gray-100 px-3.5 py-3">
                 <p className="text-[0.6875rem] font-semibold text-gray-500 uppercase tracking-wide">
-                  Can&apos;t scan? Enter this key manually
+                  {t("twoStepSetup.manualKey")}
                 </p>
                 <div className="mt-1 flex items-center gap-2">
                   <code className="flex-1 text-xs font-mono text-gray-900 tracking-wider break-all">
@@ -261,7 +262,9 @@ const TwoFactorSetupDialog = ({
                     className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold border border-gray-200 bg-white hover:bg-gray-50"
                   >
                     <HiOutlineClipboardDocument className="w-3.5 h-3.5" />
-                    {copyLabel}
+                    {secretCopied
+                      ? t("twoStepSetup.copied")
+                      : t("twoStepSetup.copy")}
                   </button>
                 </div>
               </div>
@@ -272,8 +275,7 @@ const TwoFactorSetupDialog = ({
           {step === "verify" && (
             <div className="space-y-4">
               <p className="text-sm text-gray-600">
-                Enter the 6-digit code from your authenticator app to confirm
-                setup.
+                {t("twoStepSetup.verifyBody")}
               </p>
               <input
                 value={code}
@@ -289,8 +291,7 @@ const TwoFactorSetupDialog = ({
                 <p className="text-xs text-rose-600">{verifyError}</p>
               )}
               <p className="text-[0.6875rem] text-gray-500">
-                Codes refresh every 30 seconds. If a code doesn&apos;t work,
-                wait for a new one.
+                {t("twoStepSetup.refreshHint")}
               </p>
             </div>
           )}
@@ -302,11 +303,10 @@ const TwoFactorSetupDialog = ({
                 <HiOutlineExclamationTriangle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
                 <div>
                   <p className="text-sm font-semibold text-amber-900">
-                    Save your recovery codes now
+                    {t("twoStepSetup.saveTitle")}
                   </p>
                   <p className="text-xs text-amber-800 mt-0.5">
-                    These codes let you sign in if you lose access to your
-                    authenticator app. They&apos;re shown only once.
+                    {t("twoStepSetup.saveBody")}
                   </p>
                 </div>
               </div>
@@ -325,13 +325,15 @@ const TwoFactorSetupDialog = ({
                   className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold border border-gray-200 bg-white hover:bg-gray-50"
                 >
                   <HiOutlineClipboardDocument className="w-3.5 h-3.5" />
-                  {recoveryCopied ? "Copied" : "Copy all"}
+                  {recoveryCopied
+                    ? t("twoStepSetup.copied")
+                    : t("twoStepSetup.copyAll")}
                 </button>
                 <button
                   onClick={handleDownloadCodes}
                   className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold border border-gray-200 bg-white hover:bg-gray-50"
                 >
-                  Download .txt
+                  {t("twoStepSetup.download")}
                 </button>
               </div>
             </div>
@@ -346,14 +348,14 @@ const TwoFactorSetupDialog = ({
                 onClick={onClose}
                 className="px-3.5 py-2 rounded-lg text-sm font-semibold text-gray-700 hover:bg-gray-100"
               >
-                Cancel
+                {t("cancel")}
               </button>
               <button
                 onClick={() => setStep("verify")}
                 disabled={!setup}
                 className="inline-flex items-center gap-2 bg-primary text-white px-3.5 py-2 rounded-lg text-sm font-semibold hover:bg-primary-hover disabled:opacity-50"
               >
-                I&apos;ve scanned it
+                {t("twoStepSetup.scanned")}
               </button>
             </>
           )}
@@ -365,28 +367,30 @@ const TwoFactorSetupDialog = ({
                 className="inline-flex items-center gap-1 px-3.5 py-2 rounded-lg text-sm font-semibold text-gray-700 hover:bg-gray-100 disabled:opacity-50"
               >
                 <HiOutlineArrowLeft className="w-4 h-4" />
-                Back
+                {t("twoStepSetup.back")}
               </button>
               <button
                 onClick={handleVerify}
                 disabled={busy || code.length !== 6}
                 className="inline-flex items-center gap-2 bg-primary text-white px-3.5 py-2 rounded-lg text-sm font-semibold hover:bg-primary-hover disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                {busy ? "Verifying…" : "Verify and continue"}
+                {busy
+                  ? t("twoStepSetup.verifying")
+                  : t("twoStepSetup.verify")}
               </button>
             </>
           )}
           {step === "recovery" && (
             <>
               <span className="text-[0.6875rem] text-gray-500">
-                Store these somewhere safe before continuing.
+                {t("twoStepSetup.storeHint")}
               </span>
               <button
                 onClick={handleFinish}
                 className="inline-flex items-center gap-2 bg-primary text-white px-3.5 py-2 rounded-lg text-sm font-semibold hover:bg-primary-hover"
               >
                 <HiOutlineCheckCircle className="w-4 h-4" />
-                Done
+                {t("twoStepSetup.done")}
               </button>
             </>
           )}
@@ -395,7 +399,7 @@ const TwoFactorSetupDialog = ({
               onClick={onClose}
               className="px-3.5 py-2 rounded-lg text-sm font-semibold text-gray-700 hover:bg-gray-100"
             >
-              Cancel
+              {t("cancel")}
             </button>
           )}
         </div>

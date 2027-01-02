@@ -9,6 +9,7 @@ import React, {
   useRef,
   useState,
 } from "react";
+import { useTranslations } from "next-intl";
 import { TOURS, TourId, TourStep } from "@/lib/tour/steps";
 import { anchorExists, closeDrawerIfOpen, isDrawerLayout } from "@/lib/tour/anchors";
 import { markTourCompleted } from "@/lib/api/tour";
@@ -39,6 +40,7 @@ export function useTour(): TourContextValue {
 }
 
 export function TourProvider({ children }: { children: React.ReactNode }) {
+  const t = useTranslations("App.settings.tour");
   const [steps, setSteps] = useState<TourStep[] | null>(null);
   const [index, setIndex] = useState(0);
   const sourceRef = useRef<TourSource>("auto");
@@ -133,7 +135,14 @@ export function TourProvider({ children }: { children: React.ReactNode }) {
         being observed when its content arrived.
       */}
       <div aria-live="polite" aria-atomic="true" className="sr-only">
-        {current ? `Step ${index + 1} of ${steps!.length}. ${current.title}. ${current.body}` : ""}
+        {current
+          ? t("announcement", {
+              current: index + 1,
+              total: steps!.length,
+              title: t(`steps.${current.id}.title`),
+              body: t(`steps.${current.id}.body`),
+            })
+          : ""}
       </div>
       {current && steps && (
         <TourSpotlight

@@ -1,3 +1,4 @@
+import type { Locale } from "@/i18n/routing";
 import type {
   Industry,
   JobType,
@@ -148,6 +149,8 @@ export interface UserProfile {
 
   // Profile fields
   bio?: string;
+  /** The saved language. Absent until first chosen. */
+  locale?: Locale;
   promotional_emails?: boolean;
   looking_for?: string[];
   documents?: UserDocument[];
@@ -219,6 +222,7 @@ export interface UserProfileResponse {
       full_name: string;
       email: string;
       role: string;
+      locale?: Locale;
       phone_number?: string;
       city?: string;
       country?: string;

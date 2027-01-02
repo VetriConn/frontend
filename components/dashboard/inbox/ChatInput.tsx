@@ -5,6 +5,7 @@ import {
   HiOutlineXMark,
   HiOutlineDocumentText,
 } from "react-icons/hi2";
+import { useTranslations } from "next-intl";
 
 interface ChatInputProps {
   messageInput: string;
@@ -29,6 +30,7 @@ export function ChatInput({
   selectedFile,
   onClearFile,
 }: ChatInputProps) {
+  const t = useTranslations("App.hiring.inbox");
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -70,7 +72,7 @@ export function ChatInput({
         <button
           type="button"
           className="w-10 h-10 flex items-center justify-center text-gray-400 hover:text-primary hover:bg-primary/5 rounded-lg transition-colors shrink-0"
-          aria-label="Attach file"
+          aria-label={t("attachFile")}
           onClick={() => fileInputRef.current?.click()}
           disabled={isUploadingAttachment || isSending}
         >
@@ -93,7 +95,7 @@ export function ChatInput({
                 onSend();
               }
             }}
-            placeholder="Type your message..."
+            placeholder={t("inputPlaceholder")}
             rows={1}
             className="w-full px-4 py-3 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 resize-none"
             style={{ minHeight: "44px", maxHeight: "120px" }}
@@ -101,7 +103,7 @@ export function ChatInput({
         </div>
         <button
           className="w-10 h-10 bg-primary text-white rounded-xl flex items-center justify-center hover:bg-primary-hover transition-all shadow-sm disabled:opacity-50 disabled:cursor-not-allowed shrink-0"
-          aria-label="Send message"
+          aria-label={t("send")}
           onClick={onSend}
           disabled={
             isSending ||
@@ -113,7 +115,7 @@ export function ChatInput({
         </button>
       </div>
       <p className="text-xs text-gray-400 mt-2">
-        Press Enter to send, Shift + Enter for new line
+        {t("keyboardHint")}
       </p>
     </div>
   );

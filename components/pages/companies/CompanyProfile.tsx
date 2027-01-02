@@ -14,11 +14,12 @@ import {
   HiOutlineCalendarDays,
   HiOutlineIdentification,
 } from "react-icons/hi2";
+import { useFormatter, useTranslations } from "next-intl";
 import { useCompany, usePublicCompanyJobs } from "@/hooks/useCompanies";
 import { safeHttpUrl } from "@/lib/safe-url";
-import { fieldLabel, JOB_TYPE_LABELS } from "@/lib/job-fields";
-import { companyIndustryLabel } from "@/lib/company-fields";
-import { formatDate } from "@/lib/date-utils";
+import { localizedFieldLabel } from "@/lib/job-fields";
+import { localizedCompanyIndustryLabel } from "@/lib/company-fields";
+import { localizedDay } from "@/lib/date-utils";
 import { PANEL_SURFACE } from "@/components/ui/panelStyles";
 
 /**
@@ -89,6 +90,12 @@ const CompanyProfile = ({
   initialCompany?: Company | null;
   initialJobs?: Awaited<ReturnType<typeof getPublicCompanyJobs>> | null;
 }) => {
+  const t = useTranslations("App.companies.profile");
+  const tFields = useTranslations("App.companies.fields");
+  const tVocabulary = useTranslations("App.companies.vocabulary");
+  const tJobFields = useTranslations("JobFields");
+  const tCommon = useTranslations("Common");
+  const format = useFormatter();
   const { company, isLoading, isError } = useCompany(companyId, initialCompany);
   const {
     jobs,
@@ -114,16 +121,16 @@ const CompanyProfile = ({
       <div className="max-w-3xl mx-auto px-4 md:px-6 py-12">
         <div className={`${PANEL_SURFACE} p-10 text-center`}>
           <h1 className="text-xl font-bold text-gray-900 mb-2">
-            Company not found
+            {t("notFoundHeading")}
           </h1>
           <p className="text-sm text-gray-500 mb-6">
-            This company page may have been removed, or the link may be wrong.
+            {t("notFoundBody")}
           </p>
           <Link
             href="/jobs"
             className="text-primary font-medium hover:underline no-underline"
           >
-            ← Browse jobs
+            ← {tCommon("browseJobs")}
           </Link>
         </div>
       </div>
@@ -134,8 +141,7 @@ const CompanyProfile = ({
     .filter(Boolean)
     .join(", ");
   const website = safeHttpUrl(company.website);
-  const industry =
-    companyIndustryLabel(company.industry);
+  const industry = localizedCompanyIndustryLabel(tVocabulary, company.industry);
 
   return (
     <div className="max-w-5xl mx-auto px-4 md:px-6 py-6 md:py-8 space-y-6">
@@ -167,7 +173,7 @@ const CompanyProfile = ({
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
                     src={company.logo_url}
-                    alt={`${company.name} logo`}
+                    alt={t("logoAlt", { company: company.name })}
                     className="w-full h-full object-cover"
                   />
                 ) : (
@@ -214,7 +220,7 @@ const CompanyProfile = ({
                 {company.size && (
                   <span className="inline-flex items-center gap-1.5">
                     <HiOutlineUserGroup className="w-4 h-4" />
-                    {company.size} employees
+                    {t("employees", { size: company.size })}
                   </span>
                 )}
                 {website && (
@@ -225,7 +231,7 @@ const CompanyProfile = ({
                     className="inline-flex items-center gap-1.5 text-primary hover:underline"
                   >
                     <HiOutlineGlobeAlt className="w-4 h-4" />
-                    Website
+                    {t("website")}
                   </a>
                 )}
               </div>
@@ -237,7 +243,7 @@ const CompanyProfile = ({
                 className="shrink-0 inline-flex items-center justify-center gap-2 bg-primary text-white px-5 py-2.5 rounded-xl text-sm font-semibold hover:bg-primary-hover transition-colors no-underline"
               >
                 <HiOutlineBriefcase className="w-4 h-4" />
-                See {jobsTotal} open {jobsTotal === 1 ? "role" : "roles"}
+                {t("seeRoles", { count: jobsTotal })}
               </a>
             )}
           </div>
@@ -246,7 +252,7 @@ const CompanyProfile = ({
 
       {/* ── About ───────────────────────────────────────────────────────── */}
       {company.about_company && (
-        <SectionCard title={`About ${company.name}`} icon={HiOutlineIdentification}>
+        <SectionCard title={t("about", { company: company.name })} icon={HiOutlineIdentification}>
           <p className="text-sm md:text-base text-gray-600 whitespace-pre-line leading-relaxed">
             {company.about_company}
           </p>
@@ -256,12 +262,12 @@ const CompanyProfile = ({
       {/* ── Open roles ──────────────────────────────────────────────────── */}
       <div id="open-roles">
         <SectionCard
-          title="Open roles"
+          title={t("openRoles")}
           icon={HiOutlineBriefcase}
           action={
             jobs.length > 0 ? (
               <span className="text-xs font-semibold text-gray-500 tabular-nums">
-                {jobsTotal} open
+                {t("openCount", { count: jobsTotal })}
               </span>
             ) : undefined
           }
@@ -274,7 +280,7 @@ const CompanyProfile = ({
             </div>
           ) : jobs.length === 0 ? (
             <p className="text-sm text-gray-500">
-              {company.name} has no open roles right now.
+              {t("noRoles", { company: company.name })}
             </p>
           ) : (
             <ul className="divide-y divide-gray-100 -my-2">
@@ -295,12 +301,23 @@ const CompanyProfile = ({
                         {job.location && <span>{job.location}</span>}
                         {job.job_type && (
                           <span>
-                            {fieldLabel(JOB_TYPE_LABELS, job.job_type) ??
-                              job.job_type}
+                            {localizedFieldLabel(
+                              tJobFields,
+                              "jobType",
+                              job.job_type,
+                            )}
                           </span>
                         )}
                         {job.createdAt && (
-                          <span>Posted {formatDate(job.createdAt)}</span>
+                          <span>
+                            {t("posted", {
+                              date:
+                                localizedDay(
+                                  format.dateTime,
+                                  job.createdAt,
+                                ) || "-",
+                            })}
+                          </span>
                         )}
                       </div>
                     </div>
@@ -318,7 +335,7 @@ const CompanyProfile = ({
                 disabled={isLoadingMore}
                 className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl border border-gray-200 bg-white text-sm font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-60"
               >
-                {isLoadingMore ? "Loading…" : "Show more roles"}
+                {isLoadingMore ? t("loading") : t("showMore")}
               </button>
             </div>
           )}
@@ -326,22 +343,24 @@ const CompanyProfile = ({
       </div>
 
       {/* ── Overview ────────────────────────────────────────────────────── */}
-      <SectionCard title="Overview" icon={HiOutlineBuildingOffice2}>
+      <SectionCard title={t("overview")} icon={HiOutlineBuildingOffice2}>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
           <Detail
             icon={HiOutlineBuildingOffice2}
-            label="Industry"
+            label={tFields("industry")}
             value={industry}
           />
           <Detail
             icon={HiOutlineUserGroup}
-            label="Company size"
-            value={company.size ? `${company.size} employees` : undefined}
+            label={tFields("companySize")}
+            value={
+              company.size ? t("employees", { size: company.size }) : undefined
+            }
           />
-          <Detail icon={HiOutlineMapPin} label="Location" value={location} />
+          <Detail icon={HiOutlineMapPin} label={t("location")} value={location} />
           <Detail
             icon={HiOutlineGlobeAlt}
-            label="Website"
+            label={t("website")}
             value={
               website ? (
                 <a
@@ -357,7 +376,7 @@ const CompanyProfile = ({
           />
           <Detail
             icon={HiOutlineEnvelope}
-            label="Contact"
+            label={t("contact")}
             value={
               company.email ? (
                 <a
@@ -371,8 +390,8 @@ const CompanyProfile = ({
           />
           <Detail
             icon={HiOutlineCalendarDays}
-            label="On Vetriconn since"
-            value={formatDate(company.createdAt)}
+            label={t("since")}
+            value={localizedDay(format.dateTime, company.createdAt) || "-"}
           />
         </div>
       </SectionCard>

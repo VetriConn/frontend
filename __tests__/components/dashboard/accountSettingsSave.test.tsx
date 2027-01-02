@@ -8,13 +8,19 @@
  * it is not sent, so sending one key is what keeps consent untouched.
  */
 import React from "react";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { screen, fireEvent, waitFor } from "@testing-library/react";
+import { renderWithIntl } from "@/test-utils/renderWithIntl";
 import AccountSettings from "@/components/pages/dashboard/settings/AccountSettings";
 
 const updateUserSettings = jest.fn((settings: Record<string, unknown>) => {
   void settings;
   return Promise.resolve({ message: "Settings updated" });
 });
+
+// The language section on the page redraws through the router.
+jest.mock("next/navigation", () => ({
+  useRouter: () => ({ refresh: jest.fn() }),
+}));
 
 jest.mock("@/lib/api", () => ({
   changePassword: jest.fn(),
@@ -91,7 +97,7 @@ describe("AccountSettings saves only what changed", () => {
   beforeEach(() => updateUserSettings.mockClear());
 
   it("shows marketing consent as the profile reports it", () => {
-    render(<AccountSettings />);
+    renderWithIntl(<AccountSettings />);
     expect(screen.getByRole("switch", { name: "Marketing email" })).toHaveAttribute(
       "aria-checked",
       "true",
@@ -99,7 +105,7 @@ describe("AccountSettings saves only what changed", () => {
   });
 
   it("sends only the toggled key, never promotionalEmails", async () => {
-    render(<AccountSettings />);
+    renderWithIntl(<AccountSettings />);
     fireEvent.click(screen.getByRole("switch", { name: "Community updates" }));
 
     await waitFor(() => expect(updateUserSettings).toHaveBeenCalledTimes(1));
@@ -108,7 +114,7 @@ describe("AccountSettings saves only what changed", () => {
   });
 
   it("sends promotionalEmails only when that toggle is used", async () => {
-    render(<AccountSettings />);
+    renderWithIntl(<AccountSettings />);
     fireEvent.click(screen.getByRole("switch", { name: "Marketing email" }));
 
     await waitFor(() => expect(updateUserSettings).toHaveBeenCalledTimes(1));

@@ -17,6 +17,7 @@
 import { ReactNode } from "react";
 import clsx from "clsx";
 import Link from "next/link";
+import { useTranslations } from "next-intl";
 import {
   HiOutlineArrowLeft,
   HiOutlineChevronLeft,
@@ -362,7 +363,7 @@ const STAT_VALUE_TEXT: Record<StatTone, string> = {
 };
 
 /**
- * The summary card that heads every admin list page — the ONE implementation.
+ * The summary card that heads every admin list page, the ONE implementation.
  * (It used to be re-written locally in five components, each drifting a
  * little; the variants folded back in as optional props.)
  */
@@ -444,6 +445,7 @@ export const AdminPagination = ({
   pagination?: AdminPaginationMeta | null;
   onPage: (page: number) => void;
 }) => {
+  const t = useTranslations("Admin.moderation.table");
   if (!pagination || pagination.totalPages <= 1) return null;
   const { currentPage, totalPages, totalItems } = pagination;
   const hasPrev = pagination.hasPrev ?? currentPage > 1;
@@ -451,7 +453,11 @@ export const AdminPagination = ({
   return (
     <div className="flex items-center justify-between gap-4 px-5 md:px-6 py-3 border-t border-gray-100">
       <p className="text-xs text-gray-500 tabular-nums">
-        Page {currentPage} of {totalPages} · {totalItems} total
+        {t("page", {
+          page: String(currentPage),
+          pages: String(totalPages),
+          total: String(totalItems),
+        })}
       </p>
       <div className="flex items-center gap-2">
         <button
@@ -460,14 +466,14 @@ export const AdminPagination = ({
           className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-gray-200 bg-white text-xs font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed"
         >
           <HiOutlineChevronLeft className="w-4 h-4" />
-          Prev
+          {t("previous")}
         </button>
         <button
           onClick={() => onPage(currentPage + 1)}
           disabled={!hasNext}
           className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-gray-200 bg-white text-xs font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed"
         >
-          Next
+          {t("next")}
           <HiOutlineChevronRight className="w-4 h-4" />
         </button>
       </div>
@@ -484,16 +490,18 @@ export const AdminLoadError = ({
   what,
   onRetry,
 }: {
-  /** e.g. "reports" */
+  /** The translated noun with its article, e.g. "reports". */
   what: string;
   onRetry?: () => void;
-}) => (
+}) => {
+  const t = useTranslations("Admin.moderation.table");
+  return (
   <div className="px-6 py-14 text-center">
     <p className="text-sm font-semibold text-gray-900 mb-1">
-      Couldn&apos;t load {what}
+      {t("loadError", { what })}
     </p>
     <p className="text-sm text-gray-500 mb-4">
-      You may not have access to this queue, or the request failed.
+      {t("loadErrorBody")}
     </p>
     {onRetry && (
       <button
@@ -501,11 +509,12 @@ export const AdminLoadError = ({
         onClick={onRetry}
         className="inline-flex items-center px-4 py-2 min-h-[44px] rounded-lg border border-gray-200 bg-white text-sm font-semibold text-gray-700 hover:bg-gray-50"
       >
-        Try again
+        {t("retry")}
       </button>
     )}
   </div>
-);
+  );
+};
 
 // ─── Detail routes ───────────────────────────────────────────────────────────
 
@@ -575,14 +584,17 @@ export const AdminNotFound = ({
  * The same card as AdminNotFound, for the same reason: nothing here can be
  * retried, so the only useful offer is the way back.
  */
-export const AdminAccessDenied = () => (
-  <AdminNotFound
-    title="You do not have access to this screen"
-    description="Your admin role does not include it. A super admin can change your role if you need it."
-    backHref="/admin"
-    backLabel="Back to dashboard"
-  />
-);
+export const AdminAccessDenied = () => {
+  const t = useTranslations("Admin.moderation.table");
+  return (
+    <AdminNotFound
+      title={t("deniedTitle")}
+      description={t("deniedBody")}
+      backHref="/admin"
+      backLabel={t("backToDashboard")}
+    />
+  );
+};
 
 /**
  * A record's title in a table cell, held to two lines.

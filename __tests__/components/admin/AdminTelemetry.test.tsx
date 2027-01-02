@@ -11,7 +11,8 @@
  * is for; the browser pass covers the paths a reader can actually click.
  */
 
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
+import { renderWithIntl as render } from "@/test-utils/renderWithIntl";
 import userEvent from "@testing-library/user-event";
 import { SWRConfig } from "swr";
 import React from "react";

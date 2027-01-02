@@ -1,4 +1,5 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
+import { renderWithIntl } from "@/test-utils/renderWithIntl";
 import userEvent from "@testing-library/user-event";
 import CreateJobPosting from "@/components/pages/dashboard/postings/CreateJobPosting";
 import { useMyCompanies } from "@/hooks/useCompanies";
@@ -123,7 +124,7 @@ const RICH_JOB = {
 describe("job builder company gate", () => {
   it("waits for the company answer instead of guessing at it", () => {
     mockCompanies.mockReturnValue(companiesState({ isLoading: true }));
-    render(<CreateJobPosting />);
+    renderWithIntl(<CreateJobPosting />);
 
     // Neither mode is committed to while the list is in flight — showing the
     // six-step builder here is what produces the snap-to-two a moment later.
@@ -134,7 +135,7 @@ describe("job builder company gate", () => {
 
   it("puts an account with no company into quick post, and says why", () => {
     mockCompanies.mockReturnValue(companiesState());
-    render(<CreateJobPosting />);
+    renderWithIntl(<CreateJobPosting />);
 
     expect(screen.getByText("Essentials")).toBeInTheDocument();
     expect(screen.queryByText("Screening & Hiring")).not.toBeInTheDocument();
@@ -151,7 +152,7 @@ describe("job builder company gate", () => {
   it("refuses the switch even when it is asked for from elsewhere", async () => {
     const user = userEvent.setup();
     mockCompanies.mockReturnValue(companiesState());
-    render(<CreateJobPosting />);
+    renderWithIntl(<CreateJobPosting />);
 
     // The toggle is hidden below the sm breakpoint, so the guard has to live
     // in switchMode rather than only on the button.
@@ -166,7 +167,7 @@ describe("job builder company gate", () => {
         pendingCompany: NORTHLINE as unknown as CompaniesResult["pendingCompany"],
       }),
     );
-    render(<CreateJobPosting />);
+    renderWithIntl(<CreateJobPosting />);
 
     expect(screen.getByText(/northline logistics is under review/i)).toBeInTheDocument();
     expect(screen.queryByText(/no company on your account yet/i)).not.toBeInTheDocument();
@@ -179,7 +180,7 @@ describe("job builder company gate", () => {
     mockCompanies.mockReturnValue(
       companiesState({ companies: [NORTHLINE], approvedCompanies: [NORTHLINE] }),
     );
-    render(<CreateJobPosting />);
+    renderWithIntl(<CreateJobPosting />);
 
     expect(screen.getByText("Screening & Hiring")).toBeInTheDocument();
 
@@ -193,7 +194,7 @@ describe("job builder company gate", () => {
     mockCompanies.mockReturnValue(
       companiesState({ companies: [NORTHLINE], approvedCompanies: [NORTHLINE] }),
     );
-    render(<CreateJobPosting />);
+    renderWithIntl(<CreateJobPosting />);
 
     await user.click(postAs());
 
@@ -205,7 +206,7 @@ describe("job builder company gate", () => {
     query = new URLSearchParams("draftId=j1");
     api.getMyPosting.mockResolvedValue(RICH_JOB);
     mockCompanies.mockReturnValue(companiesState());
-    render(<CreateJobPosting />);
+    renderWithIntl(<CreateJobPosting />);
 
     await waitFor(() =>
       expect(screen.getByDisplayValue("Warehouse Supervisor")).toBeInTheDocument(),
@@ -231,7 +232,7 @@ describe("job builder company gate", () => {
     query = new URLSearchParams("draftId=j1");
     api.getMyPosting.mockResolvedValue(RICH_JOB);
     mockCompanies.mockReturnValue(companiesState());
-    render(<CreateJobPosting />);
+    renderWithIntl(<CreateJobPosting />);
 
     await waitFor(() =>
       expect(screen.getByDisplayValue("Warehouse Supervisor")).toBeInTheDocument(),
@@ -292,7 +293,7 @@ describe("job builder company gate", () => {
     it("opens quick post on the company, with the same ownership note", async () => {
       const user = userEvent.setup();
       withCompany();
-      render(<CreateJobPosting />);
+      renderWithIntl(<CreateJobPosting />);
 
       // The full builder, as it always was.
       expect(postAs()).toHaveTextContent("Northline Logistics");
@@ -308,7 +309,7 @@ describe("job builder company gate", () => {
 
     it("defaults to the company when quick post is the way in", () => {
       withCompany();
-      render(<CreateJobPosting variant="lite" />);
+      renderWithIntl(<CreateJobPosting variant="lite" />);
 
       expect(screen.getByText("Essentials")).toBeInTheDocument();
       expect(postAs()).toHaveTextContent("Northline Logistics");
@@ -318,7 +319,7 @@ describe("job builder company gate", () => {
     it("still lets quick post be a personal posting, and says so", async () => {
       const user = userEvent.setup();
       withCompany();
-      render(<CreateJobPosting />);
+      renderWithIntl(<CreateJobPosting />);
       await openQuickPost(user);
 
       await user.click(postAs());
@@ -338,7 +339,7 @@ describe("job builder company gate", () => {
     it("files a quick post under the company unless told otherwise", async () => {
       const user = userEvent.setup();
       withCompany();
-      render(<CreateJobPosting />);
+      renderWithIntl(<CreateJobPosting />);
       await openQuickPost(user);
 
       await user.type(screen.getByLabelText(/job title/i), "Shuttle Driver");
@@ -354,7 +355,7 @@ describe("job builder company gate", () => {
     it("files it under the person only when they chose that", async () => {
       const user = userEvent.setup();
       withCompany();
-      render(<CreateJobPosting />);
+      renderWithIntl(<CreateJobPosting />);
       await openQuickPost(user);
 
       await pickPostAs(user, "Dana Whitfield (individual)");
@@ -368,7 +369,7 @@ describe("job builder company gate", () => {
     it("does not carry a personal pick through the full builder", async () => {
       const user = userEvent.setup();
       withCompany();
-      render(<CreateJobPosting />);
+      renderWithIntl(<CreateJobPosting />);
       await openQuickPost(user);
       await pickPostAs(user, "Dana Whitfield (individual)");
 

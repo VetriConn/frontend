@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import { useTranslations } from "next-intl";
 import { FormField } from "@/components/ui/FormField";
 import { WorkExperience } from "@/types/api";
 
@@ -21,6 +22,7 @@ export const AddExperienceForm: React.FC<AddExperienceFormProps> = ({
   initialData,
   onDataChange,
 }) => {
+  const t = useTranslations("App.profile.experienceForm");
   const [formData, setFormData] = useState<WorkExperience>(
     initialData || EMPTY_EXPERIENCE,
   );
@@ -28,10 +30,10 @@ export const AddExperienceForm: React.FC<AddExperienceFormProps> = ({
   const [isCurrentRole, setIsCurrentRole] = useState(!initialData?.end_date);
 
   const validate = (field: string, value: string): string | undefined => {
-    if (field === "position" && !value.trim()) return "Job title is required";
-    if (field === "company" && !value.trim()) return "Company name is required";
+    if (field === "position" && !value.trim()) return t("jobTitleRequired");
+    if (field === "company" && !value.trim()) return t("companyRequired");
     if (field === "start_date" && !value.trim())
-      return "Start date is required";
+      return t("startDateRequired");
     return undefined;
   };
 
@@ -58,9 +60,9 @@ export const AddExperienceForm: React.FC<AddExperienceFormProps> = ({
   return (
     <div className="space-y-4 md:space-y-6">
       <FormField
-        label="Job Title"
+        label={t("jobTitle")}
         name="position"
-        placeholder="e.g. Operations Manager"
+        placeholder={t("jobTitlePlaceholder")}
         value={formData.position}
         onChange={(v) => handleChange("position", v)}
         error={errors.position}
@@ -68,9 +70,9 @@ export const AddExperienceForm: React.FC<AddExperienceFormProps> = ({
       />
 
       <FormField
-        label="Company"
+        label={t("company")}
         name="company"
-        placeholder="e.g. Canadian Armed Forces"
+        placeholder={t("companyPlaceholder")}
         value={formData.company}
         onChange={(v) => handleChange("company", v)}
         error={errors.company}
@@ -83,7 +85,7 @@ export const AddExperienceForm: React.FC<AddExperienceFormProps> = ({
             htmlFor="start_date"
             className="block text-sm text-text-muted mb-1.5 md:mb-2 font-medium"
           >
-            Start Date <span className="text-red-500 ml-1">*</span>
+            {t("startDate")} <span className="text-red-500 ml-1">*</span>
           </label>
           <input
             id="start_date"
@@ -111,7 +113,7 @@ export const AddExperienceForm: React.FC<AddExperienceFormProps> = ({
             htmlFor="end_date"
             className="block text-sm text-text-muted mb-1.5 md:mb-2 font-medium"
           >
-            End Date
+            {t("endDate")}
           </label>
           <input
             id="end_date"
@@ -140,7 +142,7 @@ export const AddExperienceForm: React.FC<AddExperienceFormProps> = ({
           onChange={handleCurrentRoleToggle}
           className="w-4 h-4 rounded border-gray-300 text-red-600 focus:ring-red-500 accent-primary"
         />
-        I currently work here
+        {t("current")}
       </label>
 
       <div className="flex flex-col gap-1">
@@ -148,13 +150,13 @@ export const AddExperienceForm: React.FC<AddExperienceFormProps> = ({
           htmlFor="description"
           className="block text-sm text-text-muted mb-1.5 md:mb-2 font-medium"
         >
-          Description{" "}
-          <span className="text-gray-400 font-normal ml-1">(optional)</span>
+          {t("description")}{" "}
+          <span className="text-gray-400 font-normal ml-1">{t("optional")}</span>
         </label>
         <textarea
           id="description"
           rows={4}
-          placeholder="Describe your responsibilities, accomplishments, etc."
+          placeholder={t("descriptionPlaceholder")}
           value={formData.description || ""}
           onChange={(e) => handleChange("description", e.target.value)}
           className="block w-full px-3 py-2 md:px-4 md:py-3 border border-gray-300 rounded-lg text-sm md:text-base outline-none transition-colors focus:border-gray-500 focus:ring-2 focus:ring-gray-300/60 bg-white resize-none"

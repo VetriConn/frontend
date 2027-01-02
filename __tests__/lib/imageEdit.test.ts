@@ -12,6 +12,10 @@
  * everything it decides that is not a straight ctx call is asserted here.
  */
 
+import { createElement } from "react";
+import { fireEvent, renderWithIntl, screen } from "@/test-utils/renderWithIntl";
+import { ImageUploadDialog } from "@/components/ui/ImageUploadDialog";
+import en from "@/messages/en";
 import * as fc from "fast-check";
 import {
   ACCEPTED_IMAGE_TYPES,
@@ -20,11 +24,9 @@ import {
   buildFilterCss,
   clampPan,
   computeDrawGeometry,
-  imageRejectionMessage,
   validateImageFile,
   type ImageFilterPreset,
   type ImageOutputSize,
-  type ImageRejection,
 } from "@/lib/image/imageEdit";
 import {
   MAX_COMPANY_BANNER_BYTES,
@@ -149,30 +151,53 @@ describe("validateImageFile", () => {
   });
 });
 
-describe("imageRejectionMessage", () => {
-  const EVERY_REJECTION: ImageRejection[] = [
-    "too-large",
-    "unsupported-type",
-    "empty",
-  ];
+/** What the upload dialog says about a file it will not take. */
+describe("the rejection wording in the upload dialog", () => {
+  // The dialog asks a canvas what it can do, and jsdom has none.
+  beforeEach(() => {
+    jest.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
+  });
+  afterEach(() => jest.restoreAllMocks());
+
+  const refusalFor = (file: File, maxBytes: number): string => {
+    const { unmount } = renderWithIntl(
+      createElement(ImageUploadDialog, {
+        isOpen: true,
+        onClose: () => {},
+        title: "Photo",
+        headline: "Photo",
+        description: "Photo",
+        output: { width: 400, height: 400 },
+        mask: "circle",
+        maxBytes,
+        onSubmit: async () => {},
+      }),
+    );
+    const input = document.querySelector<HTMLInputElement>('input[type="file"]');
+    if (!input) throw new Error("no file input");
+    fireEvent.change(input, { target: { files: [file] } });
+    const message = screen.getByRole("alert").textContent ?? "";
+    unmount();
+    return message;
+  };
 
   it("should name the ceiling this caller actually enforces", () => {
     // The three real caps are 3MB, 5MB and 8MB, so a message that named one
     // shared number would be lying to two of the three call sites.
-    expect(imageRejectionMessage("too-large", MAX_COMPANY_LOGO_BYTES)).toContain(
-      "3 MB",
-    );
-    expect(
-      imageRejectionMessage("too-large", MAX_PROFILE_PHOTO_BYTES),
-    ).toContain("5 MB");
-    expect(
-      imageRejectionMessage("too-large", MAX_COMPANY_BANNER_BYTES),
-    ).toContain("8 MB");
+    for (const [maxBytes, ceiling] of [
+      [MAX_COMPANY_LOGO_BYTES, "3 MB"],
+      [MAX_PROFILE_PHOTO_BYTES, "5 MB"],
+      [MAX_COMPANY_BANNER_BYTES, "8 MB"],
+    ] as const) {
+      expect(
+        refusalFor(imageFile(maxBytes + 1, "image/png"), maxBytes),
+      ).toContain(ceiling);
+    }
   });
 
   it("should name the formats that would work instead", () => {
-    const message = imageRejectionMessage(
-      "unsupported-type",
+    const message = refusalFor(
+      imageFile(10, "image/gif"),
       MAX_PROFILE_PHOTO_BYTES,
     );
     expect(message).toContain("JPG");
@@ -180,22 +205,18 @@ describe("imageRejectionMessage", () => {
     expect(message).toContain("WebP");
   });
 
-  it("should have real wording for every rejection", () => {
-    for (const rejection of EVERY_REJECTION) {
-      const message = imageRejectionMessage(rejection, MAX_PROFILE_PHOTO_BYTES);
-      expect(message.length).toBeGreaterThan(20);
-      expect(message.endsWith(".")).toBe(true);
-    }
+  it("should say an empty file is empty", () => {
+    expect(
+      refusalFor(imageFile(0, "image/png"), MAX_PROFILE_PHOTO_BYTES),
+    ).toBe(en.App.profile.imageErrors.empty);
   });
 
-  it("should never put a dash where a full stop belongs", () => {
-    // House rule: no em or en dashes in anything the user reads. This is the
-    // only place the rejection wording is written, so this is the only place
-    // it can slip in.
-    for (const rejection of EVERY_REJECTION) {
-      expect(
-        imageRejectionMessage(rejection, MAX_COMPANY_BANNER_BYTES),
-      ).not.toMatch(/[—–]/);
+  it("should have real wording for every error, with no dash in it", () => {
+    // House rule: no em or en dashes in anything the user reads.
+    for (const message of Object.values(en.App.profile.imageErrors)) {
+      expect(message.length).toBeGreaterThan(20);
+      expect(message.endsWith(".")).toBe(true);
+      expect(message).not.toMatch(/[\u2013\u2014]/);
     }
   });
 });

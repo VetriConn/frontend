@@ -2,6 +2,7 @@
 
 import { createPortal } from "react-dom";
 import clsx from "clsx";
+import { useTranslations } from "next-intl";
 import { HiOutlineXMark } from "react-icons/hi2";
 import { useModalFocus } from "@/hooks/useModalFocus";
 
@@ -25,6 +26,7 @@ const DetailDrawer = ({
   // moves in on open, Tab can't reach the fully-tabbable table behind the
   // aria-modal panel, and the row that opened the drawer regains focus after.
   const panelRef = useModalFocus(open, onClose);
+  const t = useTranslations("Admin.people");
 
   if (typeof document === "undefined") return null;
 
@@ -59,7 +61,7 @@ const DetailDrawer = ({
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close"
+            aria-label={t("close")}
             className="p-2 -mr-2 rounded-lg text-gray-500 hover:bg-gray-100 shrink-0"
           >
             <HiOutlineXMark className="w-6 h-6" />

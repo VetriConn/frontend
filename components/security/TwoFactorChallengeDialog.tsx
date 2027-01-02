@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
+import { errorSentence } from "@/lib/api/client";
 import {
   HiOutlineShieldCheck,
   HiOutlineXMark,
@@ -101,7 +102,7 @@ const TwoFactorChallengeDialog = ({
       }
       onVerified();
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("twoFactorFailed"));
+      setError(errorSentence(err, t("twoFactorFailed")));
     } finally {
       setBusy(false);
     }

@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { SelectField, LocationFields } from "@/components/ui/formKit";
 import {
   StepHeading,
@@ -7,16 +8,17 @@ import {
   PayFields,
   JobBriefField,
   ResponsibilitiesField,
+  useJobOptions,
   type StepProps,
 } from "./stepKit";
-import { JOB_CATEGORIES, JOB_TYPES, WORK_ARRANGEMENTS } from "../jobForm";
 
 export function StepEssentials({ formData, errors, onChange }: StepProps) {
+  const t = useTranslations("App.postings.essentials");
+  const tFields = useTranslations("App.postings.fields");
+  const options = useJobOptions();
   return (
     <div>
-      <StepHeading title="The essentials">
-        Just the basics to get your job live. You can always edit it later.
-      </StepHeading>
+      <StepHeading title={t("heading")}>{t("intro")}</StepHeading>
 
       <div className="space-y-5">
         {/* Title */}
@@ -30,32 +32,32 @@ export function StepEssentials({ formData, errors, onChange }: StepProps) {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6">
           <SelectField
             id="job_category"
-            label="Category"
+            label={tFields("category")}
             value={formData.job_category}
             onChange={(v) => onChange("job_category", v)}
-            options={JOB_CATEGORIES}
-            placeholder="Select a category"
+            options={options.categories}
+            placeholder={tFields("categoryPlaceholder")}
             required
             error={errors.job_category}
           />
           <SelectField
             id="job_type"
-            label="Job Type"
+            label={tFields("jobType")}
             value={formData.job_type}
             onChange={(v) => onChange("job_type", v)}
-            options={JOB_TYPES}
-            placeholder="Select type"
+            options={options.jobTypes}
+            placeholder={tFields("jobTypePlaceholder")}
           />
         </div>
 
         {/* Work Arrangement */}
         <SelectField
           id="work_arrangement"
-          label="Work Arrangement"
+          label={tFields("workArrangement")}
           value={formData.work_arrangement}
           onChange={(v) => onChange("work_arrangement", v)}
-          options={WORK_ARRANGEMENTS}
-          placeholder="Select work arrangement"
+          options={options.workArrangements}
+          placeholder={tFields("workArrangementPlaceholder")}
         />
 
         {/* Country → Province/State → City */}
@@ -74,8 +76,8 @@ export function StepEssentials({ formData, errors, onChange }: StepProps) {
           formData={formData}
           errors={errors}
           onChange={onChange}
-          minLabel="Salary (min)"
-          maxLabel="Salary (max)"
+          minLabel={tFields("salaryMin")}
+          maxLabel={tFields("salaryMax")}
           markRequired
         />
 

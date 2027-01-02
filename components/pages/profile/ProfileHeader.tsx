@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { useTranslations } from "next-intl";
 import { HiOutlineMapPin } from "react-icons/hi2";
 import {
   HiOutlinePencilSquare,
@@ -45,6 +46,8 @@ export const ProfileHeader: React.FC<ProfileHeaderProps> = ({
   onPreview,
   onChangePhoto,
 }) => {
+  const t = useTranslations("App.profile.header");
+
   // Color-coded badge based on completion
   const badgeColor =
     completionPercentage === 100
@@ -64,10 +67,10 @@ export const ProfileHeader: React.FC<ProfileHeaderProps> = ({
       {/* Page Title Section */}
       <div>
         <h1 className="text-xl md:text-3xl font-bold text-gray-900 mb-1">
-          My Profile
+          {t("heading")}
         </h1>
         <p className="text-gray-500 text-sm md:text-base">
-          Review and update your professional information
+          {t("subheading")}
         </p>
       </div>
 
@@ -80,7 +83,7 @@ export const ProfileHeader: React.FC<ProfileHeaderProps> = ({
               type="button"
               onClick={onChangePhoto}
               className="group relative w-20 h-20 md:w-24 md:h-24 rounded-full overflow-hidden cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
-              aria-label="Change profile photo"
+              aria-label={t("changePhoto")}
             >
               <Avatar
                 src={avatar}
@@ -114,8 +117,8 @@ export const ProfileHeader: React.FC<ProfileHeaderProps> = ({
                 />
                 <span className="text-sm font-medium">
                   {completionPercentage === 100
-                    ? "Profile complete"
-                    : `Profile ${completionPercentage}% complete`}
+                    ? t("complete")
+                    : t("percentComplete", { percent: completionPercentage })}
                 </span>
               </div>
             </div>
@@ -149,7 +152,7 @@ export const ProfileHeader: React.FC<ProfileHeaderProps> = ({
               </p>
             ) : (
               <p className="text-xs md:text-sm text-gray-400 italic mb-4">
-                No bio yet - tell employers about yourself.
+                {t("noBio")}
               </p>
             )}
 
@@ -158,19 +161,19 @@ export const ProfileHeader: React.FC<ProfileHeaderProps> = ({
               <button
                 onClick={onEditProfile}
                 className="inline-flex items-center justify-center gap-2 px-4 py-2 md:px-5 md:py-2.5 min-h-[44px] bg-white border border-gray-300 rounded-full text-sm md:text-base font-medium text-gray-700 hover:bg-gray-50 hover:border-gray-400 transition-colors cursor-pointer"
-                aria-label="Edit profile"
+                aria-label={t("editProfileAria")}
               >
                 <HiOutlinePencilSquare className="w-4 h-4 md:w-5 md:h-5" />
-                Edit profile
+                {t("editProfile")}
               </button>
               {onPreview && (
                 <button
                   onClick={onPreview}
                   className="inline-flex items-center justify-center gap-2 px-4 py-2 md:px-5 md:py-2.5 min-h-[44px] bg-white border border-gray-300 rounded-full text-sm md:text-base font-medium text-gray-700 hover:bg-gray-50 hover:border-gray-400 transition-colors cursor-pointer"
-                  aria-label="Preview profile as employer"
+                  aria-label={t("previewAria")}
                 >
                   <HiOutlineEye className="w-4 h-4 md:w-5 md:h-5" />
-                  Preview
+                  {t("preview")}
                 </button>
               )}
             </div>

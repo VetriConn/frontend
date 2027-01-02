@@ -11,6 +11,7 @@ import {
   HiOutlinePencilSquare,
   HiOutlineTrash,
 } from "react-icons/hi2";
+import { useFormatter, useTranslations } from "next-intl";
 import { EditDialog } from "@/components/ui/EditDialog";
 import { useImageEditor } from "@/hooks/useImageEditor";
 import { useCameraCapture } from "@/hooks/useCameraCapture";
@@ -81,20 +82,16 @@ interface ImageUploadDialogProps {
 type Mode = "view" | "choose" | "camera" | "edit";
 type Tab = "crop" | "filter" | "adjust";
 
-const FILTERS: { value: ImageFilterPreset; label: string }[] = [
-  { value: "none", label: "Original" },
-  { value: "grayscale", label: "B&W" },
-  { value: "sepia", label: "Sepia" },
-  { value: "warm", label: "Warm" },
-  { value: "cool", label: "Cool" },
-  { value: "high-contrast", label: "Vivid" },
-];
+const FILTERS = [
+  { value: "none", label: "original" },
+  { value: "grayscale", label: "blackAndWhite" },
+  { value: "sepia", label: "sepia" },
+  { value: "warm", label: "warm" },
+  { value: "cool", label: "cool" },
+  { value: "high-contrast", label: "vivid" },
+] as const satisfies readonly { value: ImageFilterPreset; label: string }[];
 
-const SLIDERS = [
-  { key: "brightness", label: "Brightness" },
-  { key: "contrast", label: "Contrast" },
-  { key: "saturation", label: "Saturation" },
-] as const;
+const SLIDERS = ["brightness", "contrast", "saturation"] as const;
 
 const PILL =
   "inline-flex items-center justify-center gap-2 min-h-[44px] px-5 rounded-full text-sm font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed";
@@ -164,6 +161,10 @@ export function ImageUploadDialog({
   onSubmit,
   onRemove,
 }: ImageUploadDialogProps): React.ReactElement | null {
+  const t = useTranslations("App.profile.imageUpload");
+  const tErrors = useTranslations("App.profile.imageErrors");
+  const tCamera = useTranslations("App.profile.camera");
+  const format = useFormatter();
   // Destructured at the call site, which is the house pattern and also what
   // keeps the React Compiler happy: both hooks return an object carrying a
   // ref, and reading a member off one during render reads as touching a ref.
@@ -203,6 +204,7 @@ export function ImageUploadDialog({
   const [mode, setMode] = useState<Mode>(currentImageUrl ? "view" : "choose");
   const [tab, setTab] = useState<Tab>("crop");
   const [isRemoving, setIsRemoving] = useState(false);
+  // An empty string stands for "failed without a reason from the server".
   const [removeError, setRemoveError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const dragOrigin = useRef<{ x: number; y: number } | null>(null);
@@ -257,9 +259,7 @@ export function ImageUploadDialog({
       closeEverything();
     } catch (err) {
       setRemoveError(
-        err instanceof Error && err.message
-          ? err.message
-          : "That did not go through. Please try again.",
+        err instanceof Error ? err.message : "",
       );
     } finally {
       setIsRemoving(false);
@@ -307,7 +307,6 @@ export function ImageUploadDialog({
   const ratio: React.CSSProperties = {
     aspectRatio: `${output.width} / ${output.height}`,
   };
-  const shapeNoun = mask === "circle" ? "circle" : "frame";
   /** True when the source is relatively taller than the frame, so covering it
    *  pins the width and lets the height overhang. */
   const coverAlongWidth = naturalSize
@@ -316,12 +315,29 @@ export function ImageUploadDialog({
 
   const heading =
     mode === "choose"
-      ? "Update"
+      ? t("update")
       : mode === "camera"
-        ? "Use camera"
+        ? t("useCamera")
         : mode === "edit"
-          ? "Edit image"
+          ? t("editImage")
           : title;
+
+  const errorText = !editorError
+    ? null
+    : editorError.code === "server"
+      ? editorError.message
+      : editorError.code === "tooLarge"
+        ? tErrors("tooLarge", {
+            size: format.number(editorError.maxBytes / (1024 * 1024), {
+              maximumFractionDigits: 1,
+            }),
+          })
+        : tErrors(editorError.code);
+  const message =
+    errorText ??
+    (removeError !== null
+      ? removeError || t("removeFailed")
+      : cameraError && tCamera(cameraError));
 
   const currentPreview = currentImageUrl ? (
     // eslint-disable-next-line @next/next/no-img-element
@@ -340,20 +356,20 @@ export function ImageUploadDialog({
           {currentImageUrl && (
             <StackedAction
               icon={<HiOutlinePencilSquare className="h-5 w-5" />}
-              label="Edit"
+              label={t("edit")}
               onClick={() => void editExisting()}
             />
           )}
           <StackedAction
             icon={<HiOutlineCamera className="h-5 w-5" />}
-            label="Update"
+            label={t("update")}
             onClick={() => setMode("choose")}
           />
         </div>
         {onRemove && currentImageUrl && (
           <StackedAction
             icon={<HiOutlineTrash className="h-5 w-5" />}
-            label={isRemoving ? "Removing" : "Delete"}
+            label={isRemoving ? t("removing") : t("delete")}
             onClick={() => void handleRemove()}
             disabled={isRemoving}
             danger
@@ -363,7 +379,7 @@ export function ImageUploadDialog({
     ) : mode === "choose" ? (
       <>
         <button type="button" onClick={closeEverything} className={PILL_OUTLINE}>
-          Cancel
+          {t("cancel")}
         </button>
         {allowCamera && (
           <button
@@ -371,7 +387,7 @@ export function ImageUploadDialog({
             onClick={() => void openCamera()}
             className={`${PILL} border border-primary text-primary hover:bg-red-50`}
           >
-            Use camera
+            {t("useCamera")}
           </button>
         )}
         <button
@@ -379,12 +395,12 @@ export function ImageUploadDialog({
           onClick={() => fileInputRef.current?.click()}
           className={PILL_PRIMARY}
         >
-          Upload photo
+          {t("uploadPhoto")}
         </button>
       </>
     ) : mode === "camera" ? (
       <button type="button" onClick={leaveCamera} className={PILL_OUTLINE}>
-        Back
+        {t("back")}
       </button>
     ) : (
       <>
@@ -394,7 +410,7 @@ export function ImageUploadDialog({
           disabled={busy}
           className={PILL_OUTLINE}
         >
-          Cancel
+          {t("cancel")}
         </button>
         <button
           type="button"
@@ -402,7 +418,7 @@ export function ImageUploadDialog({
           disabled={busy || !previewSrc}
           className={PILL_PRIMARY}
         >
-          {busy ? "Saving" : "Save photo"}
+          {busy ? t("saving") : t("save")}
         </button>
       </>
     );
@@ -477,7 +493,7 @@ export function ImageUploadDialog({
               disabled={!cameraActive}
               className={`${PILL_PRIMARY} absolute bottom-6 left-1/2 -translate-x-1/2 shadow-lg`}
             >
-              Capture photo
+              {t("capture")}
             </button>
           </div>
         </div>
@@ -525,23 +541,21 @@ export function ImageUploadDialog({
               )}
             </div>
             <p className="mt-3 text-center text-sm text-gray-500">
-              {canPan
-                ? `Drag the photo inside the ${shapeNoun} to reposition it.`
-                : "This photo already fits exactly. Zoom in if you want to reposition it."}
+              {canPan ? t("drag", { shape: mask }) : t("fits")}
             </p>
           </div>
 
           <div>
             <div
               role="tablist"
-              aria-label="Image controls"
+              aria-label={t("controlsAria")}
               className="flex border-b border-gray-200"
             >
               {(
                 [
-                  ["crop", "Crop"],
-                  ["filter", "Filter"],
-                  ["adjust", "Adjust"],
+                  ["crop", "cropTab"],
+                  ["filter", "filterTab"],
+                  ["adjust", "adjustTab"],
                 ] as const
               ).map(([value, label]) =>
                 // Filter and Adjust are hidden where the canvas ignores
@@ -560,7 +574,7 @@ export function ImageUploadDialog({
                         : "border-transparent text-gray-500 hover:text-gray-900"
                     }`}
                   >
-                    {label}
+                    {t(label)}
                   </button>
                 ),
               )}
@@ -573,12 +587,12 @@ export function ImageUploadDialog({
                     htmlFor="image-zoom"
                     className={`${RAIL_LABEL} mb-2 block`}
                   >
-                    Zoom
+                    {t("zoom")}
                   </label>
                   <div className="flex items-center gap-2">
                     <button
                       type="button"
-                      aria-label="Zoom out"
+                      aria-label={t("zoomOut")}
                       onClick={() =>
                         setTransform({ zoom: Math.max(1, transform.zoom - 0.1) })
                       }
@@ -600,7 +614,7 @@ export function ImageUploadDialog({
                     />
                     <button
                       type="button"
-                      aria-label="Zoom in"
+                      aria-label={t("zoomIn")}
                       onClick={() =>
                         setTransform({ zoom: Math.min(3, transform.zoom + 0.1) })
                       }
@@ -614,7 +628,7 @@ export function ImageUploadDialog({
                 <div>
                   <div className="mb-2 flex items-baseline justify-between">
                     <label htmlFor="image-rotation" className={RAIL_LABEL}>
-                      Rotate
+                      {t("rotate")}
                     </label>
                     <span className={RAIL_VALUE}>{transform.rotation}&deg;</span>
                   </div>
@@ -633,7 +647,7 @@ export function ImageUploadDialog({
                 </div>
 
                 <div>
-                  <p className={`${RAIL_LABEL} mb-2`}>Flip image</p>
+                  <p className={`${RAIL_LABEL} mb-2`}>{t("flip")}</p>
                   <div className="grid grid-cols-2 gap-2">
                     <button
                       type="button"
@@ -646,7 +660,7 @@ export function ImageUploadDialog({
                       className={flipButton(transform.flipHorizontal)}
                     >
                       <HiOutlineArrowsRightLeft className="h-4 w-4" />
-                      Horizontal
+                      {t("horizontal")}
                     </button>
                     <button
                       type="button"
@@ -657,14 +671,14 @@ export function ImageUploadDialog({
                       className={flipButton(transform.flipVertical)}
                     >
                       <HiOutlineArrowsUpDown className="h-4 w-4" />
-                      Vertical
+                      {t("vertical")}
                     </button>
                   </div>
                 </div>
 
                 <button type="button" onClick={resetAll} className={RESET_BUTTON}>
                   <HiOutlineArrowPath className="h-4 w-4" aria-hidden="true" />
-                  Reset adjustments
+                  {t("reset")}
                 </button>
               </div>
             )}
@@ -702,7 +716,7 @@ export function ImageUploadDialog({
                       )}
                     </span>
                     <span className="mt-1.5 block text-xs font-medium text-gray-700">
-                      {f.label}
+                      {t(f.label)}
                     </span>
                   </button>
                 ))}
@@ -712,22 +726,22 @@ export function ImageUploadDialog({
             {tab === "adjust" && (
               <div className="space-y-5 pt-5">
                 {SLIDERS.map((s) => (
-                  <div key={s.key}>
+                  <div key={s}>
                     <div className="mb-2 flex items-baseline justify-between">
-                      <label htmlFor={`image-${s.key}`} className={RAIL_LABEL}>
-                        {s.label}
+                      <label htmlFor={`image-${s}`} className={RAIL_LABEL}>
+                        {t(s)}
                       </label>
-                      <span className={RAIL_VALUE}>{adjustments[s.key]}%</span>
+                      <span className={RAIL_VALUE}>{adjustments[s]}%</span>
                     </div>
                     <input
-                      id={`image-${s.key}`}
+                      id={`image-${s}`}
                       type="range"
                       min={50}
                       max={150}
                       step={1}
-                      value={adjustments[s.key]}
+                      value={adjustments[s]}
                       onChange={(e) =>
-                        setAdjustments({ [s.key]: Number(e.target.value) })
+                        setAdjustments({ [s]: Number(e.target.value) })
                       }
                       className={SLIDER}
                     />
@@ -738,7 +752,7 @@ export function ImageUploadDialog({
                   onClick={resetAdjustments}
                   className={RESET_BUTTON}
                 >
-                  Reset sliders
+                  {t("resetSliders")}
                 </button>
               </div>
             )}
@@ -746,9 +760,9 @@ export function ImageUploadDialog({
         </div>
       )}
 
-      {(editorError || removeError || cameraError) && (
+      {message && (
         <p className="mt-4 text-sm text-red-700" role="alert">
-          {editorError ?? removeError ?? cameraError}
+          {message}
         </p>
       )}
     </EditDialog>

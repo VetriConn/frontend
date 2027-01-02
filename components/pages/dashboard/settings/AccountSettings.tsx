@@ -2,6 +2,9 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
+import { useTranslations } from "next-intl";
+import { LanguageSetting } from "@/components/ui/LanguageSetting";
+import { errorSentence } from "@/lib/api/client";
 import { useTour } from "@/components/tour/TourProvider";
 import {
   HiOutlineKey,
@@ -36,7 +39,7 @@ import { PASSWORD_RULES } from "@/lib/validation";
 import DisableTwoFactorDialog from "@/components/security/DisableTwoFactorDialog";
 import { CustomDropdown } from "@/components/ui/CustomDropdown";
 import { FIELD_LABEL } from "@/components/ui/fieldStyles";
-import { JOB_SEEKING_STATUS_OPTIONS } from "@/components/ui/JobSeekingStatusBadge";
+import { useJobSeekingStatusOptions } from "@/components/ui/JobSeekingStatusBadge";
 import { PANEL_SURFACE } from "@/components/ui/panelStyles";
 import { SettingRow, SETTING_ROW_ICON } from "@/components/ui/SettingRow";
 
@@ -129,23 +132,27 @@ function SectionCard({
  * only the call signature survives so the call sites below read the same.
  */
 function SelectField({
+  name,
   label,
   hint,
   value,
   onChange,
   options,
 }: {
+  name: string;
   label: string;
   hint: string;
   value: string;
   onChange: (val: string) => void;
   options: { value: string; label: React.ReactNode; searchText?: string }[];
 }) {
+  const t = useTranslations("App.settings.account");
+
   return (
     <CustomDropdown
       label={label}
-      name={label.toLowerCase().replace(/\s+/g, "-")}
-      placeholder="Select..."
+      name={name}
+      placeholder={t("selectPlaceholder")}
       helperText={hint}
       value={value}
       onChange={onChange}
@@ -154,7 +161,23 @@ function SelectField({
   );
 }
 
+const WORK_TYPES = ["remote", "on-site", "hybrid", "no-preference"] as const;
+const LOCATIONS = ["within-10", "within-25", "within-50", "anywhere"] as const;
+const EXPERIENCE = ["entry", "mid", "senior", "executive"] as const;
+const VISIBILITY = ["everyone", "employers-only", "private"] as const;
+const TEXT_SIZES: { key: TextSize; previewSize: string }[] = [
+  { key: "normal", previewSize: "text-[22px]" },
+  { key: "large", previewSize: "text-[30px]" },
+  { key: "extra-large", previewSize: "text-[38px]" },
+];
+
+/** A typed confirmation is accepted with or without its accent. */
+const unaccented = (word: string) =>
+  word.normalize("NFD").replace(/\p{M}/gu, "");
+
 export default function AccountSettings() {
+  const t = useTranslations("App.settings");
+  const jobSeekingStatusOptions = useJobSeekingStatusOptions();
   // ─── Fetch user profile from DB ───────────────────────────────────────────
   const { userProfile, isLoading: profileLoading, mutateProfile } =
     useUserProfile();
@@ -232,11 +255,9 @@ export default function AccountSettings() {
       .catch((error: unknown) => {
         showToast({
           type: "error",
-          title: "Couldn't save your changes",
-          description:
-            error instanceof Error
-              ? error.message
-              : "Please try again in a moment.",
+          title: t("account.saveFailedTitle"),
+          description: errorSentence(error, t("account.saveFailedBody"),
+          ),
         });
       });
   };
@@ -277,7 +298,7 @@ export default function AccountSettings() {
 
   // Password requirements
   const passwordRequirements = PASSWORD_RULES.map((rule) => ({
-    label: rule.label,
+    key: rule.key,
     met: rule.test(newPassword),
   }));
 
@@ -324,16 +345,18 @@ export default function AccountSettings() {
     } catch (error) {
       setPasswordSaving(false);
       setPasswordError(
-        error instanceof Error
-          ? error.message
-          : "Failed to change password. Please try again.",
+        errorSentence(error, t("password.failed")),
       );
     }
   };
 
   // ─── Account Deactivation Handler ─────────────────────────────────────────
+  const confirmWord = t("deactivate.confirmWord");
+  const wordTyped =
+    unaccented(deactivateConfirmText) === unaccented(confirmWord);
+
   const handleDeactivateAccount = async () => {
-    if (deactivateConfirmText !== "DEACTIVATE" || !deactivatePassword) return;
+    if (!wordTyped || !deactivatePassword) return;
     setIsDeactivating(true);
     setDeactivateError("");
     try {
@@ -342,9 +365,7 @@ export default function AccountSettings() {
       window.location.href = "/";
     } catch (error) {
       setDeactivateError(
-        error instanceof Error
-          ? error.message
-          : "Failed to deactivate account. Please try again or contact support.",
+        errorSentence(error, t("deactivate.failed")),
       );
       setIsDeactivating(false);
     }
@@ -365,17 +386,17 @@ export default function AccountSettings() {
         {/* Page Header */}
         <div className="mb-8">
           <h1 className="font-lato text-xl md:text-3xl font-bold text-gray-900 mb-1">
-            Account settings
+            {t("account.title")}
           </h1>
           <p className="text-gray-600 text-sm leading-relaxed">
-            Manage your account preferences, security, and privacy settings.
+            {t("account.intro")}
           </p>
         </div>
 
         {/* ─── 1. Account Information (read-only) ─── */}
         <SectionCard
-          title="Account Information"
-          subtitle="Your sign-in email and profile link."
+          title={t("account.info.title")}
+          subtitle={t("account.info.subtitle")}
         >
           {profileLoading ? (
             <div className="space-y-4 animate-pulse">
@@ -390,7 +411,7 @@ export default function AccountSettings() {
                   htmlFor="settings-email"
                   className={FIELD_LABEL}
                 >
-                  Email Address
+                  {t("account.info.email")}
                 </label>
                 <input
                   id="settings-email"
@@ -400,8 +421,7 @@ export default function AccountSettings() {
                   className="form-input disabled:bg-gray-50 disabled:text-gray-600 disabled:cursor-not-allowed"
                 />
                 <p className="text-sm text-gray-500 mt-1.5">
-                  Your email is used to sign in and cannot be changed here.
-                  Contact support if you need to update it.
+                  {t("account.info.emailHelp")}
                 </p>
               </div>
 
@@ -411,7 +431,7 @@ export default function AccountSettings() {
                   href="/dashboard/profile"
                   className="inline-flex items-center gap-2 text-sm font-medium text-primary hover:text-red-700 transition-colors"
                 >
-                  Edit Public Profile
+                  {t("account.info.editProfile")}
                   <HiOutlineArrowTopRightOnSquare className="w-4 h-4" />
                 </Link>
               </div>
@@ -419,10 +439,21 @@ export default function AccountSettings() {
           )}
         </SectionCard>
 
+        <SectionCard
+          title={t("account.language.title")}
+          subtitle={t("account.language.subtitle")}
+        >
+          {/* The card's title already says "Language"; the group keeps its
+              name for screen readers. */}
+          <div className="[&_legend]:sr-only">
+            <LanguageSetting />
+          </div>
+        </SectionCard>
+
         {/* ─── 2. Password & Security ─── */}
         <SectionCard
-          title="Password & Security"
-          subtitle="Keep your account safe with a strong password and extra protection."
+          title={t("account.security.title")}
+          subtitle={t("account.security.subtitle")}
         >
           <div className="space-y-6">
             {/* Change Password */}
@@ -432,46 +463,43 @@ export default function AccountSettings() {
               </div>
               <div>
                 <h4 className="text-sm font-semibold text-gray-900 mb-1">
-                  Change Your Password
+                  {t("account.security.changeHeading")}
                 </h4>
                 <p className="text-sm text-gray-600 leading-relaxed mb-3">
-                  We recommend updating your password every few months, or if
-                  you think someone else might know it.
+                  {t("account.security.changeBody")}
                 </p>
                 <button
                   onClick={handleOpenPasswordModal}
                   className="inline-flex items-center gap-2 px-4 py-2.5 bg-white border border-gray-200 text-gray-700 font-semibold text-sm rounded-lg hover:bg-gray-50 transition-colors cursor-pointer"
                 >
-                  Change Password
+                  {t("account.security.changeButton")}
                 </button>
               </div>
             </div>
 
             {/* Two-Step Verification */}
             <div className="flex items-start justify-between gap-4">
-              <div className="flex items-start gap-3.5">
+              <div className="min-w-0 flex items-start gap-3.5">
                 <div className="w-10 h-10 rounded-full bg-red-50 flex items-center justify-center shrink-0 mt-0.5">
                   <HiOutlineShieldCheck className="w-5 h-5 text-primary" />
                 </div>
-                <div>
+                <div className="min-w-0 wrap-anywhere">
                   <h4 className="text-sm font-semibold text-gray-900 mb-1">
-                    Two-Step Verification
+                    {t("account.security.twoStepHeading")}
                     {twoFactorEnabled && (
                       <span className="ml-2 inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/70">
-                        On
+                        {t("account.security.twoStepOn")}
                       </span>
                     )}
                   </h4>
                   <p className="text-sm text-gray-600 leading-relaxed">
-                    Pair an authenticator app like 1Password or Google
-                    Authenticator. We&apos;ll ask for a 6-digit code each time
-                    you sign in.
+                    {t("account.security.twoStepBody")}
                   </p>
                 </div>
               </div>
               <div className="shrink-0 pt-1">
                 <Toggle
-                  ariaLabel="Two-step verification"
+                  ariaLabel={t("account.security.twoStepToggle")}
                   enabled={twoFactorEnabled}
                   onToggle={handleTwoFactorToggle}
                 />
@@ -482,82 +510,71 @@ export default function AccountSettings() {
 
         {/* ─── 3. Job Preferences ─── */}
         <SectionCard
-          title="Job Preferences"
-          subtitle="Help us find jobs that match what you're looking for."
+          title={t("account.jobs.title")}
+          subtitle={t("account.jobs.subtitle")}
         >
           <div className="space-y-5">
             <SelectField
-              label="Job-Seeking Status"
-              hint="Let employers know your availability. This badge is shown on your profile."
+              name="job-seeking-status"
+              label={t("account.jobs.status")}
+              hint={t("account.jobs.statusHint")}
               value={settings.jobSeekingStatus}
               onChange={(val) => update("jobSeekingStatus", val)}
-              options={JOB_SEEKING_STATUS_OPTIONS}
+              options={jobSeekingStatusOptions}
             />
 
             <SelectField
-              label="Preferred Work Type"
-              hint="Choose how you'd prefer to work."
+              name="preferred-work-type"
+              label={t("account.jobs.workType")}
+              hint={t("account.jobs.workTypeHint")}
               value={settings.preferredWorkType}
               onChange={(val) => update("preferredWorkType", val)}
-              options={[
-                { value: "remote", label: "Remote (work from home)" },
-                { value: "on-site", label: "On-site (in person)" },
-                { value: "hybrid", label: "Hybrid (mix of both)" },
-                { value: "no-preference", label: "No preference" },
-              ]}
+              options={WORK_TYPES.map((value) => ({
+                value,
+                label: t(`account.jobs.workTypes.${value}`),
+              }))}
             />
 
             <SelectField
-              label="Preferred Location"
-              hint="Where are you willing to work or travel to?"
+              name="preferred-location"
+              label={t("account.jobs.location")}
+              hint={t("account.jobs.locationHint")}
               value={settings.preferredLocation}
               onChange={(val) => update("preferredLocation", val)}
-              options={[
-                { value: "within-10", label: "Within 10 miles of my home" },
-                { value: "within-25", label: "Within 25 miles of my home" },
-                { value: "within-50", label: "Within 50 miles of my home" },
-                { value: "anywhere", label: "Anywhere / Willing to relocate" },
-              ]}
+              options={LOCATIONS.map((value) => ({
+                value,
+                label: t(`account.jobs.locations.${value}`),
+              }))}
             />
 
             <SelectField
-              label="Experience Level"
-              hint="This helps match you with appropriate positions."
+              name="experience-level"
+              label={t("account.jobs.experience")}
+              hint={t("account.jobs.experienceHint")}
               value={settings.experienceLevel}
               onChange={(val) => update("experienceLevel", val)}
-              options={[
-                { value: "entry", label: "Entry Level (0 to 2 years)" },
-                {
-                  value: "mid",
-                  label: "Mid Level (3 to 7 years)",
-                },
-                {
-                  value: "senior",
-                  label: "Senior Level (extensive experience)",
-                },
-                {
-                  value: "executive",
-                  label: "Executive / Leadership",
-                },
-              ]}
+              options={EXPERIENCE.map((value) => ({
+                value,
+                label: t(`account.jobs.experienceLevels.${value}`),
+              }))}
             />
           </div>
         </SectionCard>
 
         {/* ─── 4. Notification Preferences ─── */}
         <SectionCard
-          title="Notification Preferences"
-          subtitle="Choose which emails and alerts you'd like to receive."
+          title={t("account.notifications.title")}
+          subtitle={t("account.notifications.subtitle")}
         >
           <div className="space-y-5">
             {/* Email Notifications */}
             <SettingRow
               icon={<HiOutlineEnvelope className={SETTING_ROW_ICON} />}
-              title="Email Notifications"
-              description="Receive important updates about your account and applications."
+              title={t("account.notifications.emailTitle")}
+              description={t("account.notifications.emailBody")}
               control={
                 <Toggle
-                  ariaLabel="Email notifications"
+                  ariaLabel={t("account.notifications.emailToggle")}
                   enabled={settings.emailNotifications}
                   onToggle={() =>
                     update("emailNotifications", !settings.emailNotifications)
@@ -569,11 +586,11 @@ export default function AccountSettings() {
             {/* Job Alerts */}
             <SettingRow
               icon={<HiOutlineBriefcase className={SETTING_ROW_ICON} />}
-              title="Job Alerts"
-              description="Get notified when new jobs match your preferences."
+              title={t("account.notifications.jobAlertsTitle")}
+              description={t("account.notifications.jobAlertsBody")}
               control={
                 <Toggle
-                  ariaLabel="Job alerts"
+                  ariaLabel={t("account.notifications.jobAlertsToggle")}
                   enabled={settings.jobAlerts}
                   onToggle={() => update("jobAlerts", !settings.jobAlerts)}
                 />
@@ -583,11 +600,11 @@ export default function AccountSettings() {
             {/* Application Approved/Rejected */}
             <SettingRow
               icon={<HiOutlineClipboardDocumentCheck className={SETTING_ROW_ICON} />}
-              title="Application Approved/Rejected"
-              description="Get notified when your applications are reviewed and their status changes."
+              title={t("account.notifications.decisionsTitle")}
+              description={t("account.notifications.decisionsBody")}
               control={
                 <Toggle
-                  ariaLabel="Application decisions"
+                  ariaLabel={t("account.notifications.decisionsToggle")}
                   enabled={settings.applicationUpdates}
                   onToggle={() =>
                     update("applicationUpdates", !settings.applicationUpdates)
@@ -599,11 +616,11 @@ export default function AccountSettings() {
             {/* Your job posts */}
             <SettingRow
               icon={<HiOutlineBriefcase className={SETTING_ROW_ICON} />}
-              title="Your job posts"
-              description="Get notified when a job you posted is approved or rejected."
+              title={t("account.notifications.postsTitle")}
+              description={t("account.notifications.postsBody")}
               control={
                 <Toggle
-                  ariaLabel="Your job posts"
+                  ariaLabel={t("account.notifications.postsTitle")}
                   enabled={settings.postingUpdates}
                   onToggle={() =>
                     update("postingUpdates", !settings.postingUpdates)
@@ -615,11 +632,11 @@ export default function AccountSettings() {
             {/* New applicants */}
             <SettingRow
               icon={<HiOutlineUserGroup className={SETTING_ROW_ICON} />}
-              title="New applicants"
-              description="Get notified when someone applies to a job you posted."
+              title={t("account.notifications.applicantsTitle")}
+              description={t("account.notifications.applicantsBody")}
               control={
                 <Toggle
-                  ariaLabel="New applicants"
+                  ariaLabel={t("account.notifications.applicantsTitle")}
                   enabled={settings.newApplications}
                   onToggle={() =>
                     update("newApplications", !settings.newApplications)
@@ -631,11 +648,11 @@ export default function AccountSettings() {
             {/* Messages */}
             <SettingRow
               icon={<HiOutlineChatBubbleLeftRight className={SETTING_ROW_ICON} />}
-              title="Messages"
-              description="Get notified when you receive a new message from an employer."
+              title={t("account.notifications.messagesTitle")}
+              description={t("account.notifications.messagesBody")}
               control={
                 <Toggle
-                  ariaLabel="Messages"
+                  ariaLabel={t("account.notifications.messagesTitle")}
                   enabled={settings.messages}
                   onToggle={() => update("messages", !settings.messages)}
                 />
@@ -645,11 +662,11 @@ export default function AccountSettings() {
             {/* Community Updates */}
             <SettingRow
               icon={<HiOutlineUserGroup className={SETTING_ROW_ICON} />}
-              title="Community Updates"
-              description="Stay informed about community events and discussions."
+              title={t("account.notifications.communityTitle")}
+              description={t("account.notifications.communityBody")}
               control={
                 <Toggle
-                  ariaLabel="Community updates"
+                  ariaLabel={t("account.notifications.communityToggle")}
                   enabled={settings.communityUpdates}
                   onToggle={() =>
                     update("communityUpdates", !settings.communityUpdates)
@@ -668,11 +685,11 @@ export default function AccountSettings() {
             <SettingRow
               className="pt-6 border-t border-gray-200"
               icon={<HiOutlineEnvelope className={SETTING_ROW_ICON} />}
-              title="Marketing Email"
-              description="Occasional news about Vetriconn and hiring in Canada. Off unless you turn it on, and turning it off stops it immediately. It doesn't affect messages about your applications, postings or account."
+              title={t("account.notifications.marketingTitle")}
+              description={t("account.notifications.marketingBody")}
               control={
                 <Toggle
-                  ariaLabel="Marketing email"
+                  ariaLabel={t("account.notifications.marketingToggle")}
                   enabled={settings.promotionalEmails}
                   onToggle={() =>
                     update("promotionalEmails", !settings.promotionalEmails)
@@ -685,8 +702,8 @@ export default function AccountSettings() {
 
         {/* ─── 5. Accessibility Preferences ─── */}
         <SectionCard
-          title="Accessibility Preferences"
-          subtitle="Customize how the platform looks and feels to make it easier for you to use."
+          title={t("account.accessibility.title")}
+          subtitle={t("account.accessibility.subtitle")}
         >
           <div className="space-y-6">
             {/* Text Size */}
@@ -695,33 +712,17 @@ export default function AccountSettings() {
                 id="settings-text-size-label"
                 className="block text-sm font-semibold text-gray-900 mb-1"
               >
-                Text Size
+                {t("account.accessibility.textSize")}
               </p>
               <p className="text-sm text-gray-500 mb-4">
-                Choose a text size that&apos;s comfortable for you to read.
+                {t("account.accessibility.textSizeHint")}
               </p>
               <div
                 role="radiogroup"
                 aria-labelledby="settings-text-size-label"
                 className="grid grid-cols-3 gap-3"
               >
-                {[
-                  {
-                    key: "normal" as TextSize,
-                    label: "Normal",
-                    previewSize: "text-[22px]",
-                  },
-                  {
-                    key: "large" as TextSize,
-                    label: "Large",
-                    previewSize: "text-[30px]",
-                  },
-                  {
-                    key: "extra-large" as TextSize,
-                    label: "Extra Large",
-                    previewSize: "text-[38px]",
-                  },
-                ].map((opt) => (
+                {TEXT_SIZES.map((opt) => (
                   <button
                     key={opt.key}
                     role="radio"
@@ -743,7 +744,7 @@ export default function AccountSettings() {
                       Aa
                     </span>
                     <span className="text-sm text-gray-600 mt-1">
-                      {opt.label}
+                      {t(`account.accessibility.sizes.${opt.key}`)}
                     </span>
                   </button>
                 ))}
@@ -753,11 +754,11 @@ export default function AccountSettings() {
             {/* High Contrast */}
             <SettingRow
               icon={<HiOutlineEyeSlash className={SETTING_ROW_ICON} />}
-              title="High Contrast Mode"
-              description="Makes text easier to read by increasing the contrast between text and backgrounds."
+              title={t("account.accessibility.contrastTitle")}
+              description={t("account.accessibility.contrastBody")}
               control={
                 <Toggle
-                  ariaLabel="High contrast mode"
+                  ariaLabel={t("account.accessibility.contrastToggle")}
                   enabled={highContrast}
                   onToggle={() => setHighContrast(!highContrast)}
                 />
@@ -771,15 +772,15 @@ export default function AccountSettings() {
                 to make the product easier to use. */}
             <SettingRow
               icon={<HiOutlineMap className={SETTING_ROW_ICON} />}
-              title="Dashboard tour"
-              description="A short walkthrough of where everything is. You can watch it as many times as you like."
+              title={t("account.accessibility.tourTitle")}
+              description={t("account.accessibility.tourBody")}
               control={
                 <button
                   type="button"
                   onClick={() => startTour("settings")}
                   className="min-h-[2.75rem] rounded-lg border border-gray-300 px-4 text-sm font-medium text-gray-700 hover:bg-gray-50"
                 >
-                  Show me around
+                  {t("account.accessibility.tourButton")}
                 </button>
               }
             />
@@ -788,31 +789,21 @@ export default function AccountSettings() {
 
         {/* ─── 6. Privacy & Data ─── */}
         <SectionCard
-          title="Privacy & Data"
-          subtitle="Control who can see your profile and manage your personal data."
+          title={t("account.privacy.title")}
+          subtitle={t("account.privacy.subtitle")}
         >
           <div className="space-y-6">
             {/* Profile Visibility */}
             <SelectField
-              label="Profile Visibility"
-              hint="Choose who can see your profile information."
+              name="profile-visibility"
+              label={t("account.privacy.visibility")}
+              hint={t("account.privacy.visibilityHint")}
               value={settings.profileVisibility}
               onChange={(val) => update("profileVisibility", val)}
-              options={[
-                {
-                  value: "everyone",
-                  label: "Everyone - Anyone on the platform can see my profile",
-                },
-                {
-                  value: "employers-only",
-                  label:
-                    "Employers Only - Only verified employers can see my profile",
-                },
-                {
-                  value: "private",
-                  label: "Private - Only I can see my profile",
-                },
-              ]}
+              options={VISIBILITY.map((value) => ({
+                value,
+                label: t(`account.privacy.visibilityOptions.${value}`),
+              }))}
             />
 
             <DataExportPanel />
@@ -825,18 +816,16 @@ export default function AccountSettings() {
                 </div>
                 <div>
                   <h4 className="text-sm font-semibold text-gray-900 mb-1">
-                    Deactivate Account
+                    {t("account.privacy.deactivateHeading")}
                   </h4>
                   <p className="text-sm text-gray-600 leading-relaxed mb-3">
-                    If you no longer wish to use this platform, you can
-                    deactivate your account. Your data will be saved for 30 days
-                    in case you change your mind.
+                    {t("account.privacy.deactivateBody")}
                   </p>
                   <button
                     onClick={() => setShowDeactivateModal(true)}
                     className="inline-flex items-center gap-2 px-4 py-2.5 bg-white border border-red-200 text-red-600 font-semibold text-sm rounded-lg hover:bg-red-50 transition-colors cursor-pointer"
                   >
-                    Deactivate My Account
+                    {t("account.privacy.deactivateButton")}
                   </button>
                 </div>
               </div>
@@ -903,19 +892,20 @@ export default function AccountSettings() {
                   <div>
                     <h3 className="text-lg font-bold text-gray-900">
                       {mustChangePassword
-                        ? "Set your password"
-                        : "Change Password"}
+                        ? t("password.setTitle")
+                        : t("password.changeTitle")}
                     </h3>
                     <p className="text-sm text-gray-500">
                       {mustChangePassword
-                        ? "Your temporary password works only for this"
-                        : "Keep your account secure"}
+                        ? t("password.setSubtitle")
+                        : t("password.changeSubtitle")}
                     </p>
                   </div>
                 </div>
                 {!mustChangePassword && (
                   <button
                     onClick={handleClosePasswordModal}
+                    aria-label={t("close")}
                     className="p-2 rounded-lg text-gray-500 hover:text-gray-700 hover:bg-gray-100 transition-colors cursor-pointer"
                   >
                     <HiOutlineXMark className="w-5 h-5" />
@@ -930,10 +920,10 @@ export default function AccountSettings() {
                     <HiOutlineCheckCircle className="w-7 h-7 text-emerald-500" />
                   </div>
                   <h4 className="text-lg font-bold text-gray-900 mb-1">
-                    Password Updated
+                    {t("password.updatedTitle")}
                   </h4>
                   <p className="text-sm text-gray-600">
-                    Your password has been changed successfully.
+                    {t("password.updatedBody")}
                   </p>
                 </div>
               ) : (
@@ -954,7 +944,7 @@ export default function AccountSettings() {
                         htmlFor="settings-current-password"
                         className={FIELD_LABEL}
                       >
-                        Current Password
+                        {t("password.current")}
                       </label>
                       <div className="relative">
                         <input
@@ -962,7 +952,7 @@ export default function AccountSettings() {
                           type={showCurrentPassword ? "text" : "password"}
                           value={currentPassword}
                           onChange={(e) => setCurrentPassword(e.target.value)}
-                          placeholder="Enter your current password"
+                          placeholder={t("password.currentPlaceholder")}
                           className="form-input pr-11"
                         />
                         <button
@@ -970,7 +960,11 @@ export default function AccountSettings() {
                           onClick={() =>
                             setShowCurrentPassword(!showCurrentPassword)
                           }
-                          aria-label={showCurrentPassword ? "Hide password" : "Show password"}
+                          aria-label={
+                            showCurrentPassword
+                              ? t("hidePassword")
+                              : t("showPassword")
+                          }
                           className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-700 cursor-pointer"
                         >
                           {showCurrentPassword ? (
@@ -988,7 +982,7 @@ export default function AccountSettings() {
                         htmlFor="settings-new-password"
                         className={FIELD_LABEL}
                       >
-                        New Password
+                        {t("password.next")}
                       </label>
                       <div className="relative">
                         <input
@@ -996,13 +990,13 @@ export default function AccountSettings() {
                           type={showNewPassword ? "text" : "password"}
                           value={newPassword}
                           onChange={(e) => setNewPassword(e.target.value)}
-                          placeholder="Enter your new password"
+                          placeholder={t("password.nextPlaceholder")}
                           className="form-input pr-11"
                         />
                         <button
                           type="button"
                           onClick={() => setShowNewPassword(!showNewPassword)}
-                          aria-label={showNewPassword ? "Hide password" : "Show password"}
+                          aria-label={showNewPassword ? t("hidePassword") : t("showPassword")}
                           className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-700 cursor-pointer"
                         >
                           {showNewPassword ? (
@@ -1018,7 +1012,7 @@ export default function AccountSettings() {
                         <div className="mt-3 space-y-1.5">
                           {passwordRequirements.map((req) => (
                             <div
-                              key={req.label}
+                              key={req.key}
                               className="flex items-center gap-2"
                             >
                               <div
@@ -1047,7 +1041,7 @@ export default function AccountSettings() {
                                   req.met ? "text-emerald-600" : "text-gray-600"
                                 }`}
                               >
-                                {req.label}
+                                {t(`password.rules.${req.key}`)}
                               </span>
                             </div>
                           ))}
@@ -1061,7 +1055,7 @@ export default function AccountSettings() {
                         htmlFor="settings-confirm-password"
                         className={FIELD_LABEL}
                       >
-                        Confirm New Password
+                        {t("password.confirm")}
                       </label>
                       <div className="relative">
                         <input
@@ -1069,7 +1063,7 @@ export default function AccountSettings() {
                           type={showConfirmPassword ? "text" : "password"}
                           value={confirmPassword}
                           onChange={(e) => setConfirmPassword(e.target.value)}
-                          placeholder="Re-enter your new password"
+                          placeholder={t("password.confirmPlaceholder")}
                           className={`form-input pr-11 ${
                             confirmPassword.length > 0 && !passwordsMatch
                               ? "border-red-400 focus:border-red-400"
@@ -1081,7 +1075,7 @@ export default function AccountSettings() {
                           onClick={() =>
                             setShowConfirmPassword(!showConfirmPassword)
                           }
-                          aria-label={showConfirmPassword ? "Hide password" : "Show password"}
+                          aria-label={showConfirmPassword ? t("hidePassword") : t("showPassword")}
                           className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-700 cursor-pointer"
                         >
                           {showConfirmPassword ? (
@@ -1093,13 +1087,13 @@ export default function AccountSettings() {
                       </div>
                       {confirmPassword.length > 0 && !passwordsMatch && (
                         <p className="text-sm text-red-700 mt-1.5">
-                          Passwords do not match.
+                          {t("password.mismatch")}
                         </p>
                       )}
                       {passwordsMatch && (
                         <p className="text-sm text-emerald-500 mt-1.5 flex items-center gap-1">
                           <HiOutlineCheckCircle className="w-3.5 h-3.5" />
-                          Passwords match
+                          {t("password.match")}
                         </p>
                       )}
                     </div>
@@ -1111,7 +1105,7 @@ export default function AccountSettings() {
                       onClick={handleClosePasswordModal}
                       className="px-5 py-2.5 bg-white border border-gray-200 text-gray-700 font-semibold text-sm rounded-lg hover:bg-gray-50 transition-colors cursor-pointer"
                     >
-                      Cancel
+                      {t("cancel")}
                     </button>
                     <button
                       onClick={handleChangePassword}
@@ -1121,10 +1115,10 @@ export default function AccountSettings() {
                       {passwordSaving ? (
                         <>
                           <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                          Updating...
+                          {t("password.updating")}
                         </>
                       ) : (
-                        "Update Password"
+                        t("password.submit")
                       )}
                     </button>
                   </div>
@@ -1162,15 +1156,16 @@ export default function AccountSettings() {
                   </div>
                   <div>
                     <h3 className="text-lg font-bold text-gray-900">
-                      Deactivate Account
+                      {t("deactivate.title")}
                     </h3>
                     <p className="text-sm text-gray-500">
-                      This action cannot be easily undone
+                      {t("deactivate.subtitle")}
                     </p>
                   </div>
                 </div>
                 <button
                   onClick={handleCloseDeactivateModal}
+                  aria-label={t("close")}
                   className="p-2 rounded-lg text-gray-500 hover:text-gray-700 hover:bg-gray-100 transition-colors cursor-pointer"
                 >
                   <HiOutlineXMark className="w-5 h-5" />
@@ -1181,16 +1176,17 @@ export default function AccountSettings() {
               <div className="flex-1 overflow-y-auto px-6 py-6 space-y-5">
                 <div className="bg-red-50 border border-red-100 rounded-lg p-4">
                   <p className="text-sm text-red-700 leading-relaxed">
-                    <strong>Warning:</strong> Deactivating your account will:
+                    {t.rich("deactivate.warning", {
+                      strong: (chunks) => <strong>{chunks}</strong>,
+                    })}
                   </p>
                   <ul className="mt-2 space-y-1 text-sm text-red-600">
-                    <li>• Remove your profile from employer searches</li>
-                    <li>• Cancel all active job applications</li>
-                    <li>• Delete your saved jobs and searches</li>
+                    <li>• {t("deactivate.removeProfile")}</li>
+                    <li>• {t("deactivate.cancelApplications")}</li>
+                    <li>• {t("deactivate.deleteSaved")}</li>
                   </ul>
                   <p className="text-sm text-red-600 mt-2">
-                    Your data will be retained for 30 days, after which it will
-                    be permanently deleted.
+                    {t("deactivate.retention")}
                   </p>
                 </div>
 
@@ -1208,7 +1204,7 @@ export default function AccountSettings() {
                     htmlFor="settings-deactivate-password"
                     className={FIELD_LABEL}
                   >
-                    Confirm your password
+                    {t("deactivate.confirmPassword")}
                   </label>
                   <div className="relative">
                     <input
@@ -1216,7 +1212,7 @@ export default function AccountSettings() {
                       type={showDeactivatePassword ? "text" : "password"}
                       value={deactivatePassword}
                       onChange={(e) => setDeactivatePassword(e.target.value)}
-                      placeholder="Enter your current password"
+                      placeholder={t("deactivate.passwordPlaceholder")}
                       className="form-input pr-11"
                     />
                     <button
@@ -1224,7 +1220,7 @@ export default function AccountSettings() {
                       onClick={() =>
                         setShowDeactivatePassword(!showDeactivatePassword)
                       }
-                      aria-label={showDeactivatePassword ? "Hide password" : "Show password"}
+                      aria-label={showDeactivatePassword ? t("hidePassword") : t("showPassword")}
                       className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-700 cursor-pointer"
                     >
                       {showDeactivatePassword ? (
@@ -1242,19 +1238,22 @@ export default function AccountSettings() {
                     htmlFor="settings-deactivate-confirm"
                     className={FIELD_LABEL}
                   >
-                    Type{" "}
-                    <span className="text-red-600 font-bold">DEACTIVATE</span>{" "}
-                    to confirm
+                    {t.rich("deactivate.typeToConfirm", {
+                      word: () => (
+                        <span className="text-red-600 font-bold">
+                          {confirmWord}
+                        </span>
+                      ),
+                    })}
                   </label>
                   <input
                     id="settings-deactivate-confirm"
                     type="text"
                     value={deactivateConfirmText}
                     onChange={(e) => setDeactivateConfirmText(e.target.value)}
-                    placeholder="DEACTIVATE"
+                    placeholder={confirmWord}
                     className={`form-input ${
-                      deactivateConfirmText.length > 0 &&
-                      deactivateConfirmText !== "DEACTIVATE"
+                      deactivateConfirmText.length > 0 && !wordTyped
                         ? "border-red-400 focus:border-red-400"
                         : ""
                     }`}
@@ -1268,12 +1267,12 @@ export default function AccountSettings() {
                   onClick={handleCloseDeactivateModal}
                   className="px-5 py-2.5 bg-white border border-gray-200 text-gray-700 font-semibold text-sm rounded-lg hover:bg-gray-50 transition-colors cursor-pointer"
                 >
-                  Cancel
+                  {t("cancel")}
                 </button>
                 <button
                   onClick={handleDeactivateAccount}
                   disabled={
-                    deactivateConfirmText !== "DEACTIVATE" ||
+                    !wordTyped ||
                     !deactivatePassword ||
                     isDeactivating
                   }
@@ -1282,10 +1281,10 @@ export default function AccountSettings() {
                   {isDeactivating ? (
                     <>
                       <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                      Deactivating...
+                      {t("deactivate.working")}
                     </>
                   ) : (
-                    "Deactivate Account"
+                    t("deactivate.submit")
                   )}
                 </button>
               </div>

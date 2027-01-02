@@ -5,6 +5,7 @@ import clsx from "clsx";
 import { useLocale, useTranslations } from "next-intl";
 import { useSearchParams } from "next/navigation";
 import { Link, usePathname } from "@/i18n/navigation";
+import { useLanguage } from "@/hooks/useLanguage";
 import {
   localeNames,
   localeShortNames,
@@ -62,6 +63,7 @@ function SwitcherLinks({
 }: LanguageSwitcherProps & { query: string }) {
   const t = useTranslations("LanguageSwitcher");
   const active = useLocale();
+  const { saveToAccount } = useLanguage();
   // Locale-free: next-intl's usePathname strips the /en or /fr segment.
   const pathname = usePathname();
   /*
@@ -90,7 +92,12 @@ function SwitcherLinks({
             <Link
               href={href}
               locale={locale}
-              onClick={onNavigate}
+              onClick={() => {
+                // The link does the switching. A failed save only costs the
+                // person's other devices.
+                saveToAccount(locale).catch(() => {});
+                onNavigate?.();
+              }}
               // The active language is still a link rather than a disabled
               // span: it is a valid self-referencing URL, and aria-current
               // is what tells assistive tech which one is in force.

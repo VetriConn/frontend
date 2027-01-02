@@ -4,18 +4,6 @@ import {
   type Company,
 } from "@/lib/api/companies";
 import type { StepUpCreds } from "./StepUpDialog";
-import { stepUpRefusal, type StepUpRefusal } from "./StepUpFields";
-
-/**
- * What to show in the dialog when a standing change is refused: the API's
- * own sentence when it gave one (see stepUpRefusal), and otherwise a plain
- * line about the company.
- */
-export const companyStandingError = (caught: unknown): StepUpRefusal =>
-  stepUpRefusal(
-    caught,
-    "Couldn't update the company. Check your connection and try again.",
-  );
 
 /**
  * Suspend or reinstate a company from one set of step-up credentials.

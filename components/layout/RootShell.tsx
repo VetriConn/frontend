@@ -8,6 +8,7 @@ import { JsonLd } from "@/components/seo/JsonLd";
 import { AccessibilityProvider } from "@/hooks/useAccessibility";
 import { generateOrganizationSchema, generateWebSiteSchema } from "@/lib/seo";
 import { localeTags, type Locale } from "@/i18n/routing";
+import type { Messages } from "@/messages/en";
 
 /**
  * The document shell: <html>, <head> and <body> with every provider.
@@ -16,10 +17,10 @@ import { localeTags, type Locale } from "@/i18n/routing";
  * layouts. Next requires exactly one <html> per rendered tree, and a root
  * layout receives no `params`, so a single root layout could only learn the
  * active locale from headers() or next-intl's getLocale() - either of which
- * opts the whole app into dynamic rendering. The dashboard and admin console
- * are prerendered today and are out of scope for translation, so they keep
- * their own root layout in app/(unlocalized) while the translated tree gets
- * one in app/[locale].
+ * opts the whole app into dynamic rendering. The public pages are prerendered
+ * per language under app/[locale]. The dashboard and the admin console have
+ * no language in their address and read the saved one per request, in their
+ * own root layout in app/(unlocalized).
  *
  * Both call this, so there is one copy of the fonts, the providers, the
  * structured data and the pre-paint accessibility script. The only thing the
@@ -28,12 +29,17 @@ import { localeTags, type Locale } from "@/i18n/routing";
 export function RootShell({
   locale,
   skipToContentLabel,
+  messages,
   children,
 }: Readonly<{
   /** The active locale. Supplies <html lang> and the structured-data URLs. */
   locale: Locale;
-  /** Translated in the public tree, English in the unlocalized one. */
   skipToContentLabel: string;
+  /**
+   * What the page's client components can read. All of it is sent with the
+   * page, so each tree passes the part it uses.
+   */
+  messages: Partial<Messages>;
   children: React.ReactNode;
 }>) {
   const organizationSchema = generateOrganizationSchema();
@@ -85,7 +91,7 @@ export function RootShell({
           was not found" and the page 500'd. Anything in the body can read
           the catalogue from here.
         */}
-        <NextIntlClientProvider locale={locale}>
+        <NextIntlClientProvider locale={locale} messages={messages}>
           {/* First tabbable element on every page: keyboard users skip the
               navigation instead of walking it link by link (WCAG 2.4.1). */}
           <a href="#main-content" className="skip-link">

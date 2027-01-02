@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useTranslations } from "next-intl";
 import { useModalFocus } from "@/hooks/useModalFocus";
 import { ListLoadError } from "@/components/ui/ListLoadError";
 import { HiOutlineCheck, HiOutlineTrash } from "react-icons/hi2";
@@ -11,6 +12,7 @@ import { NotificationsEmptyState } from "@/components/dashboard/notifications/No
 import { PANEL_SURFACE } from "@/components/ui/panelStyles";
 
 export default function Notifications() {
+  const t = useTranslations("App.hiring.notifications");
   const {
     notifications,
     unreadCount,
@@ -57,10 +59,10 @@ export default function Notifications() {
         {/* Page Header */}
         <div className="mb-8">
           <h1 className="font-lato text-xl md:text-3xl font-bold text-gray-900 mb-1">
-            Notifications
+            {t("title")}
           </h1>
           <p className="text-gray-600 text-sm">
-            Updates about your applications, jobs, and community activity.
+            {t("subtitle")}
           </p>
         </div>
 
@@ -68,11 +70,11 @@ export default function Notifications() {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
           <div className="flex items-center gap-4">
             <span className="text-sm font-medium text-gray-700">
-              {totalCount} total
+              {t("total", { count: totalCount })}
             </span>
             {unreadCount > 0 && (
               <span className="px-2 py-0.5 rounded-full bg-red-50 text-primary text-sm font-semibold">
-                {unreadCount} unread
+                {t("unread", { count: unreadCount })}
               </span>
             )}
           </div>
@@ -83,8 +85,8 @@ export default function Notifications() {
                 onClick={handleMarkAllAsRead}
                 className="flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm text-gray-600 hover:text-gray-900 hover:bg-gray-100 transition-colors"
               >
-                <HiOutlineCheck className="w-4 h-4" />
-                <span>Mark all read</span>
+                <HiOutlineCheck className="w-4 h-4 shrink-0" />
+                <span>{t("markAllRead")}</span>
               </button>
             )}
             {totalCount > 0 && (
@@ -92,8 +94,8 @@ export default function Notifications() {
                 onClick={() => setShowClearModal(true)}
                 className="flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm text-red-600 hover:bg-red-50 transition-colors"
               >
-                <HiOutlineTrash className="w-4 h-4" />
-                <span>Clear all</span>
+                <HiOutlineTrash className="w-4 h-4 shrink-0" />
+                <span>{t("clearAll")}</span>
               </button>
             )}
           </div>
@@ -103,13 +105,13 @@ export default function Notifications() {
         <div className={`${PANEL_SURFACE} overflow-hidden shadow-sm`}>
           {isError && notifications.length === 0 ? (
             <div className="p-6">
-              <ListLoadError what="notifications" onRetry={() => mutate()} />
+              <ListLoadError what={t("loadErrorWhat")} onRetry={() => mutate()} />
             </div>
           ) : isLoading ? (
             <div className="flex flex-col items-center justify-center py-20">
               <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-primary mb-4"></div>
               <p className="text-sm text-gray-600 font-medium">
-                Loading notifications...
+                {t("loading")}
               </p>
             </div>
           ) : totalCount > 0 ? (
@@ -163,12 +165,11 @@ export default function Notifications() {
                         id="clear-all-title"
                         className="text-lg leading-6 font-semibold text-gray-900"
                       >
-                        Clear all notifications
+                        {t("clearTitle")}
                       </h3>
                       <div className="mt-2">
                         <p className="text-sm text-gray-600">
-                          Are you sure you want to delete all notifications?
-                          This action cannot be undone.
+                          {t("clearBody")}
                         </p>
                       </div>
                     </div>
@@ -180,14 +181,14 @@ export default function Notifications() {
                     onClick={handleClearAll}
                     className="w-full inline-flex justify-center rounded-lg border border-transparent shadow-sm px-4 py-2 bg-red-600 text-base font-medium text-white hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-red-500 sm:w-auto sm:text-sm"
                   >
-                    Clear All
+                    {t("clearConfirm")}
                   </button>
                   <button
                     type="button"
                     onClick={() => setShowClearModal(false)}
                     className="mt-3 w-full inline-flex justify-center rounded-lg border border-gray-300 shadow-sm px-4 py-2 bg-white text-base font-medium text-gray-700 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary sm:mt-0 sm:w-auto sm:text-sm"
                   >
-                    Cancel
+                    {t("cancel")}
                   </button>
                 </div>
               </div>

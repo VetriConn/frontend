@@ -12,6 +12,9 @@ import type { Decorator, Preview } from "@storybook/nextjs-vite";
  */
 import "../app/globals.css";
 
+import { NextIntlClientProvider } from "next-intl";
+import en from "../messages/en";
+
 import SWRProvider from "../components/providers/SWRProvider";
 import { ToasterProvider } from "../components/ui/Toaster";
 
@@ -123,9 +126,15 @@ function AppShell({
    * next story.
    */
   return (
-    <SWRProvider>
-      <ToasterProvider>{children}</ToasterProvider>
-    </SWRProvider>
+    <NextIntlClientProvider
+      locale="en"
+      messages={en}
+      timeZone="America/Toronto"
+    >
+      <SWRProvider>
+        <ToasterProvider>{children}</ToasterProvider>
+      </SWRProvider>
+    </NextIntlClientProvider>
   );
 }
 

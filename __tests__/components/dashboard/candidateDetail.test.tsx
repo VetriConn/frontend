@@ -8,7 +8,7 @@
  * never built that". The sections have to survive their own emptiness.
  */
 
-import { render, screen } from "@testing-library/react";
+import { renderWithIntl, screen } from "@/test-utils/renderWithIntl";
 import "@testing-library/jest-dom";
 import { SWRConfig } from "swr";
 import { CandidateDetail } from "@/components/pages/dashboard/CandidateDetail";
@@ -37,13 +37,14 @@ const bareApplication: ApplicationItem = {
   applied_at: "2026-09-10T00:00:00.000Z",
 };
 
-function renderDetail() {
-  return render(
+function renderDetail(locale: "en" | "fr" = "en") {
+  return renderWithIntl(
     // A fresh cache per test: SWR's default is module-level and shared, so
     // one test's payload turns up in the next one's render.
     <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0 }}>
       <CandidateDetail applicationId="app-1" />
     </SWRConfig>,
+    { locale },
   );
 }
 
@@ -129,5 +130,39 @@ describe("CandidateDetail with an empty profile", () => {
     const link = await screen.findByRole("link", { name: /Download résumé/i });
     expect(link).toHaveAttribute("href", "https://cdn/cv.pdf");
     expect(screen.getByText(/didn't add any written notes/i)).toBeInTheDocument();
+  });
+});
+
+describe("CandidateDetail in French", () => {
+  it("names its sections and actions in French", async () => {
+    mockedGet.mockReset();
+    mockedGet.mockResolvedValue({
+      application: { ...bareApplication, resume_url: "https://cdn/cv.pdf" },
+      candidate: null,
+    });
+    renderDetail("fr");
+
+    for (const heading of [
+      "À propos",
+      "Expérience de travail",
+      "Tiré de sa candidature",
+      "Compétences professionnelles",
+      "Réponses de présélection",
+      "Évaluation de la candidature",
+    ]) {
+      expect(
+        await screen.findByRole("heading", { name: heading }),
+      ).toBeInTheDocument();
+    }
+    expect(
+      screen.getByRole("link", { name: "Envoyer un courriel" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "Télécharger le curriculum vitae" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("En attente d'examen")).toBeInTheDocument();
+    expect(
+      screen.queryByText(/Work Experience|Send Email|Pending review/),
+    ).not.toBeInTheDocument();
   });
 });

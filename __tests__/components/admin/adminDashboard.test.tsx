@@ -12,7 +12,11 @@
  * fact.
  */
 
-import { render, screen, within } from "@testing-library/react";
+import {
+  renderWithIntl as render,
+  screen,
+  within,
+} from "@/test-utils/renderWithIntl";
 import "@testing-library/jest-dom";
 import AdminDashboard from "@/components/pages/admin/AdminDashboard";
 

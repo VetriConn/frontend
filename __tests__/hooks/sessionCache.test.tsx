@@ -15,7 +15,7 @@
  * test. A fresh cache per render would pass whether or not the fix exists.
  */
 
-import { render, screen, waitFor } from "@testing-library/react";
+import { renderWithIntl as render, screen, waitFor } from "@/test-utils/renderWithIntl";
 import userEvent from "@testing-library/user-event";
 import { SWRConfig } from "swr";
 import useSWR from "swr";

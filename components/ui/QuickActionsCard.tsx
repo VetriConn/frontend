@@ -1,6 +1,7 @@
 "use client";
 import React from "react";
 import Link from "next/link";
+import { useTranslations } from "next-intl";
 import { HiOutlineBriefcase } from "react-icons/hi2";
 import {
   HiOutlineCog6Tooth,
@@ -26,42 +27,34 @@ export const QuickActionsCard: React.FC<QuickActionsCardProps> = ({
   appliedJobsCount = 0,
   savedJobsCount = 0,
 }) => {
-  const appliedSubtitle =
-    appliedJobsCount > 0
-      ? `${appliedJobsCount} application${appliedJobsCount === 1 ? "" : "s"}`
-      : "No jobs applied for yet";
-
-  const savedSubtitle =
-    savedJobsCount > 0
-      ? `${savedJobsCount} saved job${savedJobsCount === 1 ? "" : "s"}`
-      : "No saved jobs yet";
+  const t = useTranslations("App.search.quickActions");
 
   const quickActions: QuickAction[] = [
     {
-      label: "Account settings",
-      subtitle: "Update your information",
+      label: t("settings"),
+      subtitle: t("settingsBody"),
       href: "/dashboard/settings",
       icon: (
         <HiOutlineCog6Tooth className="w-5 h-5 md:w-6 md:h-6 text-red-500" />
       ),
     },
     {
-      label: "View applied jobs",
-      subtitle: appliedSubtitle,
+      label: t("applied"),
+      subtitle: t("appliedCount", { count: appliedJobsCount }),
       href: "/dashboard/applied-jobs",
       icon: (
         <HiOutlineBriefcase className="w-5 h-5 md:w-6 md:h-6 text-red-500" />
       ),
     },
     {
-      label: "Saved jobs",
-      subtitle: savedSubtitle,
+      label: t("saved"),
+      subtitle: t("savedCount", { count: savedJobsCount }),
       href: "/dashboard/saved-jobs",
       icon: <HiOutlineHeart className="w-5 h-5 md:w-6 md:h-6 text-red-500" />,
     },
     {
-      label: "Application drafts",
-      subtitle: "Continue where you left off",
+      label: t("drafts"),
+      subtitle: t("draftsBody"),
       href: "/dashboard/application-drafts",
       icon: (
         <HiOutlineClipboardDocument className="w-5 h-5 md:w-6 md:h-6 text-red-500" />
@@ -72,7 +65,7 @@ export const QuickActionsCard: React.FC<QuickActionsCardProps> = ({
     <div className={`${PANEL_SURFACE} p-4 md:p-6 hidden lg:block`}>
       <div className="flex-1">
         <h3 className="text-lg md:text-xl font-bold text-gray-900 mb-4">
-          Quick Actions
+          {t("title")}
         </h3>
 
         <div className="flex flex-col gap-2">

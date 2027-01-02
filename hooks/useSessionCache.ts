@@ -1,8 +1,11 @@
 "use client";
 
 import { useCallback } from "react";
+import { useLocale } from "next-intl";
 import { useSWRConfig } from "swr";
 import { getUserProfile } from "@/lib/api";
+import { patchUserProfile } from "@/lib/api/profile";
+import { setLocaleCookie } from "@/lib/locale-cookie";
 import { PROFILE_KEY } from "./useUserProfile";
 
 /**
@@ -46,6 +49,7 @@ export function useSessionCache(): {
   startSession: () => Promise<string | undefined>;
 } {
   const { mutate } = useSWRConfig();
+  const pageLocale = useLocale();
 
   const resetSessionCache = useCallback(
     (revalidate: boolean) =>
@@ -64,8 +68,18 @@ export function useSessionCache(): {
     // state — and keepPreviousData has nothing stale left to fall back on.
     await mutate(PROFILE_KEY, profile, { revalidate: false });
 
+    // The account's language wins over the page it was signed in from, so it
+    // follows the person to a new device. An account that has never chosen
+    // takes the language it is reading now.
+    const saved = profile.data?.user?.locale;
+    setLocaleCookie(saved ?? pageLocale);
+    if (!saved && profile.data?.user) {
+      // Not awaited: signing in does not wait on, or fail with, a preference.
+      patchUserProfile({ locale: pageLocale }).catch(() => {});
+    }
+
     return profile.data?.user?.role;
-  }, [mutate]);
+  }, [mutate, pageLocale]);
 
   return { resetSessionCache, startSession };
 }

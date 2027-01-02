@@ -10,6 +10,8 @@ import {
   PROFILE_COMPLETION_FIELDS,
 } from "@/lib/profile-utils";
 import { UserProfile } from "@/types/api";
+import en from "@/messages/en";
+import fr from "@/messages/fr";
 
 const TOTAL = PROFILE_COMPLETION_FIELDS.length; // 11
 
@@ -237,7 +239,9 @@ describe("calculateProfileCompletion", () => {
     expect(result.items).toHaveLength(TOTAL);
     result.items.forEach((item) => {
       expect(item).toHaveProperty("field");
-      expect(item).toHaveProperty("label");
+      // The name is looked up in the catalogue, so each field needs one.
+      expect(en.App.profile.completion.fields[item.field]).toBeTruthy();
+      expect(fr.App.profile.completion.fields[item.field]).toBeTruthy();
       expect(item).toHaveProperty("scrollTo");
       expect(item).toHaveProperty("isComplete");
     });

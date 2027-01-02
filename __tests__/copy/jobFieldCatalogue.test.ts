@@ -14,10 +14,6 @@
  *  - A key in a section that is not a code. It type-checks, nothing reads
  *    it, and it is usually a code that was renamed in the vocabulary and
  *    left behind in the copy.
- *  - The English name on a public page drifting from the one the dashboard
- *    and the admin console read out of the *_LABELS tables. Those surfaces
- *    are English by decision and have their own copy of the words, so the
- *    same job would be called two things depending on where it was read.
  *  - A code with a dot in it. next-intl reads a dot as a path separator, so
  *    such a code could never be a key and would have no name at all.
  *  - The French a Canadian job seeker expects. The catalogue test only
@@ -27,25 +23,15 @@ import en from "@/messages/en";
 import fr from "@/messages/fr";
 import {
   BENEFITS,
-  BENEFIT_LABELS,
   EXPERIENCE_LEVELS,
-  EXPERIENCE_LEVEL_LABELS,
   INDUSTRIES,
-  INDUSTRY_LABELS,
   JOB_TYPES,
-  JOB_TYPE_LABELS,
   LANGUAGES,
-  LANGUAGE_LABELS,
   MIN_QUALIFICATIONS,
-  MIN_QUALIFICATION_LABELS,
   PHYSICAL_DEMANDS,
-  PHYSICAL_DEMAND_LABELS,
   SECURITY_CLEARANCES,
-  SECURITY_CLEARANCE_LABELS,
   WORK_ARRANGEMENTS,
-  WORK_ARRANGEMENT_LABELS,
   WORK_SCHEDULES,
-  WORK_SCHEDULE_LABELS,
 } from "@/lib/job-fields";
 
 /*
@@ -54,44 +40,35 @@ import {
   instead of silently shrinking every other one.
 */
 const VOCABULARIES = [
-  { section: "jobType", codes: JOB_TYPES, english: JOB_TYPE_LABELS },
+  { section: "jobType", codes: JOB_TYPES },
   {
     section: "workArrangement",
-    codes: WORK_ARRANGEMENTS,
-    english: WORK_ARRANGEMENT_LABELS,
+    codes: WORK_ARRANGEMENTS
   },
   {
     section: "experienceLevel",
-    codes: EXPERIENCE_LEVELS,
-    english: EXPERIENCE_LEVEL_LABELS,
+    codes: EXPERIENCE_LEVELS
   },
   {
     section: "physicalDemands",
-    codes: PHYSICAL_DEMANDS,
-    english: PHYSICAL_DEMAND_LABELS,
+    codes: PHYSICAL_DEMANDS
   },
   {
     section: "workSchedule",
-    codes: WORK_SCHEDULES,
-    english: WORK_SCHEDULE_LABELS,
+    codes: WORK_SCHEDULES
   },
   {
     section: "securityClearance",
-    codes: SECURITY_CLEARANCES,
-    english: SECURITY_CLEARANCE_LABELS,
+    codes: SECURITY_CLEARANCES
   },
   {
     section: "minQualification",
-    codes: MIN_QUALIFICATIONS,
-    english: MIN_QUALIFICATION_LABELS,
+    codes: MIN_QUALIFICATIONS
   },
-  { section: "language", codes: LANGUAGES, english: LANGUAGE_LABELS },
-  { section: "industry", codes: INDUSTRIES, english: INDUSTRY_LABELS },
-  { section: "benefit", codes: BENEFITS, english: BENEFIT_LABELS },
+  { section: "language", codes: LANGUAGES },
+  { section: "industry", codes: INDUSTRIES },
+  { section: "benefit", codes: BENEFITS },
 ] as const;
-
-/** A section's names, loosened so a test can index it by any string. */
-type Names = Record<string, string>;
 
 describe("the JobFields namespace", () => {
   it("has one section for each of the ten vocabularies and no other", () => {
@@ -106,14 +83,6 @@ describe("the JobFields namespace", () => {
       const expected = [...codes].sort();
       expect(Object.keys(en.JobFields[section]).sort()).toEqual(expected);
       expect(Object.keys(fr.JobFields[section]).sort()).toEqual(expected);
-    },
-  );
-
-  it.each(VOCABULARIES)(
-    "$section says in English what the dashboard and the console say",
-    ({ section, english }) => {
-      const names: Names = en.JobFields[section];
-      expect(names).toEqual(english);
     },
   );
 

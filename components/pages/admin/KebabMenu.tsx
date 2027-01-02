@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import clsx from "clsx";
+import { useTranslations } from "next-intl";
 import { HiOutlineEllipsisVertical } from "react-icons/hi2";
 
 export interface KebabAction {
@@ -35,12 +36,12 @@ const MENU_WIDTH = 208;
  * this the portal put the items after everything else in the tab order, so the
  * documented keyboard path to row details went nowhere.
  */
-const KebabMenu = ({
+const Menu = ({
   actions,
-  label = "Row actions",
+  label,
 }: {
   actions: KebabAction[];
-  label?: string;
+  label: string;
 }) => {
   const [open, setOpen] = useState(false);
   const [coords, setCoords] = useState({ top: 0, left: 0 });
@@ -229,5 +230,28 @@ const KebabMenu = ({
     </>
   );
 };
+
+/** Apart, so that only a menu with no label of its own reads Admin.*. */
+const ConsoleMenu = ({ actions }: { actions: KebabAction[] }) => {
+  const t = useTranslations("Shared");
+  return <Menu actions={actions} label={t("rowActions")} />;
+};
+
+/**
+ * Members' pages use this menu too and are not sent the console's copy, so
+ * they pass `label`.
+ */
+const KebabMenu = ({
+  actions,
+  label,
+}: {
+  actions: KebabAction[];
+  label?: string;
+}) =>
+  label ? (
+    <Menu actions={actions} label={label} />
+  ) : (
+    <ConsoleMenu actions={actions} />
+  );
 
 export default KebabMenu;

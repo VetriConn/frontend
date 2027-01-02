@@ -129,18 +129,11 @@ export function hasComparableSalary(job: SalaryFields): boolean {
 type SalaryVariant = "compact" | "full";
 
 /**
- * How an unpaid role states its pay on an English-only surface: the dashboard
- * and the admin console. Localized pages read the catalogue key
- * Jobs.volunteerBadge, which says the same thing in both languages.
- */
-export const VOLUNTEER_UNPAID_LABEL = "Volunteer, unpaid";
-
-/**
  * True for an unpaid volunteer role.
  *
  * This is a fact about pay, and it has to be asked before a salary is
  * formatted. A volunteer role carries no figure, so a caller that only knew
- * "formatJobSalary returned null" could not tell unpaid from unstated, and
+ * "there is no salary line" could not tell unpaid from unstated, and
  * each one invented its own fallback. Two of them invented "Competitive".
  */
 export function isVolunteerRole(job: SalaryFields): boolean {
@@ -173,8 +166,8 @@ interface SalaryFacts {
  * The salary a listing states, or null when it states none.
  *
  * Every rule about WHAT is shown lives here, once, so the English line and
- * the translated one cannot disagree about it. They differ only in the words
- * and the number format they are written out with.
+ * the French one cannot disagree about it. They differ only in the words and
+ * the number format they are written out with.
  */
 function salaryFacts(job: SalaryFields): SalaryFacts | null {
   // An unpaid role has no salary line, whatever else the object carries. The
@@ -235,9 +228,8 @@ export type PayNumberFormatter = (
 ) => string;
 
 /**
- * The words and the number format a salary line is written out with. One
- * implementation is English, for the dashboard and the admin console; the
- * other reads the message catalogue, for the public pages.
+ * The words and the number format a salary line is written out with, which
+ * localizedJobSalary fills from the message catalogue.
  */
 interface SalaryWording {
   /** A number as the reader's language groups and punctuates it. */
@@ -321,53 +313,6 @@ function writeSalary(
   return hourly ? wording.hourly(pay) : pay;
 }
 
-/**
- * The English wording. messages/en.ts carries the same words under Jobs.pay
- * for the public pages, and __tests__/lib/job-display.test.ts fails if the
- * two drift apart. One symbol per currency; it is derived for display, never
- * stored.
- */
-const ENGLISH_SALARY: SalaryWording = {
-  number: (value, options) => value.toLocaleString(undefined, options),
-  amount: (value) => `$${value}`,
-  thousands: (value) => `$${value}K`,
-  withCurrency: (value, currency) => `$${value} ${currency}`,
-  range: (min, max) => `${min} to ${max}`,
-  from: (amount) => `From ${amount}`,
-  upTo: (amount) => `Up to ${amount}`,
-  perHour: (pay) => `${pay}/hour`,
-  perYear: (pay) => `${pay}/year`,
-  hourly: (pay) => `${pay} hourly`,
-};
-
-/**
- * The salary line for a job in English, or null when we genuinely don't know
- * it.
- *
- * For the dashboard and the admin console only. A page under app/[locale]
- * calls localizedJobSalary below, which says the same thing in the reader's
- * language.
- *
- * The verbatim `text` wins whenever it exists. Scraped listings carry the
- * source's own wording ("$18.50 hourly"), and a parsed annual figure cannot
- * represent hourly pay: dividing 18.5 by 1000 and calling it "$0K/year" is
- * worse than saying nothing.
- *
- * An absent figure means the listing states none; it is never rendered as
- * free or as zero.
- *
- * A volunteer role is not "a salary we don't know": it returns null too, and
- * the caller says "unpaid" with isVolunteerRole. English-only surfaces get
- * both answers in one call from formatJobPay below.
- */
-export function formatJobSalary(
-  job: SalaryFields,
-  variant: SalaryVariant = "compact",
-): string | null {
-  const facts = salaryFacts(job);
-  return facts ? writeSalary(facts, variant, ENGLISH_SALARY) : null;
-}
-
 type JobPayMessages = Messages["Jobs"]["pay"];
 
 /** Every pay phrase the catalogue has, as its path under `Jobs`. */
@@ -385,17 +330,22 @@ export type JobPayTranslator = (
 ) => string;
 
 /**
- * The salary line for a job in the reader's language, or null when the
- * listing states none.
+ * The salary line for a job in the reader's language, or null when we
+ * genuinely don't know it.
  *
- * The bilingual twin of formatJobSalary, and what every page under
- * app/[locale] prints. Same facts, from the same salaryFacts; only the words
- * come from the catalogue. The English function used to serve these pages
- * too, so a French reader was shown "Salaire : $22 to $26/hour".
+ * The facts come from salaryFacts and the words from the catalogue.
  *
- * A source's verbatim wording is still printed as it arrived. It is the
- * board's or the employer's own text, like a job title, and is not ours to
- * translate.
+ * The verbatim `text` wins whenever it exists. Scraped listings carry the
+ * source's own wording ("$18.50 hourly"), and a parsed annual figure cannot
+ * represent hourly pay: dividing 18.5 by 1000 and calling it "$0K/year" is
+ * worse than saying nothing. It is printed as it arrived: it is the board's
+ * or the employer's own text, like a job title, and is not ours to translate.
+ *
+ * An absent figure means the listing states none; it is never rendered as
+ * free or as zero.
+ *
+ * A volunteer role is not "a salary we don't know": it returns null too.
+ * localizedJobPay below gives both answers in one call.
  */
 export function localizedJobSalary(
   t: JobPayTranslator,
@@ -420,22 +370,31 @@ export function localizedJobSalary(
   });
 }
 
+/** localizedJobSalary's translator, which can also say "unpaid". */
+export type JobPayAndBadgeTranslator = (
+  key: JobPayKey | "volunteerBadge",
+  values?: Record<string, string>,
+) => string;
+
 /**
- * The pay line for an English-only surface, or null when the listing states
- * nothing about pay.
+ * The pay line for a job, or null when the listing states nothing about pay.
  *
  * Three answers, decided once: unpaid, a figure, or unknown. Only null is
  * "unknown", so only null may fall back to a caller's own wording. The
- * dashboard cards each used to make this decision from formatJobSalary
- * alone, which is how an unpaid role came to read "Competitive".
+ * dashboard cards each used to make this decision from the salary alone,
+ * which is how an unpaid role came to read "Competitive".
+ *
+ * `useTranslations("Jobs")` and `useFormatter().number` satisfy it.
  */
-export function formatJobPay(
+export function localizedJobPay(
+  t: JobPayAndBadgeTranslator,
+  formatNumber: PayNumberFormatter,
   job: SalaryFields,
   variant: SalaryVariant = "compact",
 ): string | null {
   return isVolunteerRole(job)
-    ? VOLUNTEER_UNPAID_LABEL
-    : formatJobSalary(job, variant);
+    ? t("volunteerBadge")
+    : localizedJobSalary(t, formatNumber, job, variant);
 }
 
 /**

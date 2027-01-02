@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useFormatter, useTranslations } from "next-intl";
 import {
   HiOutlineChatBubbleLeftRight,
   HiOutlineEye,
@@ -36,12 +37,15 @@ import {
 import KebabMenu, { type KebabAction } from "./KebabMenu";
 import DetailDrawer from "./DetailDrawer";
 import ConfirmDialog from "./ConfirmDialog";
-import { REMOVE_POST_CONFIRM } from "./confirmCopy";
+import { useConfirmCopy } from "./confirmCopy";
 import { useToaster } from "@/components/ui/Toaster";
-import { formatDate } from "@/lib/date-utils";
-
+import { localizedDay } from "@/lib/date-utils";
 
 const CommunityModeration = () => {
+  const t = useTranslations("Admin.moderation.community");
+  const confirm = useConfirmCopy();
+  const format = useFormatter();
+  const day = (value: string) => localizedDay(format.dateTime, value) || "-";
   const { posts, isLoading, isError, mutate } = useAdminCommunity();
   const { counts, mutate: mutateCounts } = useAdminContentCounts();
   const [viewing, setViewing] = useState<AdminCommunityPost | null>(null);
@@ -56,14 +60,14 @@ const CommunityModeration = () => {
       await removeAdminCommunityPost(target.id, reason);
       showToast({
         type: "success",
-        title: "Post removed",
-        description: `"${target.title}" was removed.`,
+        title: t("removed"),
+        description: t("removedBody", { title: target.title }),
       });
       await mutate(posts.filter((p) => p.id !== target.id), false);
       mutateCounts();
       setTarget(null);
     } catch {
-      showToast({ type: "error", title: "Couldn't remove post" });
+      showToast({ type: "error", title: t("removeFailed") });
     } finally {
       setBusy(false);
     }
@@ -78,36 +82,36 @@ const CommunityModeration = () => {
       else await restoreAdminCommunityPost(p.id);
       showToast({
         type: "success",
-        title: action === "flag" ? "Post flagged" : "Post restored",
+        title: action === "flag" ? t("flaggedToast") : t("restored"),
       });
       await mutate();
       mutateCounts();
     } catch {
-      showToast({ type: "error", title: "Couldn't update post" });
+      showToast({ type: "error", title: t("updateFailed") });
     }
   };
 
   const rowActions = (p: AdminCommunityPost): KebabAction[] => {
     const actions: KebabAction[] = [
-      { label: "View post", icon: HiOutlineEye, onClick: () => setViewing(p) },
+      { label: t("viewPost"), icon: HiOutlineEye, onClick: () => setViewing(p) },
     ];
     if (p.moderation_status !== "flagged" && p.moderation_status !== "removed") {
       actions.push({
-        label: "Flag for review",
+        label: t("flag"),
         icon: HiOutlineFlag,
         onClick: () => moderate(p, "flag"),
       });
     }
     if (p.moderation_status !== "visible") {
       actions.push({
-        label: "Restore",
+        label: t("restore"),
         icon: HiOutlineArrowUturnLeft,
         onClick: () => moderate(p, "restore"),
       });
     }
     if (p.moderation_status !== "removed") {
       actions.push({
-        label: "Remove",
+        label: t("remove"),
         icon: HiOutlineTrash,
         danger: true,
         onClick: () => setTarget(p),
@@ -119,32 +123,32 @@ const CommunityModeration = () => {
   return (
     <div className="max-w-7xl mx-auto space-y-6">
       <AdminPageHeader
-        title="Community Moderation"
-        description="Ensure community discussions remain safe and professional"
+        title={t("title")}
+        description={t("description")}
       />
 
       <AdminStatRow>
         <AdminStatCard
           icon={HiOutlineChatBubbleLeftRight}
-          label="Total posts"
+          label={t("total")}
           value={counts?.total ?? "-"}
           tone="indigo"
         />
         <AdminStatCard
           icon={HiOutlineCheckCircle}
-          label="Visible"
+          label={t("visible")}
           value={counts?.visible ?? "-"}
           tone="emerald"
         />
         <AdminStatCard
           icon={HiOutlineFlag}
-          label="Flagged"
+          label={t("flagged")}
           value={counts?.flagged ?? "-"}
           tone="amber"
         />
         <AdminStatCard
           icon={HiOutlineTrash}
-          label="Removed"
+          label={t("removedStat")}
           value={counts?.removed ?? "-"}
           tone="rose"
         />
@@ -153,11 +157,13 @@ const CommunityModeration = () => {
       <AdminTablePanel>
         <AdminTable>
           <AdminTableHead>
-            <AdminTableTh>Post Title</AdminTableTh>
-            <AdminTableTh>Author</AdminTableTh>
-            <AdminTableTh>Date Posted</AdminTableTh>
-            <AdminTableTh>Status</AdminTableTh>
-            <AdminTableTh align="right">Actions</AdminTableTh>
+            <AdminTableTh>{t("columns.title")}</AdminTableTh>
+            <AdminTableTh>{t("columns.author")}</AdminTableTh>
+            <AdminTableTh>{t("columns.date")}</AdminTableTh>
+            <AdminTableTh>{t("columns.status")}</AdminTableTh>
+            <AdminTableTh align="right">
+              {t("columns.actions")}
+            </AdminTableTh>
           </AdminTableHead>
           <AdminTableBody>
             {isLoading
@@ -170,7 +176,7 @@ const CommunityModeration = () => {
                       {p.title}
                     </AdminTableTd>
                     <AdminTableTd>{p.author}</AdminTableTd>
-                    <AdminTableTd>{formatDate(p.postedAt)}</AdminTableTd>
+                    <AdminTableTd>{day(p.postedAt)}</AdminTableTd>
                     <AdminTableTd>
                       <StatusPill
                         tone={
@@ -181,7 +187,7 @@ const CommunityModeration = () => {
                               : "emerald"
                         }
                       >
-                        {p.moderation_status}
+                        {t(`status.${p.moderation_status}`)}
                       </StatusPill>
                     </AdminTableTd>
                     <AdminTableTd align="right">
@@ -192,12 +198,12 @@ const CommunityModeration = () => {
           </AdminTableBody>
         </AdminTable>
         {!isLoading && isError && (
-          <AdminLoadError what="community posts" onRetry={() => mutate()} />
+          <AdminLoadError what={t("what")} onRetry={() => mutate()} />
         )}
         {!isLoading && !isError && posts.length === 0 && (
           <AdminEmptyState
-            title="Community posting isn't live yet"
-            description="There's no way for members to publish posts on Vetriconn yet, so this queue stays empty. It will fill in once community posting ships."
+            title={t("emptyTitle")}
+            description={t("emptyBody")}
             icon={HiOutlineChatBubbleLeftRight}
           />
         )}
@@ -205,7 +211,7 @@ const CommunityModeration = () => {
 
       <DetailDrawer
         open={!!viewing}
-        title="Post details"
+        title={t("drawerTitle")}
         onClose={() => setViewing(null)}
       >
         {viewing && (
@@ -215,7 +221,7 @@ const CommunityModeration = () => {
                 {viewing.title}
               </h3>
               <p className="text-sm text-gray-500 mt-1">
-                {viewing.author} · {formatDate(viewing.postedAt)}
+                {viewing.author} · {day(viewing.postedAt)}
               </p>
             </div>
             <StatusPill
@@ -227,7 +233,7 @@ const CommunityModeration = () => {
                     : "emerald"
               }
             >
-              {viewing.moderation_status}
+              {t(`status.${viewing.moderation_status}`)}
             </StatusPill>
             <p className="text-sm text-gray-700 whitespace-pre-line leading-relaxed">
               {viewing.body}
@@ -237,7 +243,7 @@ const CommunityModeration = () => {
       </DetailDrawer>
 
       <ConfirmDialog
-        {...REMOVE_POST_CONFIRM}
+        {...confirm.removePost}
         open={!!target}
         subject={target?.title}
         busy={busy}

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import clsx from "clsx";
+import { useTranslations } from "next-intl";
 import {
   HiOutlineUserPlus,
   HiOutlineTrash,
@@ -39,17 +40,6 @@ interface CompanyTeamProps {
   onChanged: () => void;
 }
 
-const ROLE_OPTIONS = [
-  { value: "recruiter", label: "Recruiter - review applicants" },
-  { value: "admin", label: "Admin - manage jobs and teammates" },
-];
-
-const ROLE_LABEL: Record<CompanyRole, string> = {
-  owner: "Owner",
-  admin: "Admin",
-  recruiter: "Recruiter",
-};
-
 const memberKey = (member: CompanyMember, index: number) =>
   member.user_id || member.invited_email || `member-${index}`;
 
@@ -59,6 +49,8 @@ const CompanyTeam = ({
   myUserId,
   onChanged,
 }: CompanyTeamProps) => {
+  const t = useTranslations("App.companies.team");
+  const tRoles = useTranslations("App.companies.roles");
   const { showToast } = useToaster();
 
   const [inviteOpen, setInviteOpen] = useState(false);
@@ -80,7 +72,7 @@ const CompanyTeam = ({
     setInviteError(null);
 
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
-      setInviteError("Enter a valid email address");
+      setInviteError(t("emailInvalid"));
       return;
     }
 
@@ -93,8 +85,8 @@ const CompanyTeam = ({
       );
       showToast({
         type: "success",
-        title: "Invite sent",
-        description: `${email.trim()} has seven days to accept.`,
+        title: t("sentTitle"),
+        description: t("sentDescription", { email: email.trim() }),
       });
       setEmail("");
       setRole("recruiter");
@@ -102,7 +94,7 @@ const CompanyTeam = ({
       onChanged();
     } catch (err) {
       setInviteError(
-        err instanceof Error ? err.message : "We couldn't send that invite.",
+        err instanceof Error ? err.message : t("sendFailed"),
       );
     } finally {
       setIsInviting(false);
@@ -112,11 +104,9 @@ const CompanyTeam = ({
   const handleTransfer = async (member: CompanyMember) => {
     if (!member.user_id) return;
 
-    const who = member.invited_email || "this teammate";
+    const who = member.invited_email || t("thisTeammate");
     const confirmed = window.confirm(
-      `Make ${who} the owner of ${company.name}?\n\n` +
-        "They will be able to manage the company, its jobs and its team. " +
-        "You will stay on as an admin.",
+      t("confirmTransfer", { who, company: company.name }),
     );
     if (!confirmed) return;
 
@@ -125,16 +115,19 @@ const CompanyTeam = ({
       await transferOwnership(company._id, member.user_id);
       showToast({
         type: "success",
-        title: "Ownership transferred",
-        description: `${who} now owns ${company.name}. You are an admin.`,
+        title: t("transferredTitle"),
+        description: t("transferredDescription", {
+          who,
+          company: company.name,
+        }),
       });
       onChanged();
     } catch (err) {
       showToast({
         type: "error",
-        title: "Couldn't transfer ownership",
+        title: t("transferFailed"),
         description:
-          err instanceof Error ? err.message : "Please try again in a moment.",
+          err instanceof Error ? err.message : t("tryAgain"),
       });
     } finally {
       setTransferringId(null);
@@ -157,23 +150,25 @@ const CompanyTeam = ({
         );
         showToast({
           type: "success",
-          title: "Invite resent",
-          description: `A fresh invite is on its way to ${member.invited_email}.`,
+          title: t("resentTitle"),
+          description: t("resentDescription", { email: member.invited_email }),
         });
       } else {
         showToast({
           type: "success",
-          title: "Invite cancelled",
-          description: `${member.invited_email} can be re-invited any time.`,
+          title: t("cancelledTitle"),
+          description: t("cancelledDescription", {
+            email: member.invited_email,
+          }),
         });
       }
       onChanged();
     } catch (err) {
       showToast({
         type: "error",
-        title: resend ? "Couldn't resend the invite" : "Couldn't cancel the invite",
+        title: resend ? t("resendFailed") : t("cancelFailed"),
         description:
-          err instanceof Error ? err.message : "Please try again in a moment.",
+          err instanceof Error ? err.message : t("tryAgain"),
       });
     } finally {
       setRemovingId(null);
@@ -185,10 +180,9 @@ const CompanyTeam = ({
 
     // A single stray click must not eject a teammate - same rule as every
     // other destructive action in the app.
-    const who = member.invited_email || "this teammate";
+    const who = member.invited_email || t("thisTeammate");
     const confirmed = window.confirm(
-      `Remove ${who} from ${company.name}?\n\n` +
-        "They will lose access to the company's jobs and applicants immediately.",
+      t("confirmRemove", { who, company: company.name }),
     );
     if (!confirmed) return;
 
@@ -197,16 +191,16 @@ const CompanyTeam = ({
       await removeMember(company._id, member.user_id);
       showToast({
         type: "success",
-        title: "Teammate removed",
-        description: "They no longer have access to this company.",
+        title: t("removedTitle"),
+        description: t("removedDescription"),
       });
       onChanged();
     } catch (err) {
       showToast({
         type: "error",
-        title: "Couldn't remove teammate",
+        title: t("removeFailed"),
         description:
-          err instanceof Error ? err.message : "Please try again in a moment.",
+          err instanceof Error ? err.message : t("tryAgain"),
       });
     } finally {
       setRemovingId(null);
@@ -216,7 +210,7 @@ const CompanyTeam = ({
   return (
     <section className={`${PANEL_SURFACE} p-6`}>
       <div className="flex flex-wrap items-start justify-between gap-3 mb-1">
-        <h2 className="text-lg font-semibold text-gray-900">Hiring team</h2>
+        <h2 className="text-lg font-semibold text-gray-900">{t("heading")}</h2>
         {canInvite && !inviteOpen && (
           <button
             type="button"
@@ -224,13 +218,12 @@ const CompanyTeam = ({
             className="inline-flex items-center gap-2 py-2 px-3.5 bg-primary hover:bg-primary-hover text-white font-medium text-sm rounded-lg transition-colors"
           >
             <HiOutlineUserPlus className="w-4 h-4" />
-            Invite teammate
+            {t("inviteTeammate")}
           </button>
         )}
       </div>
       <p className="text-sm text-gray-500 mb-5">
-        Teammates manage this company&apos;s jobs and applicants with their own
-        accounts - nobody needs to share a password.
+        {t("intro")}
       </p>
 
       {inviteOpen && (
@@ -240,23 +233,26 @@ const CompanyTeam = ({
           noValidate
         >
           <FormField
-            label="Email address"
+            label={t("emailLabel")}
             name="invite_email"
             type="email"
             value={email}
             onChange={setEmail}
             error={inviteError ?? undefined}
-            placeholder="teammate@company.com"
+            placeholder={t("emailPlaceholder")}
             required
           />
 
           <CustomDropdown
-            label="Role"
+            label={t("roleLabel")}
             name="invite_role"
-            placeholder="Select a role"
+            placeholder={t("rolePlaceholder")}
             value={role}
             onChange={setRole}
-            options={ROLE_OPTIONS}
+            options={[
+              { value: "recruiter", label: t("roleRecruiter") },
+              { value: "admin", label: t("roleAdmin") },
+            ]}
           />
 
           <div className="flex gap-3">
@@ -265,7 +261,7 @@ const CompanyTeam = ({
               disabled={isInviting}
               className="py-2.5 px-4 bg-primary hover:bg-primary-hover disabled:opacity-60 disabled:cursor-not-allowed text-white font-semibold text-sm rounded-lg transition-colors"
             >
-              {isInviting ? "Sending…" : "Send invite"}
+              {isInviting ? t("sending") : t("send")}
             </button>
             <button
               type="button"
@@ -275,7 +271,7 @@ const CompanyTeam = ({
               }}
               className="py-2.5 px-4 bg-white border border-gray-200 hover:bg-gray-50 text-gray-700 font-semibold text-sm rounded-lg transition-colors"
             >
-              Cancel
+              {t("cancel")}
             </button>
           </div>
         </form>
@@ -298,13 +294,13 @@ const CompanyTeam = ({
                 <p className="text-sm font-medium text-gray-900 truncate">
                   {member.invited_email ||
                     (member.user_id && member.user_id === myUserId
-                      ? "You"
+                      ? t("you")
                       : member.role === "owner"
-                        ? "Company owner"
-                        : "Teammate")}
+                        ? t("companyOwner")
+                        : t("teammate"))}
                 </p>
                 <p className="text-xs text-gray-500">
-                  {ROLE_LABEL[member.role]}
+                  {tRoles(member.role)}
                 </p>
               </div>
 
@@ -319,12 +315,12 @@ const CompanyTeam = ({
                 {isInvited ? (
                   <>
                     <HiOutlineClock className="w-3.5 h-3.5" />
-                    Invite pending
+                    {t("pending")}
                   </>
                 ) : (
                   <>
                     <HiOutlineCheckCircle className="w-3.5 h-3.5" />
-                    Active
+                    {t("active")}
                   </>
                 )}
               </span>
@@ -334,8 +330,10 @@ const CompanyTeam = ({
                   type="button"
                   onClick={() => handleTransfer(member)}
                   disabled={transferringId === member.user_id}
-                  aria-label={`Make ${member.invited_email || "teammate"} the owner`}
-                  title="Make owner"
+                  aria-label={t("makeOwnerAria", {
+                    who: member.invited_email || t("teammateFallback"),
+                  })}
+                  title={t("makeOwner")}
                   className="p-2 text-gray-400 hover:text-primary hover:bg-red-50 rounded-lg transition-colors disabled:opacity-50 min-h-[44px] min-w-[44px] flex items-center justify-center"
                 >
                   <HiOutlineKey className="w-4 h-4" />
@@ -347,7 +345,9 @@ const CompanyTeam = ({
                   type="button"
                   onClick={() => handleRemove(member)}
                   disabled={removingId === member.user_id}
-                  aria-label={`Remove ${member.invited_email || "teammate"}`}
+                  aria-label={t("removeAria", {
+                    who: member.invited_email || t("teammateFallback"),
+                  })}
                   className="p-2 text-gray-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors disabled:opacity-50 min-h-[44px] min-w-[44px] flex items-center justify-center"
                 >
                   <HiOutlineTrash className="w-4 h-4" />
@@ -362,16 +362,18 @@ const CompanyTeam = ({
                     disabled={removingId === member.invited_email}
                     className="text-sm font-medium text-gray-500 hover:text-primary underline-offset-2 hover:underline bg-transparent border-none cursor-pointer min-h-[44px] disabled:opacity-50"
                   >
-                    Resend
+                    {t("resend")}
                   </button>
                   <button
                     type="button"
                     onClick={() => handleRevokeInvite(member, false)}
                     disabled={removingId === member.invited_email}
-                    aria-label={`Cancel invite to ${member.invited_email}`}
+                    aria-label={t("cancelInviteAria", {
+                      email: member.invited_email,
+                    })}
                     className="text-sm font-medium text-gray-500 hover:text-rose-600 underline-offset-2 hover:underline bg-transparent border-none cursor-pointer min-h-[44px] disabled:opacity-50"
                   >
-                    Cancel invite
+                    {t("cancelInvite")}
                   </button>
                 </>
               )}
@@ -382,7 +384,7 @@ const CompanyTeam = ({
 
       {!company.members?.length && (
         <p className="text-sm text-gray-500 py-4">
-          No teammates yet. Invite someone to help review applicants.
+          {t("empty")}
         </p>
       )}
     </section>

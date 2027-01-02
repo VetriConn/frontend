@@ -1,11 +1,17 @@
 "use client";
 
 import React, { useState } from "react";
+import { useTranslations } from "next-intl";
 import { FormField } from "@/components/ui/FormField";
 import { PhoneField, validatePhone } from "@/components/ui/PhoneField.lazy";
 import { CustomDropdown } from "@/components/ui/CustomDropdown";
 import { CountrySelect } from "@/components/ui/CountrySelect";
-import { regionsFor, hasRegions, regionLabelFor } from "@/lib/regions";
+import {
+  regionsFor,
+  hasRegions,
+  regionLabelKeyFor,
+  localizedRegionName,
+} from "@/lib/regions";
 
 export interface ContactInfoFormData {
   phone_number: string;
@@ -47,6 +53,12 @@ export const ContactInfoEditForm: React.FC<ContactInfoEditFormProps> = ({
   initialData,
   onDataChange,
 }) => {
+  const t = useTranslations("App.profile.contactForm");
+  const tProvinces = useTranslations("Provinces");
+  const tSignup = useTranslations("Signup");
+  const regionLabel = (country: string) => tSignup(regionLabelKeyFor(country));
+  const regionRequired = (country: string) =>
+    t("regionRequired", { region: regionLabelKeyFor(country) });
   const [formData, setFormData] = useState<ContactInfoFormData>(initialData);
   const [errors, setErrors] = useState<Partial<Record<keyof ContactInfoFormData, string>>>({});
 
@@ -87,9 +99,9 @@ export const ContactInfoEditForm: React.FC<ContactInfoEditFormProps> = ({
   };
 
   // Required field validation
-  const validateRequired = (value: string, fieldName: string): string | undefined => {
+  const validateRequired = (value: string, message: string): string | undefined => {
     if (!value || value.trim() === "") {
-      return `${fieldName} is required`;
+      return message;
     }
     return undefined;
   };
@@ -116,12 +128,12 @@ export const ContactInfoEditForm: React.FC<ContactInfoEditFormProps> = ({
       // City tracks the region: required only where the region is (CA/US), so
       // a country with an optional province/state doesn't demand a city.
       error = hasRegions(updatedData.country)
-        ? validateRequired(value, "City")
+        ? validateRequired(value, t("cityRequired"))
         : undefined;
     } else if (field === "country") {
-      error = validateRequired(value, "Country");
+      error = validateRequired(value, t("countryRequired"));
     } else if (field === "state_province" && hasRegions(updatedData.country)) {
-      error = validateRequired(value, regionLabelFor(updatedData.country));
+      error = validateRequired(value, regionRequired(updatedData.country));
     }
 
     // Update errors
@@ -147,7 +159,7 @@ export const ContactInfoEditForm: React.FC<ContactInfoEditFormProps> = ({
     const phoneError = validatePhoneNumber(formData.phone_number);
     if (phoneError) newErrors.phone_number = phoneError;
 
-    const countryError = validateRequired(formData.country, "Country");
+    const countryError = validateRequired(formData.country, t("countryRequired"));
     if (countryError) newErrors.country = countryError;
 
     // Province/state and city are required together, and only where the region
@@ -156,11 +168,11 @@ export const ContactInfoEditForm: React.FC<ContactInfoEditFormProps> = ({
     if (hasRegions(formData.country)) {
       const regionError = validateRequired(
         formData.state_province,
-        regionLabelFor(formData.country),
+        regionRequired(formData.country),
       );
       if (regionError) newErrors.state_province = regionError;
 
-      const cityError = validateRequired(formData.city, "City");
+      const cityError = validateRequired(formData.city, t("cityRequired"));
       if (cityError) newErrors.city = cityError;
     }
 
@@ -183,18 +195,19 @@ export const ContactInfoEditForm: React.FC<ContactInfoEditFormProps> = ({
   return (
     <div id="contact-info-form" className="space-y-4 md:space-y-6">
       <PhoneField
-        label="Phone Number"
+        label={t("phone")}
         name="phone_number"
         value={formData.phone_number}
         onChange={(value) => handleFieldChange("phone_number", value)}
         onBlur={handlePhoneBlur}
         error={errors.phone_number}
         required
-        helperText="Select your country, then enter your number"
+        helperText={t("phoneHelper")}
       />
 
       {/* Location, narrowing down: country → state/province → city. */}
       <CountrySelect
+        label={t("country")}
         value={formData.country}
         onChange={(value) => handleFieldChange("country", value)}
         error={errors.country}
@@ -205,24 +218,30 @@ export const ContactInfoEditForm: React.FC<ContactInfoEditFormProps> = ({
           "province or state" does not mean the same thing everywhere. */}
       {hasRegions(formData.country) ? (
         <CustomDropdown
-          label={regionLabelFor(formData.country)}
+          label={regionLabel(formData.country)}
           name="state_province"
-          placeholder={`Select your ${regionLabelFor(formData.country).toLowerCase()}`}
+          placeholder={t("regionSelect", {
+            region: regionLabelKeyFor(formData.country),
+          })}
           value={formData.state_province}
           onChange={(value) => handleFieldChange("state_province", value)}
           options={regionsFor(formData.country).map((region) => ({
             value: region.code,
-            label: region.name,
+            label: localizedRegionName(
+              tProvinces,
+              formData.country,
+              region.code,
+            ),
           }))}
           error={errors.state_province}
           required
         />
       ) : (
         <FormField
-          label={regionLabelFor(formData.country)}
+          label={regionLabel(formData.country)}
           name="state_province"
           type="text"
-          placeholder="Optional"
+          placeholder={t("optional")}
           value={formData.state_province}
           onChange={(value) => handleFieldChange("state_province", value)}
           error={errors.state_province}
@@ -230,10 +249,10 @@ export const ContactInfoEditForm: React.FC<ContactInfoEditFormProps> = ({
       )}
 
       <FormField
-        label="City"
+        label={t("city")}
         name="city"
         type="text"
-        placeholder="Enter your city"
+        placeholder={t("cityPlaceholder")}
         value={formData.city}
         onChange={(value) => handleFieldChange("city", value)}
         error={errors.city}

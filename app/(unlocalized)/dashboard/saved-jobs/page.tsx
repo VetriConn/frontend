@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { useFormatter, useTranslations } from "next-intl";
 import {
   HiOutlineMapPin,
   HiOutlineClock,
@@ -14,9 +15,9 @@ import {
   HiOutlineTrash,
 } from "react-icons/hi2";
 import { useSavedJobs } from "@/hooks/useSavedJobs";
-import { formatJobPay } from "@/lib/job-display";
+import { localizedJobPay } from "@/lib/job-display";
 import { AuthGuard } from "@/components/auth/AuthGuard";
-import { fieldLabel, JOB_TYPE_LABELS } from "@/lib/job-fields";
+import { localizedFieldLabel } from "@/lib/job-fields";
 import { PANEL_SURFACE } from "@/components/ui/panelStyles";
 
 // ─── Types ──────────────────────────────────────────────────────────────────────
@@ -33,24 +34,24 @@ interface SavedJob {
 // ─── Empty State ────────────────────────────────────────────────────────────────
 
 function EmptyState() {
+  const t = useTranslations("App.search.savedJobs");
   return (
     <div className={`${PANEL_SURFACE} p-16 flex flex-col items-center justify-center text-center`}>
       <div className="w-20 h-20 rounded-full bg-gray-100 flex items-center justify-center mb-6">
         <HiOutlineBookmark className="w-9 h-9 text-gray-400" />
       </div>
       <h3 className="text-xl font-bold text-gray-900 mb-3">
-        You haven&apos;t saved any jobs yet
+        {t("emptyTitle")}
       </h3>
       <p className="text-sm text-gray-600 max-w-95 leading-relaxed mb-8">
-        Browse jobs and save ones you&apos;d like to apply for later. Your saved
-        jobs will appear here for easy access.
+        {t("emptyBody")}
       </p>
       <Link
         href="/dashboard/find-jobs"
         className="inline-flex items-center justify-center gap-2 bg-primary hover:bg-primary-hover text-white px-8 py-3 rounded-xl font-bold transition-all shadow-lg shadow-primary/25"
       >
         <HiOutlineMagnifyingGlass className="text-base" />
-        Browse Jobs
+        {t("browse")}
       </Link>
     </div>
   );
@@ -65,6 +66,7 @@ function SavedJobCard({
   job: SavedJob;
   onRemove: (id: string) => Promise<void>;
 }) {
+  const t = useTranslations("App.search.savedJobs");
   const [showConfirmDelete, setShowConfirmDelete] = useState(false);
 
   return (
@@ -72,13 +74,13 @@ function SavedJobCard({
       <div className="space-y-3">
         {/* Position */}
         <div>
-          <div className="text-sm font-medium text-gray-600 mb-1">Position</div>
+          <div className="text-sm font-medium text-gray-600 mb-1">{t("position")}</div>
           <div className="text-sm font-semibold text-gray-900">{job.role}</div>
         </div>
 
         {/* Company */}
         <div>
-          <div className="text-sm font-medium text-gray-600 mb-1">Company</div>
+          <div className="text-sm font-medium text-gray-600 mb-1">{t("company")}</div>
           <div className="flex items-center gap-1.5 text-sm text-gray-900">
             <HiOutlineBuildingOffice2 className="w-4 h-4 text-gray-400" />
             {job.company}
@@ -87,7 +89,7 @@ function SavedJobCard({
 
         {/* Location */}
         <div>
-          <div className="text-sm font-medium text-gray-600 mb-1">Location</div>
+          <div className="text-sm font-medium text-gray-600 mb-1">{t("location")}</div>
           <div className="flex items-center gap-1.5 text-sm text-gray-900">
             <HiOutlineMapPin className="w-4 h-4 text-gray-400" />
             {job.location}
@@ -96,7 +98,7 @@ function SavedJobCard({
 
         {/* Job Type */}
         <div>
-          <div className="text-sm font-medium text-gray-600 mb-1">Type</div>
+          <div className="text-sm font-medium text-gray-600 mb-1">{t("type")}</div>
           <div className="flex items-center gap-1.5 text-sm text-gray-900">
             <HiOutlineClock className="w-4 h-4 text-gray-400" />
             {job.jobType}
@@ -105,7 +107,7 @@ function SavedJobCard({
 
         {/* Salary */}
         <div>
-          <div className="text-sm font-medium text-gray-600 mb-1">Salary</div>
+          <div className="text-sm font-medium text-gray-600 mb-1">{t("salary")}</div>
           <div className="flex items-center gap-1.5 text-sm text-gray-900">
             <HiOutlineCurrencyDollar className="w-4 h-4 text-gray-400" />
             {job.salary}
@@ -120,7 +122,7 @@ function SavedJobCard({
             show. It has nothing under it until the data model stores a
             saved-at timestamp, and that is a product decision, not this. */}
         <div>
-          <div className="text-sm font-medium text-gray-600 mb-1">Saved</div>
+          <div className="text-sm font-medium text-gray-600 mb-1">{t("saved")}</div>
         </div>
       </div>
 
@@ -131,7 +133,7 @@ function SavedJobCard({
           className="inline-flex items-center justify-center gap-2 px-4 py-2 min-h-[44px] bg-primary hover:bg-primary-hover text-white font-semibold text-sm rounded-lg transition-colors no-underline"
         >
           <HiOutlineArrowTopRightOnSquare className="w-4 h-4" />
-          Apply Now
+          {t("applyNow")}
         </Link>
 
         {showConfirmDelete ? (
@@ -140,13 +142,13 @@ function SavedJobCard({
               onClick={() => onRemove(job.id)}
               className="flex-1 px-4 py-2 min-h-[44px] text-sm font-medium text-red-600 bg-red-50 border border-red-200 rounded-lg hover:bg-red-100 transition-colors"
             >
-              Remove
+              {t("remove")}
             </button>
             <button
               onClick={() => setShowConfirmDelete(false)}
               className="flex-1 px-4 py-2 min-h-[44px] text-sm font-medium text-gray-600 bg-white border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors"
             >
-              Cancel
+              {t("cancel")}
             </button>
           </div>
         ) : (
@@ -155,7 +157,7 @@ function SavedJobCard({
             className="inline-flex items-center justify-center gap-1.5 px-4 py-2 min-h-[44px] text-sm text-gray-600 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
           >
             <HiOutlineBookmarkSlash className="w-4 h-4" />
-            Remove from Saved
+            {t("removeFromSaved")}
           </button>
         )}
       </div>
@@ -166,6 +168,10 @@ function SavedJobCard({
 // ─── Page ───────────────────────────────────────────────────────────────────────
 
 export default function SavedJobsPage() {
+  const t = useTranslations("App.search.savedJobs");
+  const tField = useTranslations("JobFields");
+  const tJobs = useTranslations("Jobs");
+  const format = useFormatter();
   const { savedJobs: data, isLoading, removeSavedJob } = useSavedJobs();
 
   // No `|| []` on `data`: useSavedJobs defaults the SWR result to an array
@@ -175,7 +181,8 @@ export default function SavedJobsPage() {
     // listing shows its real "$18.50 hourly", and an unpaid volunteer role
     // reads "Volunteer, unpaid". "Competitive" is left for a listing that
     // states nothing about pay at all.
-    const salary = formatJobPay(job) ?? "Competitive";
+    const salary =
+      localizedJobPay(tJobs, format.number, job) ?? t("competitive");
 
     return {
       id: job.id || job._id,
@@ -184,7 +191,7 @@ export default function SavedJobsPage() {
       location: job.location || "Canada",
       // The stored column, labelled; empty when the listing doesn't state
       // one. Every saved job used to claim "Flexible" here regardless.
-      jobType: fieldLabel(JOB_TYPE_LABELS, job.job_type) ?? "",
+      jobType: localizedFieldLabel(tField, "jobType", job.job_type) ?? "",
       salary,
     };
   });
@@ -208,17 +215,16 @@ export default function SavedJobsPage() {
         {/* Page Header */}
         <div className="flex items-start justify-between mb-2">
           <h1 className="font-lato text-xl md:text-3xl font-bold text-gray-900">
-            Saved Jobs
+            {t("title")}
           </h1>
           {savedJobs.length > 0 && (
             <span className="text-sm text-gray-500 mt-2">
-              {savedJobs.length} job{savedJobs.length !== 1 && "s"} saved
+              {t("count", { count: savedJobs.length })}
             </span>
           )}
         </div>
         <p className="text-gray-600 text-sm mb-8 leading-relaxed">
-          Jobs you&apos;ve saved to review or apply for later. Take your time  - 
-          there&apos;s no rush.
+          {t("intro")}
         </p>
 
         {/* Divider */}
@@ -240,22 +246,22 @@ export default function SavedJobsPage() {
                 <thead>
                   <tr className="bg-gray-50 border-b border-gray-200">
                     <th className="px-4 py-3 text-left text-sm font-semibold text-gray-700">
-                      Position
+                      {t("position")}
                     </th>
                     <th className="px-4 py-3 text-left text-sm font-semibold text-gray-700">
-                      Company
+                      {t("company")}
                     </th>
                     <th className="px-4 py-3 text-left text-sm font-semibold text-gray-700">
-                      Location
+                      {t("location")}
                     </th>
                     <th className="px-4 py-3 text-left text-sm font-semibold text-gray-700">
-                      Type
+                      {t("type")}
                     </th>
                     <th className="px-4 py-3 text-left text-sm font-semibold text-gray-700">
-                      Salary
+                      {t("salary")}
                     </th>
                     <th className="px-4 py-3 text-right text-sm font-semibold text-gray-700">
-                      Actions
+                      {t("actions")}
                     </th>
                   </tr>
                 </thead>
@@ -299,14 +305,14 @@ export default function SavedJobsPage() {
                           <Link
                             href={`/jobs/${job.id}`}
                             className="p-2 min-h-[44px] min-w-[44px] text-primary hover:text-primary-hover hover:bg-red-50 rounded-lg transition-colors inline-flex items-center justify-center"
-                            aria-label="Apply to job"
+                            aria-label={t("applyLabel")}
                           >
                             <HiOutlineArrowTopRightOnSquare className="w-4 h-4" />
                           </Link>
                           <button
                             onClick={() => handleRemove(job.id)}
                             className="p-2 min-h-[44px] min-w-[44px] text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
-                            aria-label="Remove from saved jobs"
+                            aria-label={t("removeLabel")}
                           >
                             <HiOutlineTrash className="w-4 h-4" />
                           </button>
@@ -328,8 +334,7 @@ export default function SavedJobsPage() {
             {/* Footer message */}
             <div className="mt-8 pt-6 border-t border-gray-200">
               <p className="text-sm text-gray-500 text-center">
-                Your saved jobs are always here when you need them. Take your
-                time to review each opportunity before applying.
+                {t("footer")}
               </p>
             </div>
           </>

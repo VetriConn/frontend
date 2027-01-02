@@ -9,7 +9,6 @@
  * eventConsistencyErrors and one of these has to change with it.
  */
 import {
-  adminEventLabel,
   eventConsistencyProblems,
   eventFormProblems,
   isHttpLink,
@@ -228,13 +227,5 @@ describe("richTextWords", () => {
 
   it("keeps words in adjacent blocks apart", () => {
     expect(richTextWords("<p>One</p><p>Two</p>")).toBe("One Two");
-  });
-});
-
-describe("adminEventLabel", () => {
-  it("reads every vocabulary code as the console says it", () => {
-    expect(adminEventLabel("career-fair")).toBe("Career fair");
-    expect(adminEventLabel("in_person")).toBe("In person");
-    expect(adminEventLabel("published")).toBe("Published");
   });
 });

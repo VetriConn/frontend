@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useTranslations } from "next-intl";
 import { HiOutlineKey, HiOutlineArrowRight } from "react-icons/hi2";
 
 /**
@@ -23,6 +24,7 @@ import { HiOutlineKey, HiOutlineArrowRight } from "react-icons/hi2";
  * already on screen and opened.
  */
 export default function AdminPasswordNotice({ show }: { show: boolean }) {
+  const t = useTranslations("Admin.people.passwordNotice");
   const pathname = usePathname();
   if (!show || pathname?.startsWith("/admin/settings")) return null;
 
@@ -37,19 +39,17 @@ export default function AdminPasswordNotice({ show }: { show: boolean }) {
       />
       <div className="min-w-0 flex-1">
         <p className="text-sm font-semibold text-amber-900">
-          Set a new password to finish signing in
+          {t("title")}
         </p>
         <p className="mt-0.5 text-sm text-amber-800">
-          This account is still on its one-time bootstrap password, so the
-          rest of the console will not load until you replace it. Pages you
-          open before then will report that they could not load.
+          {t("body")}
         </p>
       </div>
       <Link
         href="/admin/settings"
         className="inline-flex min-h-[44px] shrink-0 items-center gap-2 rounded-lg bg-amber-600 px-4 text-sm font-semibold text-white no-underline transition-colors hover:bg-amber-700"
       >
-        Set a password
+        {t("action")}
         <HiOutlineArrowRight className="h-4 w-4" aria-hidden="true" />
       </Link>
     </div>

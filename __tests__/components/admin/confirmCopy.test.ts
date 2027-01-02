@@ -11,15 +11,29 @@
  * test can judge, but "does the same action say the same thing", which is
  * exactly what a shared module makes checkable.
  */
-import {
-  REJECT_JOB_CONFIRM,
-  UNPUBLISH_JOB_CONFIRM,
-  REJECT_COMPANY_CONFIRM,
-  REMOVE_POST_CONFIRM,
-  HIDE_NEWS_CONFIRM,
-  RESTORE_NEWS_CONFIRM,
-  userStandingConfirm,
-} from "@/components/pages/admin/confirmCopy";
+import { createTranslator } from "next-intl";
+import { confirmCopy } from "@/components/pages/admin/confirmCopy";
+import en from "@/messages/en";
+import fr from "@/messages/fr";
+
+const copyIn = (locale: "en" | "fr") =>
+  confirmCopy(
+    createTranslator({
+      locale,
+      messages: locale === "fr" ? fr : en,
+      namespace: "Admin.moderation.confirm",
+    }),
+  );
+
+const {
+  rejectJob: REJECT_JOB_CONFIRM,
+  unpublishJob: UNPUBLISH_JOB_CONFIRM,
+  rejectCompany: REJECT_COMPANY_CONFIRM,
+  removePost: REMOVE_POST_CONFIRM,
+  hideNews: HIDE_NEWS_CONFIRM,
+  restoreNews: RESTORE_NEWS_CONFIRM,
+  userStanding: userStandingConfirm,
+} = copyIn("en");
 
 /** Whoever the member dialog is about. It names them, so it needs a name. */
 const MEMBER = "Jordan Tremblay";
@@ -94,6 +108,19 @@ describe("confirm dialog copy", () => {
     // is the only thing that says which row was pressed.
     expect(userStandingConfirm(true, MEMBER).description).toContain(MEMBER);
     expect(userStandingConfirm(false, MEMBER).description).toContain(MEMBER);
+  });
+});
+
+describe("confirm dialog copy in French", () => {
+  it("names the action, and the member, in French", () => {
+    const french = copyIn("fr");
+    expect(french.rejectJob.title).toBe("Refuser cette offre d'emploi?");
+    expect(french.rejectJob.confirmLabel).toBe("Refuser l'offre");
+    expect(french.userStanding(true, MEMBER).description).toContain(MEMBER);
+    expect(french.userStanding(false, MEMBER).confirmLabel).toBe(
+      "Rétablir l'accès",
+    );
+    expect(JSON.stringify(french.cancelEvent)).not.toMatch(/[–—]|Cancel/);
   });
 });
 

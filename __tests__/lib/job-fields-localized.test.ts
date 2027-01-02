@@ -13,28 +13,17 @@ import { createTranslator } from "next-intl";
 import en from "@/messages/en";
 import fr from "@/messages/fr";
 import {
-  fieldLabel,
   localizedFieldLabel,
   BENEFITS,
-  BENEFIT_LABELS,
   EXPERIENCE_LEVELS,
-  EXPERIENCE_LEVEL_LABELS,
   INDUSTRIES,
-  INDUSTRY_LABELS,
   JOB_TYPES,
-  JOB_TYPE_LABELS,
   LANGUAGES,
-  LANGUAGE_LABELS,
   MIN_QUALIFICATIONS,
-  MIN_QUALIFICATION_LABELS,
   PHYSICAL_DEMANDS,
-  PHYSICAL_DEMAND_LABELS,
   SECURITY_CLEARANCES,
-  SECURITY_CLEARANCE_LABELS,
   WORK_ARRANGEMENTS,
-  WORK_ARRANGEMENT_LABELS,
   WORK_SCHEDULES,
-  WORK_SCHEDULE_LABELS,
   type JobFieldTranslator,
 } from "@/lib/job-fields";
 
@@ -61,40 +50,34 @@ const tFr: JobFieldTranslator = createTranslator({
 });
 
 const VOCABULARIES = [
-  { vocabulary: "jobType", codes: JOB_TYPES, english: JOB_TYPE_LABELS },
+  { vocabulary: "jobType", codes: JOB_TYPES },
   {
     vocabulary: "workArrangement",
-    codes: WORK_ARRANGEMENTS,
-    english: WORK_ARRANGEMENT_LABELS,
+    codes: WORK_ARRANGEMENTS
   },
   {
     vocabulary: "experienceLevel",
-    codes: EXPERIENCE_LEVELS,
-    english: EXPERIENCE_LEVEL_LABELS,
+    codes: EXPERIENCE_LEVELS
   },
   {
     vocabulary: "physicalDemands",
-    codes: PHYSICAL_DEMANDS,
-    english: PHYSICAL_DEMAND_LABELS,
+    codes: PHYSICAL_DEMANDS
   },
   {
     vocabulary: "workSchedule",
-    codes: WORK_SCHEDULES,
-    english: WORK_SCHEDULE_LABELS,
+    codes: WORK_SCHEDULES
   },
   {
     vocabulary: "securityClearance",
-    codes: SECURITY_CLEARANCES,
-    english: SECURITY_CLEARANCE_LABELS,
+    codes: SECURITY_CLEARANCES
   },
   {
     vocabulary: "minQualification",
-    codes: MIN_QUALIFICATIONS,
-    english: MIN_QUALIFICATION_LABELS,
+    codes: MIN_QUALIFICATIONS
   },
-  { vocabulary: "language", codes: LANGUAGES, english: LANGUAGE_LABELS },
-  { vocabulary: "industry", codes: INDUSTRIES, english: INDUSTRY_LABELS },
-  { vocabulary: "benefit", codes: BENEFITS, english: BENEFIT_LABELS },
+  { vocabulary: "language", codes: LANGUAGES },
+  { vocabulary: "industry", codes: INDUSTRIES },
+  { vocabulary: "benefit", codes: BENEFITS },
 ] as const;
 
 describe("localizedFieldLabel", () => {
@@ -137,13 +120,11 @@ describe("localizedFieldLabel", () => {
   );
 
   it.each(VOCABULARIES)(
-    "says every $vocabulary code in English as fieldLabel does on the dashboard",
-    ({ vocabulary, codes, english }) => {
-      const labels: Record<string, string> = english;
+    "has an English name for every $vocabulary code, exactly as the catalogue spells it",
+    ({ vocabulary, codes }) => {
+      const names: Record<string, string> = en.JobFields[vocabulary];
       for (const code of codes) {
-        expect(localizedFieldLabel(tEn, vocabulary, code)).toBe(
-          fieldLabel(labels, code),
-        );
+        expect(localizedFieldLabel(tEn, vocabulary, code)).toBe(names[code]);
       }
     },
   );
@@ -193,11 +174,13 @@ describe("localizedFieldLabel", () => {
     expect(t).not.toHaveBeenCalled();
   });
 
-  it("degrades an unknown value the same way fieldLabel does", () => {
-    for (const value of ["some-legacy-value", "night_shift", "x"]) {
-      expect(localizedFieldLabel(tFr, "workSchedule", value)).toBe(
-        fieldLabel(WORK_SCHEDULE_LABELS, value),
-      );
+  it("degrades an unknown value the same way in both languages", () => {
+    for (const t of [tEn, tFr]) {
+      expect(
+        ["some-legacy-value", "night_shift", "x"].map((value) =>
+          localizedFieldLabel(t, "workSchedule", value),
+        ),
+      ).toEqual(["Some legacy value", "Night shift", "X"]);
     }
   });
 });

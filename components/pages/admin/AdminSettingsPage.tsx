@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import useSWR from "swr";
 import clsx from "clsx";
+import { useFormatter, useTranslations } from "next-intl";
 import {
   HiOutlineShieldCheck,
   HiOutlineDocumentText,
@@ -18,6 +19,7 @@ import {
   HiOutlineComputerDesktop,
   HiOutlineEnvelope,
   HiOutlineCalendarDays,
+  HiOutlineLanguage,
   HiOutlineXMark,
 } from "react-icons/hi2";
 import {
@@ -32,17 +34,14 @@ import {
 } from "@/lib/api/admin";
 import { useToaster } from "@/components/ui/Toaster";
 import { getInitials } from "@/lib/initials";
-import { ROLE_LABEL } from "@/hooks/useAdminTeam";
 import { isSuperAdmin } from "@/lib/admin-permissions";
 import { useUserProfile } from "@/hooks/useUserProfile";
 import TwoFactorSetupDialog from "@/components/security/TwoFactorSetupDialog";
 import DisableTwoFactorDialog from "@/components/security/DisableTwoFactorDialog";
-import { formatDate, formatRelativeTime } from "@/lib/date-utils";
+import { localizedDay } from "@/lib/date-utils";
+import { useRelativeTime } from "@/components/dashboard/useRelativeTime";
+import { LanguageSetting } from "@/components/ui/LanguageSetting";
 import { PANEL_SURFACE } from "@/components/ui/panelStyles";
-
-// "Never" is the meaningful absence (a job that has not run yet); the
-// shared helper's "Recently" fallback would claim the opposite.
-const formatRelative = (iso?: string) => (iso ? formatRelativeTime(iso) : "Never");
 
 /**
  * The admin's own account page — the staff counterpart to the member profile.
@@ -87,7 +86,9 @@ const ReadField = ({
   icon?: React.ComponentType<{ className?: string }>;
   label: string;
   value?: React.ReactNode;
-}) => (
+}) => {
+  const t = useTranslations("Admin.content.settings");
+  return (
   <div className="flex items-start gap-3">
     {Icon && (
       <div className="w-9 h-9 rounded-lg bg-red-50 text-primary flex items-center justify-center shrink-0">
@@ -97,11 +98,12 @@ const ReadField = ({
     <div className="min-w-0">
       <p className="text-xs text-gray-500">{label}</p>
       <div className="text-sm font-medium text-gray-900 break-words mt-0.5">
-        {value || <span className="text-gray-400">Not set</span>}
+        {value || <span className="text-gray-400">{t("notSet")}</span>}
       </div>
     </div>
   </div>
-);
+  );
+};
 
 const SectionCard = ({
   title,
@@ -139,7 +141,9 @@ const EditButton = ({
 }: {
   editing: boolean;
   onClick: () => void;
-}) => (
+}) => {
+  const t = useTranslations("Admin.content.settings");
+  return (
   <button
     onClick={onClick}
     className={clsx(
@@ -150,15 +154,16 @@ const EditButton = ({
     )}
   >
     {editing ? (
-      "Cancel"
+      t("cancel")
     ) : (
       <>
-        <HiOutlinePencilSquare className="w-4 h-4" />
-        Edit
+        <HiOutlinePencilSquare className="w-4 h-4 shrink-0" />
+        {t("edit")}
       </>
     )}
   </button>
-);
+  );
+};
 
 const QuickAction = ({
   href,
@@ -180,7 +185,7 @@ const QuickAction = ({
       </div>
       <div className="min-w-0 flex-1 text-left">
         <p className="text-sm font-semibold text-gray-900">{title}</p>
-        <p className="text-xs text-gray-500 truncate">{subtitle}</p>
+        <p className="text-xs text-gray-500">{subtitle}</p>
       </div>
       <HiOutlineChevronRight className="w-4 h-4 text-gray-400 shrink-0" />
     </>
@@ -202,9 +207,9 @@ const QuickAction = ({
 
 
 
-/** Shorten a UA string to something a human can recognise their device by. */
-const describeDevice = (ua?: string) => {
-  if (!ua) return "Unknown device";
+/** Shorten a UA string to the browser and system a human would recognise. */
+const describeDevice = (ua?: string): { browser: string; os: string } | null => {
+  if (!ua) return null;
   const browser = /Edg/.test(ua)
     ? "Edge"
     : /Chrome/.test(ua)
@@ -213,7 +218,7 @@ const describeDevice = (ua?: string) => {
         ? "Safari"
         : /Firefox/.test(ua)
           ? "Firefox"
-          : "Browser";
+          : "";
   const os = /Mac OS X|Macintosh/.test(ua)
     ? "macOS"
     : /Windows/.test(ua)
@@ -225,12 +230,26 @@ const describeDevice = (ua?: string) => {
           : /Linux/.test(ua)
             ? "Linux"
             : "";
-  return os ? `${browser} on ${os}` : browser;
+  return { browser, os };
 };
 
 // ─── Page ────────────────────────────────────────────────────────────────────
 
 const AdminSettingsPage = () => {
+  const t = useTranslations("Admin.content.settings");
+  const tRoles = useTranslations("Admin.people.roles");
+  const format = useFormatter();
+  const relativeTime = useRelativeTime();
+  // "Never" is the meaningful absence; "Recently" would claim the opposite.
+  const formatRelative = (iso?: string) =>
+    iso ? relativeTime(iso) : t("never");
+  const formatDay = (iso?: string) => localizedDay(format.dateTime, iso) || "-";
+  const deviceName = (ua?: string) => {
+    const device = describeDevice(ua);
+    if (!device) return t("device.unknown");
+    const browser = device.browser || t("device.browser");
+    return device.os ? t("device.onOs", { browser, os: device.os }) : browser;
+  };
   const { settings, isLoading, mutate } = useAdminSettings();
   const { userProfile, mutateProfile } = useUserProfile();
   const isSuper = isSuperAdmin(userProfile);
@@ -286,15 +305,16 @@ const AdminSettingsPage = () => {
   }, [settings]);
 
   const fullName =
-    `${profile.first_name} ${profile.last_name}`.trim() || "Admin";
+    `${profile.first_name} ${profile.last_name}`.trim() ||
+    t("adminFallbackName");
   const twoFactorEnabled = !!settings?.two_factor_enabled;
 
   // The header's at-a-glance verdict, standing in for the member page's
   // "profile % complete": what actually protects a console account.
   const securityChecks = [
-    { label: "Two-factor authentication", ok: twoFactorEnabled },
-    { label: "Password set", ok: !userProfile?.must_change_password },
-    { label: "Contact email on file", ok: !!profile.email },
+    { label: t("checks.twoFactor"), ok: twoFactorEnabled },
+    { label: t("checks.passwordSet"), ok: !userProfile?.must_change_password },
+    { label: t("checks.contactEmail"), ok: !!profile.email },
   ];
   const securityScore = securityChecks.filter((c) => c.ok).length;
   const securityStrong = securityScore === securityChecks.length;
@@ -310,8 +330,8 @@ const AdminSettingsPage = () => {
     if (emailChanged && !profile.current_password) {
       showToast({
         type: "error",
-        title: "Password needed",
-        description: "Enter your current password to change your sign-in email.",
+        title: t("toasts.passwordNeededTitle"),
+        description: t("toasts.passwordNeededBody"),
       });
       return;
     }
@@ -325,11 +345,11 @@ const AdminSettingsPage = () => {
       });
       await mutate(settings ? { ...settings, ...profile } : settings, false);
       setEditingProfile(false);
-      showToast({ type: "success", title: "Profile updated" });
+      showToast({ type: "success", title: t("toasts.profileUpdated") });
     } catch (err) {
       showToast({
         type: "error",
-        title: "Couldn't update profile",
+        title: t("toasts.profileFailed"),
         description: err instanceof Error ? err.message : undefined,
       });
     } finally {
@@ -341,9 +361,8 @@ const AdminSettingsPage = () => {
     if (!passwordValid) {
       showToast({
         type: "error",
-        title: "Check the password fields",
-        description:
-          "New password must be 8+ characters and match the confirmation.",
+        title: t("toasts.checkPasswordTitle"),
+        description: t("toasts.checkPasswordBody"),
       });
       return;
     }
@@ -363,13 +382,13 @@ const AdminSettingsPage = () => {
       await Promise.all([mutate(), mutateSessions()]);
       showToast({
         type: "success",
-        title: "Password changed",
-        description: "You've been signed out on your other devices.",
+        title: t("toasts.passwordChanged"),
+        description: t("toasts.passwordChangedBody"),
       });
     } catch (err) {
       showToast({
         type: "error",
-        title: "Couldn't change password",
+        title: t("toasts.passwordFailed"),
         description: err instanceof Error ? err.message : undefined,
       });
     } finally {
@@ -388,11 +407,11 @@ const AdminSettingsPage = () => {
     try {
       await adminRevokeOwnSession(session._id);
       await mutateSessions();
-      showToast({ type: "success", title: "Session signed out" });
+      showToast({ type: "success", title: t("toasts.sessionEnded") });
     } catch (err) {
       showToast({
         type: "error",
-        title: "Couldn't sign out session",
+        title: t("toasts.sessionFailed"),
         description: err instanceof Error ? err.message : undefined,
       });
     }
@@ -402,10 +421,10 @@ const AdminSettingsPage = () => {
     <div className="max-w-7xl mx-auto pb-20">
       <div className="mb-6">
         <h1 className="text-xl md:text-3xl font-bold text-gray-900 mb-1">
-          My Admin Profile
+          {t("title")}
         </h1>
         <p className="text-gray-500 text-sm md:text-base">
-          Review your access and update your account
+          {t("description")}
         </p>
       </div>
 
@@ -437,7 +456,7 @@ const AdminSettingsPage = () => {
                   {settings?.admin_role && (
                     <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-700 ring-1 ring-indigo-200/70 text-xs font-semibold">
                       <HiOutlineShieldCheck className="w-3.5 h-3.5" />
-                      {ROLE_LABEL[settings.admin_role]}
+                      {tRoles(`${settings.admin_role}.name`)}
                     </span>
                   )}
                   <span
@@ -456,7 +475,10 @@ const AdminSettingsPage = () => {
                     ) : (
                       <HiOutlineExclamationTriangle className="w-3.5 h-3.5" />
                     )}
-                    Security {securityScore}/{securityChecks.length}
+                    {t("securityScore", {
+                      score: securityScore,
+                      total: securityChecks.length,
+                    })}
                   </span>
                 </div>
                 <p className="text-sm text-gray-600 mt-1">{profile.email}</p>
@@ -467,30 +489,36 @@ const AdminSettingsPage = () => {
                       <>
                         <HiOutlineCheckBadge className="w-4 h-4 text-emerald-600" />
                         <span className="text-emerald-700 font-medium">
-                          2FA enabled
+                          {t("twoFactorEnabled")}
                         </span>
                       </>
                     ) : (
                       <>
                         <HiOutlineExclamationTriangle className="w-4 h-4 text-amber-600" />
                         <span className="text-amber-700 font-medium">
-                          2FA off
+                          {t("twoFactorOff")}
                         </span>
                       </>
                     )}
                   </span>
                   <span className="text-gray-500">
-                    Last active:{" "}
-                    <span className="text-gray-700 font-medium">
-                      {formatRelative(settings?.last_active_at)}
-                    </span>
+                    {t.rich("lastActive", {
+                      value: () => (
+                        <span className="text-gray-700 font-medium">
+                          {formatRelative(settings?.last_active_at)}
+                        </span>
+                      ),
+                    })}
                   </span>
                   {settings?.created_at && (
                     <span className="text-gray-500">
-                      Admin since:{" "}
-                      <span className="text-gray-700 font-medium">
-                        {formatDate(settings.created_at)}
-                      </span>
+                      {t.rich("adminSince", {
+                        value: () => (
+                          <span className="text-gray-700 font-medium">
+                            {formatDay(settings.created_at)}
+                          </span>
+                        ),
+                      })}
                     </span>
                   )}
                 </div>
@@ -500,7 +528,7 @@ const AdminSettingsPage = () => {
 
           {/* ── Account information ── */}
           <SectionCard
-            title="Account Information"
+            title={t("accountTitle")}
             icon={HiOutlineUser}
             action={
               <EditButton
@@ -522,7 +550,7 @@ const AdminSettingsPage = () => {
             {editingProfile ? (
               <div className="space-y-4">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <Field label="First Name">
+                  <Field label={t("firstName")}>
                     <Input
                       value={profile.first_name}
                       onChange={(e) =>
@@ -530,7 +558,7 @@ const AdminSettingsPage = () => {
                       }
                     />
                   </Field>
-                  <Field label="Last Name">
+                  <Field label={t("lastName")}>
                     <Input
                       value={profile.last_name}
                       onChange={(e) =>
@@ -539,7 +567,7 @@ const AdminSettingsPage = () => {
                     />
                   </Field>
                 </div>
-                <Field label="Email">
+                <Field label={t("email")}>
                   <Input
                     type="email"
                     value={profile.email}
@@ -549,7 +577,7 @@ const AdminSettingsPage = () => {
                   />
                 </Field>
                 {emailChanged && (
-                  <Field label="Current password">
+                  <Field label={t("currentPassword")}>
                     <Input
                       type="password"
                       autoComplete="current-password"
@@ -562,7 +590,7 @@ const AdminSettingsPage = () => {
                       }
                     />
                     <p className="mt-1.5 text-xs text-gray-500">
-                      Needed because you&apos;re changing your sign-in email.
+                      {t("emailChangeHelp")}
                     </p>
                   </Field>
                 )}
@@ -572,7 +600,7 @@ const AdminSettingsPage = () => {
                     disabled={savingProfile}
                     className="inline-flex items-center gap-2 bg-primary text-white px-5 py-2.5 rounded-xl text-sm font-semibold hover:bg-primary-hover transition-colors disabled:opacity-60"
                   >
-                    {savingProfile ? "Saving…" : "Save changes"}
+                    {savingProfile ? t("saving") : t("saveChanges")}
                   </button>
                 </div>
               </div>
@@ -580,37 +608,42 @@ const AdminSettingsPage = () => {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
                 <ReadField
                   icon={HiOutlineUser}
-                  label="Name"
+                  label={t("name")}
                   value={isLoading ? "…" : fullName}
                 />
                 <ReadField
                   icon={HiOutlineEnvelope}
-                  label="Email"
+                  label={t("email")}
                   value={profile.email}
                 />
                 <ReadField
                   icon={HiOutlineShieldCheck}
-                  label="Admin role"
+                  label={t("adminRole")}
                   value={
                     settings?.admin_role
-                      ? ROLE_LABEL[settings.admin_role]
+                      ? tRoles(`${settings.admin_role}.name`)
                       : undefined
                   }
                 />
                 <ReadField
                   icon={HiOutlineCalendarDays}
-                  label="Admin since"
-                  value={formatDate(settings?.created_at)}
+                  label={t("adminSinceLabel")}
+                  value={formatDay(settings?.created_at)}
                 />
               </div>
             )}
           </SectionCard>
 
+          {/* ── Language ── */}
+          <SectionCard title={t("languageTitle")} icon={HiOutlineLanguage}>
+            <LanguageSetting hideLabel />
+          </SectionCard>
+
           {/* ── Security ── */}
           <SectionCard
-            title="Security"
+            title={t("securityTitle")}
             icon={HiOutlineLockClosed}
-            description="Password and two-factor authentication for your console account."
+            description={t("securityBody")}
           >
             <div className="divide-y divide-gray-100">
               {/* Password */}
@@ -618,10 +651,10 @@ const AdminSettingsPage = () => {
                 <div className="flex items-start justify-between gap-4">
                   <div className="min-w-0">
                     <p className="text-sm font-semibold text-gray-900">
-                      Password
+                      {t("password")}
                     </p>
                     <p className="text-xs text-gray-500 mt-0.5">
-                      Changing it signs you out everywhere else.
+                      {t("passwordHint")}
                     </p>
                   </div>
                   <EditButton
@@ -639,7 +672,7 @@ const AdminSettingsPage = () => {
 
                 {editingPassword && (
                   <div className="space-y-4 mt-4">
-                    <Field label="Current password">
+                    <Field label={t("currentPassword")}>
                       <Input
                         type="password"
                         value={password.current_password}
@@ -653,7 +686,7 @@ const AdminSettingsPage = () => {
                       />
                     </Field>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                      <Field label="New password">
+                      <Field label={t("newPassword")}>
                         <Input
                           type="password"
                           value={password.new_password}
@@ -666,7 +699,7 @@ const AdminSettingsPage = () => {
                           autoComplete="new-password"
                         />
                       </Field>
-                      <Field label="Confirm new password">
+                      <Field label={t("confirmPassword")}>
                         <Input
                           type="password"
                           value={password.confirm_password}
@@ -685,8 +718,7 @@ const AdminSettingsPage = () => {
                       password.confirm_password) &&
                       !passwordValid && (
                         <p className="text-xs text-rose-600">
-                          New password must be at least 8 characters and match
-                          the confirmation.
+                          {t("passwordRule")}
                         </p>
                       )}
                     <div className="flex justify-end">
@@ -695,7 +727,7 @@ const AdminSettingsPage = () => {
                         disabled={savingPassword || !passwordValid}
                         className="inline-flex items-center gap-2 bg-primary text-white px-5 py-2.5 rounded-xl text-sm font-semibold hover:bg-primary-hover transition-colors disabled:opacity-60"
                       >
-                        {savingPassword ? "Saving…" : "Change password"}
+                        {savingPassword ? t("saving") : t("changePassword")}
                       </button>
                     </div>
                   </div>
@@ -707,12 +739,12 @@ const AdminSettingsPage = () => {
               <div className="py-4 flex items-start justify-between gap-4">
                 <div className="min-w-0">
                   <p className="text-sm font-semibold text-gray-900">
-                    Two-factor authentication
+                    {t("twoFactor")}
                   </p>
                   <p className="text-xs text-gray-500 mt-0.5">
                     {twoFactorEnabled
-                      ? "Required at sign-in and for high-risk admin actions."
-                      : "Strongly recommended - admin actions need a second factor."}
+                      ? t("twoFactorRequired")
+                      : t("twoFactorRecommended")}
                   </p>
                 </div>
                 <button
@@ -728,7 +760,7 @@ const AdminSettingsPage = () => {
                       : "bg-red-50 text-primary hover:bg-red-100",
                   )}
                 >
-                  {twoFactorEnabled ? "Turn off" : "Set up"}
+                  {twoFactorEnabled ? t("turnOff") : t("setUp")}
                 </button>
               </div>
             </div>
@@ -736,9 +768,9 @@ const AdminSettingsPage = () => {
 
           {/* ── Active sessions ── */}
           <SectionCard
-            title="Active Sessions"
+            title={t("sessionsTitle")}
             icon={HiOutlineComputerDesktop}
-            description="Where your admin account is currently signed in."
+            description={t("sessionsBody")}
           >
             {!sessions ? (
               <div className="space-y-2">
@@ -750,7 +782,7 @@ const AdminSettingsPage = () => {
                 ))}
               </div>
             ) : sessions.length === 0 ? (
-              <p className="text-sm text-gray-500">No other active sessions.</p>
+              <p className="text-sm text-gray-500">{t("noSessions")}</p>
             ) : (
               <ul className="divide-y divide-gray-100 -my-3">
                 {sessions.map((s) => (
@@ -763,11 +795,17 @@ const AdminSettingsPage = () => {
                     </div>
                     <div className="min-w-0 flex-1">
                       <p className="text-sm font-medium text-gray-900 truncate">
-                        {describeDevice(s.userAgent)}
+                        {deviceName(s.userAgent)}
                       </p>
                       <p className="text-xs text-gray-500">
-                        {s.ip ? `${s.ip} · ` : ""}
-                        Active {formatRelative(s.lastSeenAt)}
+                        {s.ip
+                          ? t("sessionActiveIp", {
+                              ip: s.ip,
+                              when: formatRelative(s.lastSeenAt),
+                            })
+                          : t("sessionActive", {
+                              when: formatRelative(s.lastSeenAt),
+                            })}
                       </p>
                     </div>
                     <button
@@ -775,7 +813,7 @@ const AdminSettingsPage = () => {
                       className="shrink-0 inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-gray-200 bg-white text-xs font-semibold text-gray-700 hover:bg-rose-50 hover:text-rose-600 hover:border-rose-200 transition-colors"
                     >
                       <HiOutlineXMark className="w-3.5 h-3.5" />
-                      Sign out
+                      {t("signOut")}
                     </button>
                   </li>
                 ))}
@@ -792,29 +830,29 @@ const AdminSettingsPage = () => {
         <aside className="space-y-4 md:space-y-6 lg:col-span-1 lg:sticky lg:top-24 lg:self-start">
           <div className={`${PANEL_SURFACE} overflow-hidden`}>
             <h2 className="font-lato text-lg font-bold text-gray-900 px-4 pt-5 pb-3">
-              Quick Actions
+              {t("quickActions")}
             </h2>
             <div className="divide-y divide-gray-100">
               <QuickAction
                 href="/admin"
                 icon={HiOutlineShieldCheck}
-                title="Admin dashboard"
-                subtitle="Platform overview and queues"
+                title={t("dashboardTitle")}
+                subtitle={t("dashboardBody")}
               />
               {isSuper && (
                 <QuickAction
                   href="/admin/team"
                   icon={HiOutlineUserGroup}
-                  title="Admin team"
-                  subtitle="Manage who has console access"
+                  title={t("teamTitle")}
+                  subtitle={t("teamBody")}
                 />
               )}
               {isSuper && (
                 <QuickAction
                   href="/admin/team/audit-log"
                   icon={HiOutlineDocumentText}
-                  title="Audit log"
-                  subtitle="Every admin action taken"
+                  title={t("auditTitle")}
+                  subtitle={t("auditBody")}
                 />
               )}
               <QuickAction
@@ -824,8 +862,10 @@ const AdminSettingsPage = () => {
                     : setTwoFactorSetupOpen(true)
                 }
                 icon={HiOutlineKey}
-                title="Two-factor authentication"
-                subtitle={twoFactorEnabled ? "Enabled" : "Not set up yet"}
+                title={t("twoFactor")}
+                subtitle={
+                  twoFactorEnabled ? t("twoFactorOn") : t("twoFactorNotSetUp")
+                }
               />
             </div>
           </div>
@@ -833,7 +873,7 @@ const AdminSettingsPage = () => {
           {/* Security checklist — what the header badge is counting. */}
           <div className={`${PANEL_SURFACE} p-5`}>
             <h2 className="font-lato text-lg font-bold text-gray-900 mb-3">
-              Security checklist
+              {t("checklistTitle")}
             </h2>
             <ul className="space-y-2.5">
               {securityChecks.map((c) => (

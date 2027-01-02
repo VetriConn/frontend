@@ -18,7 +18,8 @@
  * other tour test still passes and this one fails.
  */
 import React from "react";
-import { render, screen, act, within } from "@testing-library/react";
+import { screen, act, within } from "@testing-library/react";
+import { renderWithIntl } from "@/test-utils/renderWithIntl";
 import { TourProvider, useTour } from "@/components/tour/TourProvider";
 import { MENU_TOGGLE_ID } from "@/lib/tour/anchors";
 
@@ -74,7 +75,7 @@ describe("a step that waits on the reader", () => {
   });
 
   it("advances the moment the drawer opens, with no timer run", async () => {
-    render(
+    renderWithIntl(
       <TourProvider>
         <Starter />
       </TourProvider>,
@@ -99,7 +100,7 @@ describe("a step that waits on the reader", () => {
   });
 
   it("does not advance while the drawer is still shut", async () => {
-    render(
+    renderWithIntl(
       <TourProvider>
         <Starter />
       </TourProvider>,

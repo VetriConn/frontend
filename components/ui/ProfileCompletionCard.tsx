@@ -1,5 +1,6 @@
 "use client";
 import React from "react";
+import { useTranslations } from "next-intl";
 import { CheckCircleIcon } from "@/components/ui/CheckCircleIcon";
 import type { CompletionStatus } from "@/lib/profile-utils";
 import { PANEL_SURFACE } from "./panelStyles";
@@ -13,6 +14,7 @@ export const ProfileCompletionCard: React.FC<ProfileCompletionCardProps> = ({
   completion,
   onSectionClick,
 }) => {
+  const t = useTranslations("App.profile.completion");
   const { percentage, items, incompleteSections } = completion;
 
   const handleSectionClick = (field: string, scrollTo: string) => {
@@ -31,17 +33,17 @@ export const ProfileCompletionCard: React.FC<ProfileCompletionCardProps> = ({
     <div className={`${PANEL_SURFACE} p-4 md:p-6 lg:mt-20`}>
       <div className="flex-1">
         <h3 className="text-lg md:text-xl font-bold text-gray-900 mb-2">
-          Profile Completion
+          {t("title")}
         </h3>
 
         {/* Completion percentage and progress bar */}
         <div className="mb-4">
           <div className="flex items-center justify-between mb-2">
             <span className="text-sm text-gray-600">
-              {isComplete ? "Complete!" : "In Progress"}
+              {isComplete ? t("done") : t("inProgress")}
             </span>
             <span className="text-sm font-semibold text-gray-900">
-              {percentage}%
+              {t("percent", { percent: percentage })}
             </span>
           </div>
           <div className="w-full h-2 bg-gray-100 rounded-full overflow-hidden">
@@ -58,7 +60,7 @@ export const ProfileCompletionCard: React.FC<ProfileCompletionCardProps> = ({
               aria-valuenow={percentage}
               aria-valuemin={0}
               aria-valuemax={100}
-              aria-label={`Profile ${percentage}% complete`}
+              aria-label={t("barAria", { percent: percentage })}
             />
           </div>
         </div>
@@ -78,7 +80,9 @@ export const ProfileCompletionCard: React.FC<ProfileCompletionCardProps> = ({
                   : "text-gray-700 hover:text-primary cursor-pointer"
               }`}
               disabled={item.isComplete}
-              aria-label={`${item.label} - ${item.isComplete ? "completed" : "incomplete, click to navigate"}`}
+              aria-label={t(item.isComplete ? "itemDone" : "itemTodo", {
+                label: t(`fields.${item.field}`),
+              })}
             >
               {item.isComplete ? (
                 <CheckCircleIcon color="green" size={18} className="shrink-0" />
@@ -86,7 +90,7 @@ export const ProfileCompletionCard: React.FC<ProfileCompletionCardProps> = ({
                 <span aria-hidden="true" className="w-3 h-3 rounded-full bg-gray-300 shrink-0" />
               )}
               <span className={item.isComplete ? "line-through" : ""}>
-                {item.label}
+                {t(`fields.${item.field}`)}
               </span>
             </button>
           ))}
@@ -97,7 +101,7 @@ export const ProfileCompletionCard: React.FC<ProfileCompletionCardProps> = ({
           <div className="flex items-center gap-2 p-3 bg-green-50 rounded-lg border border-green-200">
             <CheckCircleIcon color="green" size={18} className="shrink-0" />
             <span className="text-sm font-medium text-green-800">
-              Your profile is complete!
+              {t("allDone")}
             </span>
           </div>
         ) : (
@@ -109,9 +113,9 @@ export const ProfileCompletionCard: React.FC<ProfileCompletionCardProps> = ({
               }
             }}
             className="w-full px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary-hover transition-colors font-medium text-sm cursor-pointer"
-            aria-label="Complete your profile"
+            aria-label={t("ctaAria")}
           >
-            Complete profile
+            {t("cta")}
           </button>
         )}
       </div>

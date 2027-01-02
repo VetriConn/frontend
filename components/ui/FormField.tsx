@@ -1,6 +1,7 @@
 "use client";
 
 import clsx from "clsx";
+import { useTranslations } from "next-intl";
 import {
   FIELD_BASE,
   fieldBorder,
@@ -44,6 +45,7 @@ export const FormField = ({
   options = [],
   disabled = false,
 }: FormFieldProps) => {
+  const t = useTranslations("Shared.field");
   const inputId = `field-${name}`;
   const helperId = helperText ? `${inputId}-helper` : undefined;
   const errorId = error ? `${inputId}-error` : undefined;
@@ -62,7 +64,7 @@ export const FormField = ({
       >
         {label}
         {optional && (
-          <span className="text-gray-400 font-normal ml-1">(optional)</span>
+          <span className="text-gray-400 font-normal ml-1">{t("optional")}</span>
         )}
         {required && <RequiredMark />}
       </label>
@@ -81,7 +83,7 @@ export const FormField = ({
           aria-invalid={!!error}
         >
           <option value="" disabled>
-            {placeholder || "Select an option"}
+            {placeholder || t("selectPlaceholder")}
           </option>
           {options.map((option) => (
             <option key={option.value} value={option.value}>

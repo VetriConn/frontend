@@ -17,7 +17,7 @@
  * however the alternatives are ordered. Running the patterns in sequence and
  * stopping at the first hit is what actually encodes the precedence.
  *
- * Safari reads `Version/`, not `Safari/` — the latter is the WebKit build, so
+ * Safari reads `Version/`, not `Safari/`, the latter is the WebKit build, so
  * Safari 17.4 announces "Safari/605.1.15" and would be reported as version
  * 605. CriOS and FxiOS are Chrome and Firefox on iOS, which carry no
  * `Chrome/` or `Firefox/` token at all.
@@ -61,13 +61,20 @@ const firstMatch = (
  * Returns "" for a missing or unrecognisable agent rather than guessing.
  * A bare platform ("Windows") is returned when nothing identifies the
  * browser, since half an answer still narrows a support question.
+ *
+ * `onPlatform` words the pair in the reader's language.
  */
-export const describeAgent = (agent?: string): string => {
+export const describeAgent = (
+  agent?: string,
+  onPlatform: (browser: string, platform: string) => string = (b, p) =>
+    `${b} on ${p}`,
+): string => {
   if (!agent) return "";
   const platform = firstMatch(PLATFORMS, agent)?.[0] ?? "";
   const browser = firstMatch(BROWSERS, agent);
   if (!browser) return platform;
   const [name, hit] = browser;
   const version = hit[1] ? ` ${hit[1]}` : "";
-  return `${name}${version}${platform ? ` on ${platform}` : ""}`;
+  const named = `${name}${version}`;
+  return platform ? onPlatform(named, platform) : named;
 };

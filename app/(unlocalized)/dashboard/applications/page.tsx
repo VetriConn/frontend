@@ -6,6 +6,7 @@ import { ListLoadError } from "@/components/ui/ListLoadError";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import useSWR from "swr";
+import { useFormatter, useTranslations } from "next-intl";
 import { getReceivedApplications, updateApplicationStatus } from "@/lib/api";
 import { isApiStatus } from "@/lib/api/client";
 import { useToaster } from "@/components/ui/Toaster";
@@ -22,7 +23,7 @@ import {
   HiOutlineEye,
   HiOutlineFlag,
 } from "react-icons/hi2";
-import { formatDate } from "@/lib/date-utils";
+import { localizedDay } from "@/lib/date-utils";
 import { CustomDropdown } from "@/components/ui/CustomDropdown";
 import { Pagination } from "@/components/ui/Pagination";
 import KebabMenu, {
@@ -37,37 +38,31 @@ import {
 } from "@/components/pages/dashboard/applications/applicationDecisions";
 import { PANEL_SURFACE } from "@/components/ui/panelStyles";
 
+type ApplicantsTranslator = ReturnType<
+  typeof useTranslations<"App.hiring.applicants">
+>;
+
 /** Applicants per page. The endpoint caps at MAX_PAGE_SIZE (100). */
 const APPLICATIONS_PER_PAGE = 25;
 
+const STATUS_TONES = {
+  accepted: "bg-green-50 text-green-700",
+  rejected: "bg-red-50 text-red-700",
+  reviewed: "bg-blue-50 text-blue-700",
+  pending: "bg-yellow-50 text-yellow-700",
+} as const;
+
 function ApplicationStatusBadge({ status }: { status: string }) {
-  if (status === "accepted") {
-    return (
-      <span className="inline-flex px-2.5 py-0.5 rounded-full text-sm font-medium bg-green-50 text-green-700">
-        Accepted
-      </span>
-    );
-  }
-
-  if (status === "rejected") {
-    return (
-      <span className="inline-flex px-2.5 py-0.5 rounded-full text-sm font-medium bg-red-50 text-red-700">
-        Rejected
-      </span>
-    );
-  }
-
-  if (status === "reviewed") {
-    return (
-      <span className="inline-flex px-2.5 py-0.5 rounded-full text-sm font-medium bg-blue-50 text-blue-700">
-        Reviewed
-      </span>
-    );
-  }
-
+  const t = useTranslations("App.hiring.applicants.status");
+  const key =
+    status === "accepted" || status === "rejected" || status === "reviewed"
+      ? status
+      : "pending";
   return (
-    <span className="inline-flex px-2.5 py-0.5 rounded-full text-sm font-medium bg-yellow-50 text-yellow-700">
-      Pending
+    <span
+      className={`inline-flex px-2.5 py-0.5 rounded-full text-sm font-medium ${STATUS_TONES[key]}`}
+    >
+      {t(key)}
     </span>
   );
 }
@@ -78,6 +73,7 @@ function ApplicationStatusBadge({ status }: { status: string }) {
  * flag reads as "worth a closer look", not "disqualified".
  */
 function MatchCell({ score, flagged }: { score?: number; flagged?: boolean }) {
+  const t = useTranslations("App.hiring.applicants");
   if (typeof score !== "number") {
     return <span className="text-sm text-gray-500"> - </span>;
   }
@@ -92,15 +88,15 @@ function MatchCell({ score, flagged }: { score?: number; flagged?: boolean }) {
       <span
         className={`inline-flex px-2.5 py-0.5 rounded-full text-sm font-semibold ${tone}`}
       >
-        {score}%
+        {t("percent", { value: score })}
       </span>
       {flagged && (
         <span
-          title="A knockout question wasn't met - worth a closer look"
+          title={t("flagTitle")}
           className="inline-flex items-center gap-1 rounded-full bg-red-50 px-2 py-0.5 text-sm font-medium text-red-600"
         >
-          <HiOutlineFlag className="w-3.5 h-3.5" />
-          Flag
+          <HiOutlineFlag className="w-3.5 h-3.5 shrink-0" />
+          {t("flag")}
         </span>
       )}
     </div>
@@ -120,11 +116,13 @@ function candidateNameOf(app: ApplicationItem): string | undefined {
 /** How each status reads as a menu item when it is a first decision. */
 const STATUS_ACTIONS: Record<
   EmployerStatus,
-  Pick<KebabAction, "label" | "icon" | "danger">
+  Pick<KebabAction, "icon" | "danger"> & {
+    labelKey: "markReviewed" | "accept" | "reject";
+  }
 > = {
-  reviewed: { label: "Mark as reviewed", icon: HiOutlineUser },
-  accepted: { label: "Accept", icon: HiOutlineCheck },
-  rejected: { label: "Reject", icon: HiOutlineXMark, danger: true },
+  reviewed: { labelKey: "markReviewed", icon: HiOutlineUser },
+  accepted: { labelKey: "accept", icon: HiOutlineCheck },
+  rejected: { labelKey: "reject", icon: HiOutlineXMark, danger: true },
 };
 
 /**
@@ -141,10 +139,11 @@ function rowActions(
   busy: boolean,
   onStatusChange: (app: ApplicationItem, status: EmployerStatus) => void,
   onView: () => void,
+  t: ApplicantsTranslator,
 ): KebabAction[] {
   const actions: KebabAction[] = [
     {
-      label: "View candidate",
+      label: t("viewCandidate"),
       icon: HiOutlineEye,
       onClick: onView,
     },
@@ -152,7 +151,7 @@ function rowActions(
 
   if (app.resume_url) {
     actions.push({
-      label: "Download resume",
+      label: t("downloadResume"),
       icon: HiOutlineDocumentArrowDown,
       onClick: () => {
         window.open(app.resume_url!, "_blank", "noopener,noreferrer");
@@ -161,11 +160,12 @@ function rowActions(
   }
 
   for (const status of availableStatuses(app.status)) {
+    const { labelKey, ...item } = STATUS_ACTIONS[status];
     actions.push({
-      ...STATUS_ACTIONS[status],
-      ...(reversesDecision(app.status, status)
-        ? { label: `Change to ${status}` }
-        : {}),
+      ...item,
+      label: reversesDecision(app.status, status)
+        ? t(status === "rejected" ? "changeToRejected" : "changeToAccepted")
+        : t(labelKey),
       disabled: busy,
       onClick: () => onStatusChange(app, status),
     });
@@ -181,6 +181,8 @@ interface PendingReversal {
 }
 
 export default function ApplicationsPage() {
+  const t = useTranslations("App.hiring.applicants");
+  const format = useFormatter();
   const { showToast } = useToaster();
   const router = useRouter();
   const [busyApplicationId, setBusyApplicationId] = useState<string | null>(
@@ -229,7 +231,7 @@ export default function ApplicationsPage() {
           ""
         ).toLowerCase();
         const jobRole = (
-          typeof app.job_id === "object" ? app.job_id.role : "job posting"
+          typeof app.job_id === "object" ? app.job_id.role : t("jobPosting")
         ).toLowerCase();
         const companyName = (
           typeof app.job_id === "object" ? app.job_id.company_name : ""
@@ -259,7 +261,7 @@ export default function ApplicationsPage() {
       });
     }
     return filtered;
-  }, [applications, searchQuery, selectedStatus, sortBy]);
+  }, [applications, searchQuery, selectedStatus, sortBy, t]);
 
   const counts = useMemo(() => {
     const res = {
@@ -287,14 +289,14 @@ export default function ApplicationsPage() {
       await mutate();
       showToast({
         type: "success",
-        title: "Application updated",
-        description: `Status changed to ${status}`,
+        title: t("toast.updatedTitle"),
+        description: t(`toast.updatedBody.${status}`),
       });
     } catch (err) {
       const message =
         err instanceof Error
           ? err.message
-          : "Couldn't update application status";
+          : t("toast.updateFallback");
       // 409: the server refused the move, for one of two reasons, and says
       // which in its own sentence. Either the application has been decided
       // and the move would take it back to pending or reviewed, or its
@@ -308,13 +310,13 @@ export default function ApplicationsPage() {
         await mutate();
         showToast({
           type: "error",
-          title: "Status not changed",
+          title: t("toast.notChanged"),
           description: message,
         });
       } else {
         showToast({
           type: "error",
-          title: "Update failed",
+          title: t("toast.failed"),
           description: message,
         });
       }
@@ -352,35 +354,35 @@ export default function ApplicationsPage() {
     reversal !== null && busyApplicationId === reversal.application._id;
 
   const statusOptions = [
-    { value: "all", label: `All applications (${counts.all})` },
-    { value: "pending", label: `Pending (${counts.pending})` },
-    { value: "reviewed", label: `Reviewed (${counts.reviewed})` },
-    { value: "accepted", label: `Accepted (${counts.accepted})` },
-    { value: "rejected", label: `Rejected (${counts.rejected})` },
+    { value: "all", label: t("filterAll", { count: counts.all }) },
+    { value: "pending", label: t("filterPending", { count: counts.pending }) },
+    { value: "reviewed", label: t("filterReviewed", { count: counts.reviewed }) },
+    { value: "accepted", label: t("filterAccepted", { count: counts.accepted }) },
+    { value: "rejected", label: t("filterRejected", { count: counts.rejected }) },
   ];
 
   const sortOptions = [
-    { value: "recent", label: "Most recent" },
-    { value: "match", label: "Best match" },
+    { value: "recent", label: t("sortRecent") },
+    { value: "match", label: t("sortMatch") },
   ];
 
   return (
     <AuthGuard>
       <div className="w-full">
         <div className="mb-8">
-          <h1 className="text-2xl font-bold text-gray-900 mb-1">Applicants</h1>
+          <h1 className="text-2xl font-bold text-gray-900 mb-1">{t("title")}</h1>
           <p className="text-gray-600">
-            Review and manage candidates who have applied to your job postings.
+            {t("subtitle")}
           </p>
         </div>
 
         {showLoadError ? (
-          <ListLoadError what="applications" onRetry={() => mutate()} />
+          <ListLoadError what={t("loadErrorWhat")} onRetry={() => mutate()} />
         ) : isLoading ? (
           <div className="flex flex-col items-center justify-center py-20">
             <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-primary mb-4"></div>
             <p className="text-sm text-gray-600 font-medium">
-              Loading applications...
+              {t("loading")}
             </p>
           </div>
         ) : applications.length > 0 ? (
@@ -393,7 +395,7 @@ export default function ApplicationsPage() {
                   htmlFor="applicants-search"
                   className="flex h-5 items-end mb-1.5 text-sm font-medium text-gray-700"
                 >
-                  Search
+                  {t("searchLabel")}
                 </label>
                 <div className="relative">
                   <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
@@ -404,7 +406,7 @@ export default function ApplicationsPage() {
                     type="text"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Search by candidate name, email, or job title..."
+                    placeholder={t("searchPlaceholder")}
                     className="w-full h-11 pl-10 pr-4 bg-white border border-gray-200 rounded-lg text-sm placeholder-gray-400 focus:outline-none focus:border-gray-500 focus:ring-2 focus:ring-gray-300/60 transition-all"
                   />
                 </div>
@@ -412,10 +414,10 @@ export default function ApplicationsPage() {
 
               <div className="w-full sm:w-56 shrink-0 [&>div]:mb-0 [&>div]:gap-0 [&_button]:h-11 [&_button]:!py-0">
                 <CustomDropdown
-                  label="Status"
+                  label={t("statusLabel")}
                   labelClassName="flex h-5 items-end mb-1.5 text-sm font-medium text-gray-700"
                   name="applicants-status"
-                  placeholder="All applications"
+                  placeholder={t("allPlaceholder")}
                   value={selectedStatus}
                   onChange={setSelectedStatus}
                   options={statusOptions}
@@ -424,10 +426,10 @@ export default function ApplicationsPage() {
 
               <div className="w-full sm:w-44 shrink-0 [&>div]:mb-0 [&>div]:gap-0 [&_button]:h-11 [&_button]:!py-0">
                 <CustomDropdown
-                  label="Sort"
+                  label={t("sortLabel")}
                   labelClassName="flex h-5 items-end mb-1.5 text-sm font-medium text-gray-700"
                   name="applicants-sort"
-                  placeholder="Most recent"
+                  placeholder={t("sortRecent")}
                   value={sortBy}
                   onChange={(val) => setSortBy(val as "recent" | "match")}
                   options={sortOptions}
@@ -443,22 +445,22 @@ export default function ApplicationsPage() {
                     <thead>
                       <tr className="bg-gray-50 border-b border-gray-200">
                         <th className="px-6 py-4 text-sm font-semibold text-gray-600 uppercase tracking-wider">
-                          Applicant
+                          {t("columnApplicant")}
                         </th>
                         <th className="px-6 py-4 text-sm font-semibold text-gray-600 uppercase tracking-wider">
-                          Applied For
+                          {t("columnAppliedFor")}
                         </th>
                         <th className="px-6 py-4 text-sm font-semibold text-gray-600 uppercase tracking-wider">
-                          Date
+                          {t("columnDate")}
                         </th>
                         <th className="px-6 py-4 text-sm font-semibold text-gray-600 uppercase tracking-wider">
-                          Status
+                          {t("columnStatus")}
                         </th>
                         <th className="px-6 py-4 text-sm font-semibold text-gray-600 uppercase tracking-wider">
-                          Match
+                          {t("columnMatch")}
                         </th>
                         <th className="px-6 py-4 text-sm font-semibold text-gray-600 uppercase tracking-wider text-right">
-                          Actions
+                          {t("columnActions")}
                         </th>
                       </tr>
                     </thead>
@@ -498,7 +500,7 @@ export default function ApplicationsPage() {
                                   (
                                     candidateOf(app)?.full_name ||
                                     app.full_name ||
-                                    "U"
+                                    t("unknownUser")
                                   )
                                     .charAt(0)
                                     .toUpperCase()
@@ -511,12 +513,12 @@ export default function ApplicationsPage() {
                                 >
                                   {candidateOf(app)?.full_name ||
                                     app.full_name ||
-                                    "Unknown User"}
+                                    t("unknownUser")}
                                 </Link>
                                 <p className="text-sm text-gray-600">
                                   {candidateOf(app)?.email ||
                                     app.email ||
-                                    "No email provided"}
+                                    t("noEmail")}
                                 </p>
                               </div>
                             </div>
@@ -527,7 +529,7 @@ export default function ApplicationsPage() {
                               <div className="min-w-0">
                                 {typeof app.job_id === "string" ? (
                                   <p className="text-sm text-gray-700 font-medium truncate max-w-[17.5rem]">
-                                    Job posting
+                                    {t("jobPosting")}
                                   </p>
                                 ) : (
                                   <>
@@ -545,7 +547,7 @@ export default function ApplicationsPage() {
                           <td className="px-6 py-4 text-sm text-gray-600">
                             <div className="flex items-center gap-2">
                               <HiOutlineCalendar className="w-4 h-4 text-gray-400" />
-                              {formatDate(app.createdAt)}
+                              {localizedDay(format.dateTime, app.createdAt) || "-"}
                             </div>
                           </td>
                           <td className="px-6 py-4">
@@ -560,9 +562,11 @@ export default function ApplicationsPage() {
                           <td className="px-6 py-4 text-right">
                             <div className="inline-flex justify-end">
                               <KebabMenu
-                                label={`Actions for ${
-                                  candidateNameOf(app) ?? "applicant"
-                                }`}
+                                label={t("rowActions", {
+                                  name:
+                                    candidateNameOf(app) ??
+                                    t("rowActionsFallback"),
+                                })}
                                 actions={rowActions(
                                   app,
                                   busyApplicationId === app._id,
@@ -571,6 +575,7 @@ export default function ApplicationsPage() {
                                     router.push(
                                       `/dashboard/applications/${app._id}`,
                                     ),
+                                  t,
                                 )}
                               />
                             </div>
@@ -587,7 +592,7 @@ export default function ApplicationsPage() {
                     page={page}
                     totalPages={totalPages}
                     onPageChange={setPage}
-                    summary={`${totalItems} application${totalItems === 1 ? "" : "s"} in total`}
+                    summary={t("total", { count: totalItems })}
                   />
                 </div>
               </div>
@@ -597,11 +602,10 @@ export default function ApplicationsPage() {
                   <HiOutlineMagnifyingGlass className="w-8 h-8 text-gray-300" />
                 </div>
                 <h3 className="text-lg font-semibold text-gray-900 mb-2">
-                  No matching applications found
+                  {t("noMatchTitle")}
                 </h3>
                 <p className="text-sm text-gray-600 max-w-sm mx-auto">
-                  Try adjusting your search terms or status filters to find what
-                  you are looking for.
+                  {t("noMatchBody")}
                 </p>
               </div>
             )}
@@ -612,11 +616,10 @@ export default function ApplicationsPage() {
               <HiOutlineUserGroup className="w-8 h-8 text-gray-300" />
             </div>
             <h3 className="text-lg font-semibold text-gray-900 mb-2">
-              No applications yet
+              {t("emptyTitle")}
             </h3>
             <p className="text-sm text-gray-600 max-w-sm mx-auto">
-              When candidates apply to your job postings, they will appear here
-              for you to review.
+              {t("emptyBody")}
             </p>
           </div>
         )}
@@ -626,8 +629,8 @@ export default function ApplicationsPage() {
         open={reversal !== null}
         title={
           reversal?.status === "rejected"
-            ? "Change this decision to rejected?"
-            : "Change this decision to accepted?"
+            ? t("reversal.titleRejected")
+            : t("reversal.titleAccepted")
         }
         subject={
           reversal
@@ -643,20 +646,24 @@ export default function ApplicationsPage() {
         }
         description={
           reversal
-            ? `${
-                candidateNameOf(reversal.application) ?? "This applicant"
-              } has already been told this application was ${
-                reversal.application.status
-              }. Changing it to ${
-                reversal.status
-              } sends them another update. A decided application cannot go back to pending or reviewed.`
+            ? t(
+                reversal.status === "rejected"
+                  ? "reversal.toRejected"
+                  : "reversal.toAccepted",
+                {
+                  name:
+                    candidateNameOf(reversal.application) ??
+                    t("reversal.thisApplicant"),
+                },
+              )
             : undefined
         }
         confirmLabel={
           reversal?.status === "rejected"
-            ? "Change to rejected"
-            : "Change to accepted"
+            ? t("changeToRejected")
+            : t("changeToAccepted")
         }
+        cancelLabel={t("reversal.cancel")}
         tone={reversal?.status === "rejected" ? "danger" : "neutral"}
         busy={reversalBusy}
         onClose={() => (reversalBusy ? null : setReversal(null))}

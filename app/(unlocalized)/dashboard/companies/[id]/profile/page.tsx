@@ -1,13 +1,17 @@
 import type { Metadata } from "next";
+import { getTranslations } from "next-intl/server";
 import CompanyProfile from "@/components/pages/companies/CompanyProfile";
 
-export const metadata: Metadata = {
-  title: "Company Profile",
-  // The public copy at /companies/[id] is the one crawlers should find. This
-  // is the same page inside the dashboard chrome, so indexing it would put
-  // two URLs for one company in front of a search engine.
-  robots: { index: false, follow: false },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("App.companies.meta");
+  return {
+    title: t("profile"),
+    // The public copy at /companies/[id] is the one crawlers should find. This
+    // is the same page inside the dashboard chrome, so indexing it would put
+    // two URLs for one company in front of a search engine.
+    robots: { index: false, follow: false },
+  };
+}
 
 interface PageProps {
   params: Promise<{ id: string }>;

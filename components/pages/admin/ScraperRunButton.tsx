@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useTranslations } from "next-intl";
 import { HiOutlineArrowPath } from "react-icons/hi2";
 import type { ScraperSourceSummary } from "@/lib/api";
 import { useToaster } from "@/components/ui/Toaster";
@@ -45,6 +46,7 @@ const ScraperRunButton = ({
   /** Names what ran, for the toast titles: "Scrape" or "News scrape". */
   subject: string;
 }) => {
+  const t = useTranslations("Admin.people.scraper");
   const { showToast } = useToaster();
   const [isRunning, setIsRunning] = useState(false);
   const [lastRun, setLastRun] = useState<ScraperSourceSummary[] | null>(null);
@@ -65,7 +67,7 @@ const ScraperRunButton = ({
       );
 
       const failed = summaries.filter(isFailure);
-      const counts = `${totals.inserted} new, ${totals.updated} updated, ${totals.skipped} skipped.`;
+      const counts = t("counts", totals);
 
       if (failed.length > 0) {
         const names = failed.map((s) => `${s.source}: ${s.error}`).join("; ");
@@ -73,24 +75,24 @@ const ScraperRunButton = ({
           type: "error",
           title:
             failed.length === summaries.length
-              ? `${subject} failed`
-              : `${subject} finished with errors`,
+              ? t("failed", { subject })
+              : t("finishedWithErrors", { subject }),
           description:
             failed.length === summaries.length ? names : `${counts} ${names}`,
         });
       } else {
         showToast({
           type: "success",
-          title: `${subject} complete`,
+          title: t("complete", { subject }),
           description: counts,
         });
       }
     } catch (err) {
       showToast({
         type: "error",
-        title: `${subject} failed`,
+        title: t("failed", { subject }),
         description:
-          err instanceof Error ? err.message : "Please try again in a moment.",
+          err instanceof Error ? err.message : t("tryAgain"),
       });
     } finally {
       setIsRunning(false);
@@ -103,10 +105,10 @@ const ScraperRunButton = ({
         type="button"
         onClick={handleClick}
         disabled={isRunning}
-        className="inline-flex items-center gap-2 py-2 px-3.5 bg-white border border-gray-200 hover:bg-gray-50 disabled:opacity-60 disabled:cursor-not-allowed text-gray-700 font-medium text-sm rounded-lg transition-colors whitespace-nowrap"
+        className="inline-flex items-center gap-2 py-2 px-3.5 bg-white border border-gray-200 hover:bg-gray-50 disabled:opacity-60 disabled:cursor-not-allowed text-gray-700 font-medium text-sm rounded-lg transition-colors"
       >
         <HiOutlineArrowPath
-          className={isRunning ? "w-4 h-4 animate-spin" : "w-4 h-4"}
+          className={isRunning ? "w-4 h-4 shrink-0 animate-spin" : "w-4 h-4 shrink-0"}
         />
         {isRunning ? runningLabel : idleLabel}
       </button>
@@ -129,7 +131,11 @@ const ScraperRunButton = ({
                 <span className="font-semibold">{s.source}</span>{" "}
                 {s.error
                   ? s.error
-                  : `${s.found} found, ${s.inserted} new, ${s.updated} updated`}
+                  : t("sourceSummary", {
+                      found: s.found,
+                      inserted: s.inserted,
+                      updated: s.updated,
+                    })}
               </li>
             );
           })}

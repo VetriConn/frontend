@@ -7,90 +7,96 @@
  */
 import {
   INDUSTRIES,
-  INDUSTRY_LABELS,
-  JOB_TYPES as JOB_TYPE_VALUES,
-  JOB_TYPE_LABELS,
-  WORK_ARRANGEMENTS as WORK_ARRANGEMENT_VALUES,
-  WORK_ARRANGEMENT_LABELS,
-  EXPERIENCE_LEVELS as EXPERIENCE_LEVEL_VALUES,
-  EXPERIENCE_LEVEL_LABELS,
-  PHYSICAL_DEMANDS as PHYSICAL_DEMAND_VALUES,
-  PHYSICAL_DEMAND_LABELS,
-  WORK_SCHEDULES as WORK_SCHEDULE_VALUES,
-  WORK_SCHEDULE_LABELS,
-  PAYMENT_TYPES as PAYMENT_TYPE_VALUES,
-  PAYMENT_TYPE_LABELS,
-  MIN_QUALIFICATIONS as MIN_QUALIFICATION_VALUES,
-  MIN_QUALIFICATION_LABELS,
-  SECURITY_CLEARANCES as SECURITY_CLEARANCE_VALUES,
-  SECURITY_CLEARANCE_LABELS,
-  LANGUAGES as LANGUAGE_VALUES,
-  LANGUAGE_LABELS,
-  BENEFITS as BENEFIT_VALUES,
-  BENEFIT_LABELS,
-  CURRENCIES as CURRENCY_VALUES,
-  CURRENCY_LABELS,
-  toOptions,
+  JOB_TYPES,
+  WORK_ARRANGEMENTS,
+  EXPERIENCE_LEVELS,
+  PHYSICAL_DEMANDS,
+  WORK_SCHEDULES,
+  PAYMENT_TYPES,
+  MIN_QUALIFICATIONS,
+  SECURITY_CLEARANCES,
+  LANGUAGES,
+  BENEFITS,
+  CURRENCIES,
+  localizedFieldLabel,
+  type JobFieldTranslator,
+  type JobVocabulary,
   type ScreeningQuestion,
   type JobFaq,
 } from "@/lib/job-fields";
 import type { Compensation } from "@/types/job";
 import type { ApiFieldError } from "@/lib/api/client";
+import type en from "@/messages/en/app/postings";
 
 // ─── Constants ───────────────────────────────────────────────────────────────
 
-export const WIZARD_STEPS = [
-  { number: 1, label: "Job Details" },
-  { number: 2, label: "Description" },
-  { number: 3, label: "Requirements" },
-  { number: 4, label: "Salary & Location" },
-  { number: 5, label: "Screening & Hiring" },
-  { number: 6, label: "Review" },
+/** A step's name, as its key under App.postings.builder.stepNames. */
+export type StepKey = keyof typeof en.builder.stepNames;
+
+export const WIZARD_STEPS: readonly { number: number; key: StepKey }[] = [
+  { number: 1, key: "jobDetails" },
+  { number: 2, key: "description" },
+  { number: 3, key: "requirements" },
+  { number: 4, key: "salaryLocation" },
+  { number: 5, key: "screeningHiring" },
+  { number: 6, key: "review" },
 ];
 
-// The lite "quick post" path — one Essentials step, then Preview. Aimed at an
+// The lite "quick post" path: one Essentials step, then Preview. Aimed at an
 // individual posting a single job; companies use the full builder for the
 // richer data that powers matching.
-export const LITE_STEPS = [
-  { number: 1, label: "Essentials" },
-  { number: 2, label: "Preview" },
+export const LITE_STEPS: readonly { number: number; key: StepKey }[] = [
+  { number: 1, key: "essentials" },
+  { number: 2, key: "preview" },
 ];
 
+type Options = typeof en.options;
+
+/** A `t` scoped to App.postings.options. */
+export type JobOptionTranslator = (
+  key:
+    | `paymentType.${keyof Options["paymentType"]}`
+    | `currency.${keyof Options["currency"]}`,
+) => string;
+
 /**
- * Dropdown options, derived from the shared vocabularies in lib/job-fields —
+ * Dropdown options, derived from the shared vocabularies in lib/job-fields:
  * the same values the backend validates, the scraper's classifier emits and
  * the browse filters query. This form used to declare its own lists, which
  * offered a tech-startup category set no filter could match, called
  * remote/onsite/hybrid an "employment type", and mixed schedule values into
  * the physical-demands select.
  */
-export const JOB_CATEGORIES = toOptions(INDUSTRIES, INDUSTRY_LABELS);
-export const JOB_TYPES = toOptions(JOB_TYPE_VALUES, JOB_TYPE_LABELS);
-export const WORK_ARRANGEMENTS = toOptions(
-  WORK_ARRANGEMENT_VALUES,
-  WORK_ARRANGEMENT_LABELS,
-);
-export const EXPERIENCE_LEVELS = toOptions(
-  EXPERIENCE_LEVEL_VALUES,
-  EXPERIENCE_LEVEL_LABELS,
-);
-export const PHYSICAL_DEMANDS = toOptions(
-  PHYSICAL_DEMAND_VALUES,
-  PHYSICAL_DEMAND_LABELS,
-);
-export const WORK_SCHEDULES = toOptions(WORK_SCHEDULE_VALUES, WORK_SCHEDULE_LABELS);
-export const PAYMENT_TYPES = toOptions(PAYMENT_TYPE_VALUES, PAYMENT_TYPE_LABELS);
-export const MIN_QUALIFICATIONS = toOptions(
-  MIN_QUALIFICATION_VALUES,
-  MIN_QUALIFICATION_LABELS,
-);
-export const SECURITY_CLEARANCES = toOptions(
-  SECURITY_CLEARANCE_VALUES,
-  SECURITY_CLEARANCE_LABELS,
-);
-export const LANGUAGES = toOptions(LANGUAGE_VALUES, LANGUAGE_LABELS);
-export const BENEFITS = toOptions(BENEFIT_VALUES, BENEFIT_LABELS);
-export const CURRENCIES = toOptions(CURRENCY_VALUES, CURRENCY_LABELS);
+export function jobOptions(t: JobFieldTranslator, tOptions: JobOptionTranslator) {
+  const named = <V extends string>(
+    vocabulary: JobVocabulary,
+    values: readonly V[],
+  ) =>
+    values.map((value) => ({
+      value,
+      label: localizedFieldLabel(t, vocabulary, value) ?? value,
+    }));
+  return {
+    categories: named("industry", INDUSTRIES),
+    jobTypes: named("jobType", JOB_TYPES),
+    workArrangements: named("workArrangement", WORK_ARRANGEMENTS),
+    experienceLevels: named("experienceLevel", EXPERIENCE_LEVELS),
+    physicalDemands: named("physicalDemands", PHYSICAL_DEMANDS),
+    workSchedules: named("workSchedule", WORK_SCHEDULES),
+    minQualifications: named("minQualification", MIN_QUALIFICATIONS),
+    securityClearances: named("securityClearance", SECURITY_CLEARANCES),
+    languages: named("language", LANGUAGES),
+    benefits: named("benefit", BENEFITS),
+    paymentTypes: PAYMENT_TYPES.map((value) => ({
+      value,
+      label: tOptions(`paymentType.${value}`),
+    })),
+    currencies: CURRENCIES.map((value) => ({
+      value,
+      label: tOptions(`currency.${value}`),
+    })),
+  };
+}
 
 /** The value a select hands back is only trusted after this membership check. */
 export function asVocab<V extends string>(
@@ -253,7 +259,7 @@ export function applyFieldChange(
 export function formCompensation(formData: PayFormFields): Compensation {
   const min = Number(formData.salary_min);
   const max = Number(formData.salary_max);
-  const basis = asVocab(PAYMENT_TYPE_VALUES, formData.payment_type);
+  const basis = asVocab(PAYMENT_TYPES, formData.payment_type);
   return {
     ...(min > 0 ? { min } : {}),
     ...(max > 0 ? { max } : {}),
@@ -313,45 +319,50 @@ export const FIELD_STEP: Record<BuilderMode, Record<MarkedField, number>> = {
   },
 };
 
+export type ProblemKey = keyof typeof en.problems;
+
+/** A `t` scoped to App.postings.problems. */
+export type ProblemTranslator = (key: ProblemKey) => string;
+
 /** What is wrong with one marked field as the form stands, or nothing. */
 function fieldProblem(
   field: MarkedField,
   formData: JobFormData,
-): string | undefined {
+): ProblemKey | undefined {
   switch (field) {
     case "job_title":
-      return formData.job_title.trim() ? undefined : "Job title is required";
+      return formData.job_title.trim() ? undefined : "titleRequired";
     case "job_category":
-      return formData.job_category ? undefined : "Category is required";
+      return formData.job_category ? undefined : "categoryRequired";
     case "city":
-      return formData.city.trim() ? undefined : "Location (city) is required";
+      return formData.city.trim() ? undefined : "cityRequired";
     case "payment_type":
       // A figure with no type is read as an annual salary wherever it is
       // printed. Every posting owes one: a paid role states a salary, and an
       // unpaid one says so here.
-      return formData.payment_type ? undefined : "Choose a payment type";
+      return formData.payment_type ? undefined : "paymentTypeRequired";
     case "salary_min":
       // Both checks pass a volunteer role by. It owes no salary, which is
       // what isSalaryMissing knows, and it holds none to put in order: the
       // form empties the boxes when that payment type is chosen.
       if (isSalaryMissing(formData)) {
-        return "Add a salary or range, or set the payment type to Volunteer / Unpaid";
+        return "salaryRequired";
       }
       return formData.salary_min &&
         formData.salary_max &&
         Number(formData.salary_min) > Number(formData.salary_max)
-        ? "Minimum salary cannot exceed maximum"
+        ? "salaryOrder"
         : undefined;
     case "description":
       // The brief is HTML, so an empty editor can still hold "<br>"; require
       // real text, not just tags.
       return formData.description.replace(/<[^>]*>/g, "").trim()
         ? undefined
-        : "A job brief is required";
+        : "briefRequired";
     case "responsibilities":
       return formData.responsibilities.trim()
         ? undefined
-        : "Add at least one responsibility";
+        : "responsibilityRequired";
   }
 }
 
@@ -363,12 +374,13 @@ export function stepProblems(
   mode: BuilderMode,
   step: number,
   formData: JobFormData,
+  t: ProblemTranslator,
 ): FormErrors {
   const problems: FormErrors = {};
   for (const field of MARKED_FIELDS) {
     if (FIELD_STEP[mode][field] !== step) continue;
     const problem = fieldProblem(field, formData);
-    if (problem) problems[field] = problem;
+    if (problem) problems[field] = t(problem);
   }
   return problems;
 }

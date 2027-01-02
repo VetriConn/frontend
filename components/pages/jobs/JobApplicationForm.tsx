@@ -255,7 +255,7 @@ export default function JobApplicationForm({
             // submission.
             // Everything saved is kept. This used to drop anything outside
             // the rendered pool, which was right when the pool was the only
-            // source — and would now silently delete the skills the
+            // source, and would now silently delete the skills the
             // applicant typed themselves, between saving and coming back.
             selectedSkills: draft.selectedSkills || prev.selectedSkills,
             earliestStartDate: draft.earliestStartDate || prev.earliestStartDate,
@@ -484,7 +484,7 @@ export default function JobApplicationForm({
   );
 
   /**
-   * The last look. Not a wizard step — the form stays one page filled in any
+   * The last look. Not a wizard step, the form stays one page filled in any
    * order, and this is a summary of it reached once at the end.
    */
   const [reviewing, setReviewing] = useState(false);
@@ -608,7 +608,7 @@ export default function JobApplicationForm({
 
   // The stored column, labelled; null renders nothing. The old tag scan here
   // defaulted to "Part-time" while the detail page's copy defaulted to
-  // "Full-Time" — two invented answers for the same silent job.
+  // "Full-Time", two invented answers for the same silent job.
   //
   // Named from the catalogue, as on the job page this form is reached from.
   // The English table used to answer here, so a French reader who had just
@@ -783,7 +783,7 @@ export default function JobApplicationForm({
         apiFormData.append("resume", formData.resume);
       } else if (formData.resumeDocumentId) {
         // An id, never a URL. The server resolves it against this account's
-        // own documents — see services/resumeSource.
+        // own documents, see services/resumeSource.
         apiFormData.append("resumeDocumentId", formData.resumeDocumentId);
       }
       await submitJobApplication(job.id, apiFormData);
@@ -925,7 +925,7 @@ export default function JobApplicationForm({
   return (
     <div className="min-h-screen bg-gray-50 pb-8">
       {/* Two columns from lg up. The form was max-w-2xl centred, so most of
-          a wide screen was empty margin — and merely stretching the form
+          a wide screen was empty margin, and merely stretching the form
           would have pushed the textareas past a comfortable line length.
           The width goes to what is worth keeping in view while filling this
           in: the role itself, and how far along you are. */}
@@ -940,7 +940,7 @@ export default function JobApplicationForm({
 
         {/* flex with a fixed-width aside, rather than an arbitrary grid
             template. The template version did not turn up in the emitted
-            stylesheet when I looked, and I could not establish why — so
+            stylesheet when I looked, and I could not establish why, so
             rather than ship a layout resting on a class I could not prove
             was real, this uses plain utilities whose output I did check in
             the production bundle. The precedent is `rounded-10`, which was
@@ -965,7 +965,7 @@ export default function JobApplicationForm({
             <div className="space-y-5">
               {/* Paired two-up on desktop: these are short single-line fields
                   and stacking them made a form of six sections longer than it
-                  needed to be. Only short fields pair — a textarea or the
+                  needed to be. Only short fields pair, a textarea or the
                   résumé in half-width reads worse, not better. */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                 <FormField
@@ -1008,7 +1008,7 @@ export default function JobApplicationForm({
               {/* PhoneField, the same component the signup and profile use.
                   This built its own label around the bare control and passed
                   `className="form-input"`, which replaced the shared box
-                  styling — so the one field on the page with two inputs
+                  styling, so the one field on the page with two inputs
                   inside one border also had different padding and a
                   different focus colour from everything around it. */}
               <PhoneField
@@ -1095,7 +1095,7 @@ export default function JobApplicationForm({
               {/* The letter, under the name everyone uses for it.
                   The experience box above answers "what have you done"; this
                   answers "why this role", and people write them differently.
-                  Naming it matters — applicants did not know they were writing
+                  Naming it matters, applicants did not know they were writing
                   a cover letter and employers did not know they were reading
                   one. */}
               <div>
@@ -1108,7 +1108,7 @@ export default function JobApplicationForm({
                   </label>
                   {/* A counter, because "how much should I write?" is the
                       question that stalls people at an empty box. It reports
-                      length rather than enforcing it — running past the
+                      length rather than enforcing it, running past the
                       suggestion is not an error. */}
                   <span
                     className={`shrink-0 text-xs tabular-nums ${
@@ -1146,7 +1146,7 @@ export default function JobApplicationForm({
                 </p>
                 <div className="flex flex-wrap gap-2.5">
                   {/* The employer's list (or the fallback), plus anything the
-                      applicant typed. A pool cannot know every trade — a
+                      applicant typed. A pool cannot know every trade, a
                       forklift ticket or thirty years on a switchboard is
                       exactly the experience this board exists to surface,
                       and it was unofferable. Their own skills come first:
@@ -1261,7 +1261,7 @@ export default function JobApplicationForm({
           >
             {/* Something already on the profile, before asking for a file.
                 Most applicants have uploaded a résumé once and should not have
-                to find the PDF again — least of all on a phone, and least of
+                to find the PDF again, least of all on a phone, and least of
                 all on the fourth section of a form they are most likely to
                 abandon here. Uploading stays exactly where it was. */}
             {profileResumes.length > 0 && !formData.resume && (
@@ -1332,7 +1332,7 @@ export default function JobApplicationForm({
             )}
 
             {/* Outside every branch below. It used to live inside the
-                dropzone, which now unmounts once a file is attached — so
+                dropzone, which now unmounts once a file is attached, so
                 "Choose a different file" would have had nothing to click. */}
             <input
               ref={fileInputRef}
@@ -1368,7 +1368,7 @@ export default function JobApplicationForm({
 
             {/* "Choose a different file" stays available with one attached.
                 Swapping the dropzone out entirely meant replacing a résumé
-                required finding the remove button first — two steps for what
+                required finding the remove button first, two steps for what
                 should be one. */}
             {formData.resume && (
               <button
@@ -1655,7 +1655,7 @@ function SectionCard({
         {/* A soft tinted square, matching the job card, rather than a solid
             brand-red disc. At 3xl the section heading was larger than the
             page's own h1, and a filled red circle competed with the primary
-            button — two things shouting on a form whose job is to be calm. */}
+            button, two things shouting on a form whose job is to be calm. */}
         <div
           className={`w-9 h-9 rounded-lg flex items-center justify-center text-sm font-bold shrink-0 ${
             complete
@@ -1683,7 +1683,7 @@ function SectionCard({
  *
  * `htmlFor` is the point. This rendered a `<label>` with no association that
  * did not wrap its input either, so every field on the application form was
- * an unnamed control — a screen reader announced "edit text, blank" for the
+ * an unnamed control, a screen reader announced "edit text, blank" for the
  * applicant's name, email and phone. The id is required now rather than
  * optional, so a new field cannot repeat it.
  *

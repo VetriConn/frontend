@@ -2,7 +2,8 @@
 import React from "react";
 import Link from "next/link";
 import useSWR from "swr";
-import { formatJobPay } from "@/lib/job-display";
+import { useFormatter, useTranslations } from "next-intl";
+import { localizedJobPay } from "@/lib/job-display";
 import {
   HiOutlineArrowRight,
   HiOutlineBriefcase,
@@ -14,7 +15,7 @@ import { getRecommendedJobs } from "@/lib/api";
 import { useUserProfile } from "@/hooks/useUserProfile";
 import { RecommendedJobsSkeleton } from "@/components/ui/Skeleton";
 import clsx from "clsx";
-import { fieldLabel, JOB_TYPE_LABELS } from "@/lib/job-fields";
+import { localizedFieldLabel } from "@/lib/job-fields";
 import {
   CARD_SURFACE,
   CARD_FOCUS_WITHIN,
@@ -43,6 +44,8 @@ const RecommendedJobCard: React.FC<RecommendedJobCardProps> = ({
   work_type,
   pay,
 }) => {
+  const t = useTranslations("App.search.recommended");
+
   return (
     <article
       className={clsx(
@@ -103,13 +106,17 @@ const RecommendedJobCard: React.FC<RecommendedJobCardProps> = ({
         href={`/jobs/${id}/apply`}
         className="mt-auto block w-full bg-primary hover:bg-primary-hover text-white text-center py-2.5 rounded-lg font-medium transition-colors text-sm no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
       >
-        Apply Now
+        {t("applyNow")}
       </Link>
     </article>
   );
 };
 
 export const RecommendedJobs: React.FC = () => {
+  const t = useTranslations("App.search.recommended");
+  const tField = useTranslations("JobFields");
+  const tJobs = useTranslations("Jobs");
+  const format = useFormatter();
   const { data, error, isLoading, mutate } = useSWR(
     "/jobs/recommended",
     getRecommendedJobs,
@@ -129,19 +136,21 @@ export const RecommendedJobs: React.FC = () => {
   const jobs: RecommendedJobCardProps[] = (data || []).map((job) => {
     // "Competitive" only when the listing states nothing about pay. A scraped
     // listing usually does, as free text ("$18.50 hourly") and not a number,
-    // and an unpaid volunteer role says so: formatJobPay answers both, so the
+    // and an unpaid volunteer role says so: localizedJobPay answers both, so the
     // fallback is left with the one case it is true for.
-    const salaryRange = formatJobPay(job) ?? "Competitive";
+    const salaryRange =
+      localizedJobPay(tJobs, format.number, job) ?? t("competitive");
 
     return {
       id: job.id || job._id,
       role: job.role,
       company_name: job.company_name,
-      // Scraped locations arrive as "Location Montréal (QC)" — the word is
+      // Scraped locations arrive as "Location Montréal (QC)", the word is
       // baked into the data, and next to the pin icon it read twice.
       location: (job.location || "Canada").replace(/^location\s+/i, ""),
       // The card has always had a clock row for this; nothing populated it.
-      work_type: fieldLabel(JOB_TYPE_LABELS, job.job_type) ?? undefined,
+      work_type:
+        localizedFieldLabel(tField, "jobType", job.job_type) ?? undefined,
       pay: salaryRange,
     };
   });
@@ -163,36 +172,34 @@ export const RecommendedJobs: React.FC = () => {
           <HiOutlineBriefcase className="w-5 h-5 md:w-6 md:h-6 text-primary" />
         </div>
         <h2 className="text-xl md:text-3xl font-semibold text-gray-900 mb-2">
-          {hasSignals ? "Recommended for you" : "Latest jobs"}
+          {t(hasSignals ? "forYou" : "latest")}
         </h2>
 
-        {/* Hidden when there is nothing to see all of — a link to a fuller
+        {/* Hidden when there is nothing to see all of, a link to a fuller
             list is a false promise while the section is failing or empty. */}
         {!error && jobs.length > 0 && (
           <Link
             href="/dashboard/find-jobs"
             className="ml-auto inline-flex items-center gap-1 text-xs md:text-sm font-semibold text-primary hover:text-primary-hover no-underline shrink-0"
           >
-            See all
+            {t("seeAll")}
             <HiOutlineArrowRight className="w-3.5 h-3.5 md:w-4 md:h-4" />
           </Link>
         )}
       </div>
       <p className="text-gray-500 text-sm mb-6 ml-13">
-        {hasSignals ? (
-          "Ranked by how well they match your profile and location"
-        ) : (
-          <>
-            The newest openings across Canada  - {" "}
-            <Link
-              href="/dashboard/profile"
-              className="text-primary hover:underline"
-            >
-              complete your profile
-            </Link>{" "}
-            to get matches
-          </>
-        )}
+        {hasSignals
+          ? t("ranked")
+          : t.rich("newest", {
+              link: (chunks) => (
+                <Link
+                  href="/dashboard/profile"
+                  className="text-primary hover:underline"
+                >
+                  {chunks}
+                </Link>
+              ),
+            })}
       </p>
 
       {/* A failed request used to render as this exact section with a silent
@@ -201,14 +208,14 @@ export const RecommendedJobs: React.FC = () => {
       {error && (
         <div className={`${PANEL_SURFACE} p-8 text-center`}>
           <p className="text-sm text-gray-600 mb-4">
-            We couldn&apos;t load jobs right now.
+            {t("loadError")}
           </p>
           <button
             type="button"
             onClick={() => mutate()}
             className="py-2 px-4 bg-primary hover:bg-primary-hover text-white font-semibold text-sm rounded-lg transition-colors"
           >
-            Try again
+            {t("retry")}
           </button>
         </div>
       )}
@@ -216,8 +223,7 @@ export const RecommendedJobs: React.FC = () => {
       {!error && jobs.length === 0 && (
         <div className={`${PANEL_SURFACE} p-8 text-center`}>
           <p className="text-sm text-gray-500">
-            No open listings at the moment. New jobs are added throughout the
-            day - check back soon.
+            {t("empty")}
           </p>
         </div>
       )}

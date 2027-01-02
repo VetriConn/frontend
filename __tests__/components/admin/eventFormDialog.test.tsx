@@ -11,7 +11,8 @@
  * admin looking at the latest event with their own typing intact, not with a
  * dialog that will be refused again however often Save is pressed.
  */
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { renderWithIntl as render } from "@/test-utils/renderWithIntl";
 import EventFormDialog from "@/components/pages/admin/EventFormDialog";
 import {
   adminCreateEvent,

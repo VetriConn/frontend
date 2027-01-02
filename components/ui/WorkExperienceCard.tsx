@@ -1,5 +1,6 @@
 "use client";
 import React from "react";
+import { useFormatter, useTranslations } from "next-intl";
 import {
   HiOutlinePlus,
   HiOutlinePencilSquare,
@@ -7,7 +8,6 @@ import {
   HiOutlineBriefcase,
 } from "react-icons/hi2";
 import { WorkExperience } from "@/types/api";
-import { formatMonthYear, formatRange } from "@/lib/date-utils";
 import { PANEL_SURFACE } from "./panelStyles";
 
 interface WorkExperienceCardProps {
@@ -23,13 +23,29 @@ export const WorkExperienceCard: React.FC<WorkExperienceCardProps> = ({
   onEdit,
   onDelete,
 }) => {
-  // Month and year here, bare years in EducationCard, which is why
-  // formatRange takes already-formatted strings.
-  const formatDateRange = (startDate?: string, endDate?: string) =>
-    formatRange(
-      startDate ? formatMonthYear(startDate) : undefined,
-      endDate ? formatMonthYear(endDate) : undefined,
-    );
+  const t = useTranslations("App.profile.experience");
+  const tCommon = useTranslations("App.profile.common");
+  const format = useFormatter();
+
+  // A calendar month, so read in UTC: the site zone would step it back one.
+  const formatMonth = (value?: string) => {
+    if (!value) return "";
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return "";
+    return format.dateTime(date, {
+      year: "numeric",
+      month: "short",
+      timeZone: "UTC",
+    });
+  };
+
+  const formatDateRange = (startDate?: string, endDate?: string) => {
+    const start = formatMonth(startDate);
+    const end = formatMonth(endDate);
+    if (!start) return end;
+    if (!end) return tCommon("rangeToPresent", { start });
+    return tCommon("range", { start, end });
+  };
 
   // Sort by most recent first (end_date descending, no end_date = current/most recent)
   // Preserve original indices so edit/delete callbacks reference the correct item
@@ -51,20 +67,20 @@ export const WorkExperienceCard: React.FC<WorkExperienceCardProps> = ({
       id="work-experience-card"
       className={`${PANEL_SURFACE} p-4 md:p-6`}
     >
-      <div className="flex items-center justify-between mb-6">
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
         <div className="inline-flex items-center gap-2">
           <HiOutlineBriefcase className="w-5 h-5 md:w-6 md:h-6 text-red-500" />
           <h2 className="text-lg md:text-xl font-bold text-gray-900">
-            Work Experience
+            {t("title")}
           </h2>
         </div>
         <button
           onClick={onAdd}
           className="inline-flex items-center gap-1.5 px-4 py-2 md:px-5 md:py-2.5 min-h-[44px] bg-red-50 text-red-700 border border-red-200 rounded-lg hover:bg-red-100 transition-colors font-medium text-sm md:text-base"
-          aria-label="Add work experience"
+          aria-label={t("addAria")}
         >
           <HiOutlinePlus className="w-4 h-4 md:w-5 md:h-5" />
-          Add experience
+          {t("add")}
         </button>
       </div>
 
@@ -95,14 +111,14 @@ export const WorkExperienceCard: React.FC<WorkExperienceCardProps> = ({
                       <button
                         onClick={() => onEdit?.(exp._originalIndex)}
                         className="p-1.5 min-h-[44px] min-w-[44px] text-gray-400 hover:text-gray-600 transition-colors rounded-md hover:bg-gray-100 flex items-center justify-center"
-                        aria-label={`Edit ${exp.position}`}
+                        aria-label={tCommon("editItem", { name: exp.position })}
                       >
                         <HiOutlinePencilSquare className="w-5 h-5 md:w-6 md:h-6" />
                       </button>
                       <button
                         onClick={() => onDelete?.(exp._originalIndex)}
                         className="p-1.5 min-h-[44px] min-w-[44px] text-gray-400 hover:text-red-500 transition-colors rounded-md hover:bg-gray-100 flex items-center justify-center"
-                        aria-label={`Delete ${exp.position}`}
+                        aria-label={tCommon("deleteItem", { name: exp.position })}
                       >
                         <HiOutlineTrash className="w-5 h-5 md:w-6 md:h-6" />
                       </button>
@@ -129,10 +145,10 @@ export const WorkExperienceCard: React.FC<WorkExperienceCardProps> = ({
         <div className="text-center py-8">
           <HiOutlineBriefcase className="w-8 h-8 md:w-12 md:h-12 text-gray-300 mx-auto mb-2" />
           <p className="text-sm md:text-base text-gray-500 mb-1">
-            No work experience added yet
+            {t("empty")}
           </p>
           <p className="text-gray-400 text-xs">
-            Click &quot;+ Add experience&quot; to add your work history
+            {t("emptyHint")}
           </p>
         </div>
       )}

@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { useTranslations } from "next-intl";
 import {
   HiOutlinePlus,
   HiOutlineTrash,
@@ -9,7 +10,6 @@ import {
 } from "react-icons/hi2";
 import {
   SCREENING_QUESTION_TYPES,
-  SCREENING_QUESTION_TYPE_LABELS,
   type ScreeningQuestion,
   type ScreeningQuestionType,
   type JobFaq,
@@ -29,15 +29,9 @@ import { StepHeading } from "./steps/stepKit";
  */
 
 
-const WEIGHT_LABELS: Record<number, string> = {
-  1: "1 - Nice to have",
-  2: "2 - Minor",
-  3: "3 - Important",
-  4: "4 - Major",
-  5: "5 - Critical",
-};
+const WEIGHTS = ["1", "2", "3", "4", "5"] as const;
 
-const YES_NO_OPTIONS = ["yes", "no"];
+const YES_NO_OPTIONS = ["yes", "no"] as const;
 
 function newId(): string {
   return `q-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
@@ -94,6 +88,7 @@ function ScreeningQuestionCard({
   isFirst: boolean;
   isLast: boolean;
 }) {
+  const t = useTranslations("App.postings.hiring");
   const isChoice =
     question.type === "single_choice" || question.type === "multi_choice";
   const canScore = question.type !== "short_text";
@@ -157,8 +152,12 @@ function ScreeningQuestionCard({
 
   const preferred = question.preferred_answers ?? [];
   const choiceOptions = (question.options ?? []).filter((o) => o.trim());
+  // The value is what is stored and scored; only yes and no have a
+  // translation, the other choices are the employer's own words.
   const preferredCandidates =
-    question.type === "yes_no" ? YES_NO_OPTIONS : choiceOptions;
+    question.type === "yes_no"
+      ? YES_NO_OPTIONS.map((value) => ({ value, label: t(`answers.${value}`) }))
+      : choiceOptions.map((value) => ({ value, label: value }));
 
   return (
     <div className="rounded-xl border border-gray-200 p-4 md:p-5">
@@ -168,32 +167,32 @@ function ScreeningQuestionCard({
         </span>
         <div className="flex-1">
           <label className="sr-only" htmlFor={`sq-${question.id}`}>
-            Question {index + 1}
+            {t("questionLabel", { number: index + 1 })}
           </label>
           <input
             id={`sq-${question.id}`}
             type="text"
             value={question.question}
             onChange={(e) => patch({ question: e.target.value })}
-            placeholder="e.g. Do you hold a valid Class 5 driver's licence?"
+            placeholder={t("questionPlaceholder")}
             className={inputClasses}
           />
         </div>
         <IconButton
           onClick={() => onMove(-1)}
-          label="Move question up"
+          label={t("moveQuestionUp")}
           disabled={isFirst}
         >
           <HiOutlineArrowUp className="h-4 w-4" />
         </IconButton>
         <IconButton
           onClick={() => onMove(1)}
-          label="Move question down"
+          label={t("moveQuestionDown")}
           disabled={isLast}
         >
           <HiOutlineArrowDown className="h-4 w-4" />
         </IconButton>
-        <IconButton onClick={onRemove} label="Remove question" danger>
+        <IconButton onClick={onRemove} label={t("removeQuestion")} danger>
           <HiOutlineTrash className="h-5 w-5" />
         </IconButton>
       </div>
@@ -201,27 +200,27 @@ function ScreeningQuestionCard({
       <div className="grid grid-cols-1 gap-3 md:grid-cols-2 md:gap-4">
         <CustomDropdown
           name={`sq-type-${question.id}`}
-          label="Answer type"
+          label={t("answerType")}
           value={question.type}
           onChange={(v) => changeType(v as ScreeningQuestionType)}
           options={SCREENING_QUESTION_TYPES.map((type) => ({
             value: type,
-            label: SCREENING_QUESTION_TYPE_LABELS[type],
+            label: t(`types.${type}`),
           }))}
-          placeholder="Answer type"
+          placeholder={t("answerType")}
           hideHeader
         />
         {canScore && (
           <CustomDropdown
             name={`sq-weight-${question.id}`}
-            label="Importance"
+            label={t("importance")}
             value={String(question.weight ?? 3)}
             onChange={(v) => patch({ weight: Number(v) })}
-            options={[1, 2, 3, 4, 5].map((w) => ({
-              value: String(w),
-              label: WEIGHT_LABELS[w],
+            options={WEIGHTS.map((w) => ({
+              value: w,
+              label: t(`weights.${w}`),
             }))}
-            placeholder="Importance"
+            placeholder={t("importance")}
             hideHeader
           />
         )}
@@ -230,7 +229,7 @@ function ScreeningQuestionCard({
       {/* Options editor for choice types */}
       {isChoice && (
         <div className="mt-4">
-          <p className="mb-1.5 text-sm font-medium text-gray-600">Options</p>
+          <p className="mb-1.5 text-sm font-medium text-gray-600">{t("options")}</p>
           <div className="space-y-2">
             {(question.options ?? []).map((opt, optIndex) => (
               <div key={optIndex} className="flex items-center gap-2">
@@ -238,13 +237,13 @@ function ScreeningQuestionCard({
                   type="text"
                   value={opt}
                   onChange={(e) => setOption(optIndex, e.target.value)}
-                  placeholder={`Option ${optIndex + 1}`}
+                  placeholder={t("optionLabel", { number: optIndex + 1 })}
                   className={inputClasses}
-                  aria-label={`Option ${optIndex + 1}`}
+                  aria-label={t("optionLabel", { number: optIndex + 1 })}
                 />
                 <IconButton
                   onClick={() => removeOption(optIndex)}
-                  label="Remove option"
+                  label={t("removeOption")}
                   danger
                 >
                   <HiOutlineTrash className="h-4 w-4" />
@@ -258,7 +257,7 @@ function ScreeningQuestionCard({
             className="mt-2 inline-flex items-center gap-1.5 text-sm font-medium text-primary hover:text-primary-hover"
           >
             <HiOutlinePlus className="h-4 w-4" />
-            Add option
+            {t("addOption")}
           </button>
         </div>
       )}
@@ -267,13 +266,13 @@ function ScreeningQuestionCard({
       {canScore && preferredCandidates.length > 0 && (
         <div className="mt-4">
           <p className="mb-1.5 text-sm font-medium text-gray-600">
-            Preferred answer{singlePreferred ? "" : "s"}{" "}
+            {t(singlePreferred ? "preferredOne" : "preferredMany")}{" "}
             <span className="font-normal text-gray-400">
-              (used for ranking - optional)
+              {t("rankingNote")}
             </span>
           </p>
           <div className="flex flex-wrap gap-2">
-            {preferredCandidates.map((value) => {
+            {preferredCandidates.map(({ value, label }) => {
               const on = preferred.includes(value);
               return (
                 <button
@@ -287,7 +286,7 @@ function ScreeningQuestionCard({
                       : "border-gray-300 bg-white text-gray-700 hover:border-primary hover:text-primary"
                   }`}
                 >
-                  {value}
+                  {label}
                 </button>
               );
             })}
@@ -299,9 +298,11 @@ function ScreeningQuestionCard({
               raises what full marks costs. */}
           {!singlePreferred && (
             <p className="mt-2 text-sm text-gray-500">
-              {question.type === "single_choice"
-                ? "Applicants pick one, so any answer you highlight earns full marks. Highlight several to accept a range."
-                : "Applicants pick as many as apply and score in proportion: two of three highlighted answers earns two thirds of this question."}
+              {t(
+                question.type === "single_choice"
+                  ? "singleChoiceNote"
+                  : "multiChoiceNote",
+              )}
             </p>
           )}
         </div>
@@ -309,7 +310,7 @@ function ScreeningQuestionCard({
 
       {question.type === "short_text" && (
         <p className="mt-3 text-sm text-gray-500">
-          Short answers are shown to you but aren&apos;t scored.
+          {t("shortTextNote")}
         </p>
       )}
 
@@ -322,7 +323,7 @@ function ScreeningQuestionCard({
             onChange={(e) => patch({ required: e.target.checked })}
             className="h-4 w-4 accent-[var(--color-primary)]"
           />
-          Required to apply
+          {t("required")}
         </label>
         {canScore && preferred.length > 0 && (
           <label className="flex items-center gap-2 text-sm text-gray-700">
@@ -332,7 +333,7 @@ function ScreeningQuestionCard({
               onChange={(e) => patch({ knockout: e.target.checked })}
               className="h-4 w-4 accent-[var(--color-primary)]"
             />
-            Flag prominently if not met
+            {t("knockout")}
           </label>
         )}
       </div>
@@ -357,6 +358,7 @@ export function StepHiring({
   setFaqs: (next: JobFaq[]) => void;
   setStages: (next: string[]) => void;
 }) {
+  const t = useTranslations("App.postings.hiring");
   const addQuestion = () =>
     setQuestions([
       ...questions,
@@ -398,19 +400,15 @@ export function StepHiring({
 
   return (
     <div>
-      <StepHeading title="Screening & Hiring">
-        Optional. Ask a few screening questions to rank applicants, answer common
-        questions up front, and show candidates what to expect. Screening never
-        rejects anyone automatically - it only helps you sort.
-      </StepHeading>
+      <StepHeading title={t("heading")}>{t("intro")}</StepHeading>
 
       {/* Screening questions */}
       <section className="mb-8">
         <h3 className="text-base font-semibold text-gray-900 mb-1">
-          Screening questions
+          {t("questionsHeading")}
         </h3>
         <p className="text-sm text-gray-600 mb-4">
-          Set a preferred answer and importance to rank applicants automatically.
+          {t("questionsIntro")}
         </p>
         <div className="space-y-4">
           {questions.map((q, i) => (
@@ -432,17 +430,17 @@ export function StepHiring({
           className="mt-4 inline-flex items-center gap-2 rounded-lg border border-dashed border-gray-300 px-4 py-2.5 text-sm font-medium text-gray-700 hover:border-primary hover:text-primary transition-colors"
         >
           <HiOutlinePlus className="h-5 w-5" />
-          Add screening question
+          {t("addQuestion")}
         </button>
       </section>
 
       {/* FAQs */}
       <section className="mb-8">
         <h3 className="text-base font-semibold text-gray-900 mb-1">
-          Frequently asked questions
+          {t("faqHeading")}
         </h3>
         <p className="text-sm text-gray-600 mb-4">
-          Answer common questions so applicants don&apos;t have to ask.
+          {t("faqIntro")}
         </p>
         <div className="space-y-4">
           {faqs.map((faq, i) => (
@@ -457,13 +455,13 @@ export function StepHiring({
                   onChange={(e) =>
                     updateFaq(i, { ...faq, question: e.target.value })
                   }
-                  placeholder="Question - e.g. Is parking available?"
+                  placeholder={t("faqQuestionPlaceholder")}
                   className={inputClasses}
-                  aria-label={`FAQ question ${i + 1}`}
+                  aria-label={t("faqQuestionLabel", { number: i + 1 })}
                 />
                 <IconButton
                   onClick={() => removeFaq(i)}
-                  label="Remove FAQ"
+                  label={t("removeFaq")}
                   danger
                 >
                   <HiOutlineTrash className="h-5 w-5" />
@@ -475,9 +473,9 @@ export function StepHiring({
                   updateFaq(i, { ...faq, answer: e.target.value })
                 }
                 rows={2}
-                placeholder="Answer"
+                placeholder={t("faqAnswerPlaceholder")}
                 className={`${inputClasses} resize-none`}
-                aria-label={`FAQ answer ${i + 1}`}
+                aria-label={t("faqAnswerLabel", { number: i + 1 })}
               />
             </div>
           ))}
@@ -488,17 +486,17 @@ export function StepHiring({
           className="mt-4 inline-flex items-center gap-2 rounded-lg border border-dashed border-gray-300 px-4 py-2.5 text-sm font-medium text-gray-700 hover:border-primary hover:text-primary transition-colors"
         >
           <HiOutlinePlus className="h-5 w-5" />
-          Add FAQ
+          {t("addFaq")}
         </button>
       </section>
 
       {/* Hiring process */}
       <section>
         <h3 className="text-base font-semibold text-gray-900 mb-1">
-          Hiring process
+          {t("processHeading")}
         </h3>
         <p className="text-sm text-gray-600 mb-4">
-          Show candidates the steps from application to offer.
+          {t("processIntro")}
         </p>
         <div className="space-y-2">
           {stages.map((stage, i) => (
@@ -510,27 +508,27 @@ export function StepHiring({
                 type="text"
                 value={stage}
                 onChange={(e) => updateStage(i, e.target.value)}
-                placeholder={`Stage ${i + 1} - e.g. Phone screen`}
+                placeholder={t("stagePlaceholder", { number: i + 1 })}
                 className={inputClasses}
-                aria-label={`Hiring stage ${i + 1}`}
+                aria-label={t("stageLabel", { number: i + 1 })}
               />
               <IconButton
                 onClick={() => moveStage(i, -1)}
-                label="Move up"
+                label={t("moveUp")}
                 disabled={i === 0}
               >
                 <HiOutlineArrowUp className="h-4 w-4" />
               </IconButton>
               <IconButton
                 onClick={() => moveStage(i, 1)}
-                label="Move down"
+                label={t("moveDown")}
                 disabled={i === stages.length - 1}
               >
                 <HiOutlineArrowDown className="h-4 w-4" />
               </IconButton>
               <IconButton
                 onClick={() => removeStage(i)}
-                label="Remove stage"
+                label={t("removeStage")}
                 danger
               >
                 <HiOutlineTrash className="h-4 w-4" />
@@ -544,7 +542,7 @@ export function StepHiring({
           className="mt-4 inline-flex items-center gap-2 rounded-lg border border-dashed border-gray-300 px-4 py-2.5 text-sm font-medium text-gray-700 hover:border-primary hover:text-primary transition-colors"
         >
           <HiOutlinePlus className="h-5 w-5" />
-          Add stage
+          {t("addStage")}
         </button>
       </section>
     </div>

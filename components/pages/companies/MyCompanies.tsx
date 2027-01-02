@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { companyIndustryLabel } from "@/lib/company-fields";
+import { useTranslations } from "next-intl";
+import { localizedCompanyIndustryLabel } from "@/lib/company-fields";
 import clsx from "clsx";
 import {
   HiOutlineBuildingOffice2,
@@ -20,38 +21,26 @@ import { PANEL_SURFACE } from "@/components/ui/panelStyles";
 const STATUS_META: Record<
   CompanyStatus,
   {
-    label: string;
     pill: string;
     icon: React.ComponentType<{ className?: string }>;
   }
 > = {
   pending: {
-    label: "Awaiting review",
     pill: "bg-amber-50 text-amber-700 ring-1 ring-amber-200/70",
     icon: HiOutlineClock,
   },
   approved: {
-    label: "Approved",
     pill: "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/70",
     icon: HiOutlineCheckCircle,
   },
   rejected: {
-    label: "Not approved",
     pill: "bg-rose-50 text-rose-700 ring-1 ring-rose-200/70",
     icon: HiOutlineXCircle,
   },
   suspended: {
-    label: "Suspended",
     pill: "bg-gray-100 text-gray-600 ring-1 ring-gray-200",
     icon: HiOutlinePauseCircle,
   },
-};
-
-/** Article included, since "an Recruiter" is what naive logic produces. */
-const ROLE_DESCRIPTION: Record<string, string> = {
-  owner: "the Owner",
-  admin: "an Admin",
-  recruiter: "a Recruiter",
 };
 
 const CompanyCard = ({
@@ -61,6 +50,8 @@ const CompanyCard = ({
   company: Company;
   userId?: string;
 }) => {
+  const t = useTranslations("App.companies.list");
+  const tVocabulary = useTranslations("App.companies.vocabulary");
   const meta = STATUS_META[company.status];
   const StatusIcon = meta.icon;
   const role = getMyRole(company, userId);
@@ -94,26 +85,29 @@ const CompanyCard = ({
               )}
             >
               <StatusIcon className="w-3.5 h-3.5" />
-              {meta.label}
+              {t(`status.${company.status}`)}
             </span>
           </div>
 
           <p className="text-sm text-gray-500">
-            {[companyIndustryLabel(company.industry), [company.city, company.country].filter(Boolean).join(", ")]
+            {[
+              localizedCompanyIndustryLabel(tVocabulary, company.industry),
+              [company.city, company.country].filter(Boolean).join(", "),
+            ]
               .filter(Boolean)
-              .join(" · ") || "No details added yet"}
+              .join(" · ") || t("noDetails")}
           </p>
 
           {role && (
             <p className="text-xs text-gray-400 mt-1">
-              You are {ROLE_DESCRIPTION[role]}
+              {t(`youAre.${role}`)}
             </p>
           )}
 
           {company.status === "rejected" && company.rejection_reason && (
             <div className="mt-3 bg-rose-50 border border-rose-200 rounded-lg p-3">
               <p className="text-xs font-medium text-rose-700 mb-0.5">
-                Why this wasn&apos;t approved
+                {t("rejectionHeading")}
               </p>
               <p className="text-xs text-rose-600">
                 {company.rejection_reason}
@@ -123,9 +117,7 @@ const CompanyCard = ({
 
           {company.status === "pending" && (
             <p className="text-xs text-gray-500 mt-3">
-              An admin is reviewing this. You can post jobs as a company once
-              it&apos;s approved - posting as yourself still works in the
-              meantime.
+              {t("pendingNote")}
             </p>
           )}
 
@@ -139,13 +131,13 @@ const CompanyCard = ({
                 href={`/dashboard/companies/${company._id}`}
                 className="inline-flex min-h-[44px] items-center text-sm font-medium text-primary no-underline hover:underline"
               >
-                Manage company →
+                {t("manage")}
               </Link>
               <Link
                 href={`/dashboard/companies/${company._id}/profile`}
                 className="inline-flex min-h-[44px] items-center text-sm font-medium text-gray-600 no-underline hover:text-gray-900 hover:underline"
               >
-                View public profile
+                {t("viewProfile")}
               </Link>
             </div>
           )}
@@ -156,6 +148,7 @@ const CompanyCard = ({
 };
 
 const MyCompanies = () => {
+  const t = useTranslations("App.companies.list");
   const { companies, isLoading, isError, error } = useMyCompanies();
   const { userProfile } = useUserProfile();
 
@@ -174,7 +167,7 @@ const MyCompanies = () => {
     <div className="max-w-3xl mx-auto px-4 md:px-6 py-8">
       <div className="flex flex-wrap items-start justify-between gap-4 mb-2">
         <h1 className="text-2xl md:text-3xl font-bold text-gray-900">
-          Companies
+          {t("heading")}
         </h1>
         {!hasBlockingApplication && (
           <Link
@@ -182,13 +175,12 @@ const MyCompanies = () => {
             className="inline-flex items-center gap-2 py-2.5 px-4 bg-primary hover:bg-primary-hover text-white font-semibold text-sm rounded-lg transition-colors no-underline"
           >
             <HiOutlinePlus className="w-4 h-4" />
-            Apply for a Company Page
+            {t("apply")}
           </Link>
         )}
       </div>
       <p className="text-sm text-gray-500 mb-8">
-        Hire as an organisation, with teammates who can review applicants
-        without sharing your account.
+        {t("intro")}
       </p>
 
       {isError && (
@@ -199,7 +191,7 @@ const MyCompanies = () => {
           <p className="text-sm text-red-700">
             {error instanceof Error
               ? error.message
-              : "We couldn't load your companies."}
+              : t("loadFailed")}
           </p>
         </div>
       )}
@@ -208,18 +200,16 @@ const MyCompanies = () => {
         <div className={`${PANEL_SURFACE} p-10 text-center`}>
           <HiOutlineBuildingOffice2 className="w-10 h-10 text-gray-300 mx-auto mb-4" />
           <h2 className="text-base font-semibold text-gray-900 mb-2">
-            You&apos;re not part of a company yet
+            {t("emptyHeading")}
           </h2>
           <p className="text-sm text-gray-500 mb-6 max-w-sm mx-auto">
-            Apply for a Company Page to hire as an organisation, or ask a
-            colleague to invite you to theirs. You can keep posting jobs as
-            yourself either way.
+            {t("emptyBody")}
           </p>
           <Link
             href="/dashboard/companies/apply"
             className="inline-block py-2.5 px-5 bg-primary hover:bg-primary-hover text-white font-semibold text-sm rounded-lg transition-colors no-underline"
           >
-            Apply for a Company Page
+            {t("apply")}
           </Link>
         </div>
       )}

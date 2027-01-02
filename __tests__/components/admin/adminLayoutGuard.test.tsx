@@ -13,7 +13,11 @@
  * screen the guard lets that tier into.
  */
 
-import { render, screen, within } from "@testing-library/react";
+import {
+  renderWithIntl as render,
+  screen,
+  within,
+} from "@/test-utils/renderWithIntl";
 import "@testing-library/jest-dom";
 import AdminLayout from "@/app/(unlocalized)/(admin)/admin/layout";
 

@@ -9,7 +9,10 @@
  * was approving a posting they could not fully see.
  */
 
+import { createTranslator } from "next-intl";
 import { toAdminJob } from "@/hooks/useAdminJobQueue";
+import { localizedJobPay } from "@/lib/job-display";
+import en from "@/messages/en";
 import type { AdminJobRaw } from "@/lib/api/jobs";
 
 const raw = (over: Partial<AdminJobRaw> = {}): AdminJobRaw => ({
@@ -24,6 +27,18 @@ const raw = (over: Partial<AdminJobRaw> = {}): AdminJobRaw => ({
   createdAt: "2026-09-09T18:30:00.000Z",
   ...over,
 });
+
+const tJobs = createTranslator({
+  locale: "en",
+  messages: en,
+  namespace: "Jobs",
+});
+const number = (value: number, options?: Intl.NumberFormatOptions) =>
+  new Intl.NumberFormat("en", options).format(value);
+
+/** The drawer's pay line, as AdminJobDetail draws it. */
+const payLine = (job: AdminJobRaw) =>
+  localizedJobPay(tJobs, number, toAdminJob(job), "full");
 
 describe("toAdminJob", () => {
   it("carries the responsibilities the public page lists", () => {
@@ -41,16 +56,19 @@ describe("toAdminJob", () => {
         openings: 3,
       }),
     );
-    const labels = job.details.map((d) => d.label);
-    expect(labels).toEqual(
+    const fields = job.details.map((d) => d.field);
+    expect(fields).toEqual(
       expect.arrayContaining([
-        "Category",
-        "Work arrangement",
-        "Experience level",
-        "Openings",
+        "category",
+        "workArrangement",
+        "experienceLevel",
+        "openings",
       ]),
     );
-    expect(job.details.find((d) => d.label === "Openings")?.value).toBe("3");
+    expect(job.details.find((d) => d.field === "openings")?.value).toEqual({
+      kind: "text",
+      text: "3",
+    });
   });
 
   it("shows the inclusion claims, which are the reviewer's actual decision", () => {
@@ -59,17 +77,17 @@ describe("toAdminJob", () => {
     const job = toAdminJob(
       raw({ veteran_friendly: true, physically_accessible: true }),
     );
-    const labels = job.details.map((d) => d.label);
-    expect(labels).toContain("Veteran-friendly");
-    expect(labels).toContain("Physically accessible");
+    const fields = job.details.map((d) => d.field);
+    expect(fields).toContain("veteranFriendly");
+    expect(fields).toContain("accessible");
   });
 
   it("omits a claim the employer did not make, rather than showing 'No'", () => {
     // A row per unticked box would bury the ones that were ticked.
-    const labels = toAdminJob(raw({ veteran_friendly: false })).details.map(
-      (d) => d.label,
+    const fields = toAdminJob(raw({ veteran_friendly: false })).details.map(
+      (d) => d.field,
     );
-    expect(labels).not.toContain("Veteran-friendly");
+    expect(fields).not.toContain("veteranFriendly");
   });
 
   it("lists the screening questions applicants must answer", () => {
@@ -98,14 +116,13 @@ describe("toAdminJob", () => {
   describe("pay", () => {
     it("tells the reviewer an unpaid role is unpaid", () => {
       expect(
-        toAdminJob(raw({ compensation: { currency: "CAD", basis: "volunteer" } }))
-          .pay,
+        payLine(raw({ compensation: { currency: "CAD", basis: "volunteer" } })),
       ).toBe("Volunteer, unpaid");
     });
 
     it("never shows a figure beside an unpaid role", () => {
       expect(
-        toAdminJob(
+        payLine(
           raw({
             compensation: {
               currency: "CAD",
@@ -114,22 +131,22 @@ describe("toAdminJob", () => {
               max: 61000,
             },
           }),
-        ).pay,
+        ),
       ).toBe("Volunteer, unpaid");
     });
 
     it("prints a paid role's figure in full", () => {
       expect(
-        toAdminJob(
+        payLine(
           raw({
             compensation: { currency: "CAD", basis: "hourly", min: 22, max: 26 },
           }),
-        ).pay,
+        ),
       ).toBe("$22 CAD to $26 CAD hourly");
     });
 
     it("has no pay line when the posting states nothing about pay", () => {
-      expect(toAdminJob(raw()).pay).toBeUndefined();
+      expect(payLine(raw())).toBeNull();
     });
   });
 });

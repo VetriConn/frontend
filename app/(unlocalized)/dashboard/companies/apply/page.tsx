@@ -1,10 +1,14 @@
 import type { Metadata } from "next";
+import { getTranslations } from "next-intl/server";
 import CompanyApplicationForm from "@/components/pages/companies/CompanyApplicationForm";
 
-export const metadata: Metadata = {
-  title: "Apply for a Company Page",
-  robots: { index: false, follow: false },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("App.companies.meta");
+  return {
+    title: t("apply"),
+    robots: { index: false, follow: false },
+  };
+}
 
 export default function CompanyApplyPage() {
   return <CompanyApplicationForm />;

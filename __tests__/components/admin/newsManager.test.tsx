@@ -19,7 +19,8 @@
  * the headlines unable to ask for fresh ones.
  */
 
-import { render as rtlRender, screen, waitFor } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
+import { renderWithIntl as rtlRender } from "@/test-utils/renderWithIntl";
 import { SWRConfig } from "swr";
 import userEvent from "@testing-library/user-event";
 import "@testing-library/jest-dom";

@@ -2,6 +2,7 @@
 
 import React, { useState, useCallback, useMemo, useRef, useEffect } from "react";
 import Link from "next/link";
+import { useTranslations } from "next-intl";
 import { useRouter, useSearchParams } from "next/navigation";
 import { mutate } from "swr";
 import {
@@ -22,7 +23,10 @@ import {
 } from "@/lib/api";
 import { ApiError } from "@/lib/api/client";
 import type { PostedJobDetail } from "@/types/api";
-import type { CreateJobInput } from "@/lib/api/postings";
+import {
+  EmptyResponseError,
+  type CreateJobInput,
+} from "@/lib/api/postings";
 import {
   INDUSTRIES,
   JOB_TYPES as JOB_TYPE_VALUES,
@@ -104,6 +108,9 @@ const CreateJobPosting = ({
   const router = useRouter();
   const searchParams = useSearchParams();
   const { showToast } = useToaster();
+  const t = useTranslations("App.postings.builder");
+  const tProblems = useTranslations("App.postings.problems");
+  const tErrors = useTranslations("App.postings.errors");
   const { userProfile } = useUserProfile();
   const [currentStep, setCurrentStep] = useState(1);
   const [modeRequest, setModeRequest] = useState<"full" | "lite">(variant);
@@ -398,12 +405,12 @@ const CreateJobPosting = ({
       if (failed.length === 0) return;
       showToast({
         type: "error",
-        title: "Check the highlighted fields",
+        title: t("toasts.checkFields"),
         description: Object.values(newErrors)[0],
       });
       focusField(failed[0]);
     },
-    [showToast],
+    [showToast, t],
   );
 
   /**
@@ -426,11 +433,16 @@ const CreateJobPosting = ({
   // Which fields a step owes, and what each one says when it is missing, is
   // decided in ./jobForm. This only puts the answer on screen.
   const validateStep = useCallback((): boolean => {
-    const newErrors = stepProblems(builderMode, currentStep, formData);
+    const newErrors = stepProblems(
+      builderMode,
+      currentStep,
+      formData,
+      tProblems,
+    );
     setErrors(newErrors);
     announceErrors(newErrors);
     return Object.keys(newErrors).length === 0;
-  }, [builderMode, currentStep, formData, announceErrors]);
+  }, [builderMode, currentStep, formData, announceErrors, tProblems]);
 
   /**
    * A save the server refused, said in the server's own words.
@@ -459,10 +471,14 @@ const CreateJobPosting = ({
         description:
           (firstMarked && marked[firstMarked]) ||
           refused[0]?.message ||
-          (err instanceof Error ? err.message : fallback),
+          (err instanceof EmptyResponseError
+            ? tErrors(err.code)
+            : err instanceof Error
+              ? err.message
+              : fallback),
       });
     },
-    [builderMode, showToast],
+    [builderMode, showToast, tErrors],
   );
 
   const handleContinue = useCallback(() => {
@@ -582,7 +598,7 @@ const CreateJobPosting = ({
     if (!formData.job_title.trim()) {
       setErrors((prev) => ({
         ...prev,
-        job_title: "Job title is required to save a draft",
+        job_title: tProblems("titleRequiredForDraft"),
       }));
       setCurrentStep(1);
       return;
@@ -594,8 +610,8 @@ const CreateJobPosting = ({
         await updatePosting(editingJobId, buildPayload("draft"));
         showToast({
           type: "success",
-          title: "Draft updated",
-          description: "Your job draft was updated successfully",
+          title: t("toasts.draftUpdated"),
+          description: t("toasts.draftUpdatedBody"),
         });
       } else {
         const newJob = await createPosting(buildPayload("draft"));
@@ -607,15 +623,19 @@ const CreateJobPosting = ({
         window.history.replaceState({}, "", url.toString());
         showToast({
           type: "success",
-          title: "Draft saved",
-          description: "Your job draft was saved successfully",
+          title: t("toasts.draftSaved"),
+          description: t("toasts.draftSavedBody"),
         });
       }
       await mutate("employer-jobs-dashboard");
       await mutate("employer-jobs-manage");
       await mutate("employer-jobs-drafts");
     } catch (err) {
-      reportSaveFailure(err, "Couldn't save draft", "Failed to save draft");
+      reportSaveFailure(
+        err,
+        t("toasts.draftFailed"),
+        t("toasts.draftFailedBody"),
+      );
     } finally {
       setIsSaving(false);
     }
@@ -625,6 +645,8 @@ const CreateJobPosting = ({
     formData.job_title,
     reportSaveFailure,
     showToast,
+    t,
+    tProblems,
   ]);
 
   const handlePublish = useCallback(async () => {
@@ -650,27 +672,29 @@ const CreateJobPosting = ({
       ) {
         showToast({
           type: "success",
-          title: "Job updated",
-          description: "Your changes are live",
+          title: t("toasts.updated"),
+          description: t("toasts.updatedBody"),
         });
       } else if (saved.moderation_status === "approved") {
         showToast({
           type: "success",
-          title: "Job updated",
-          description:
-            "Your changes are saved. The listing stays off the board while your company is on hold.",
+          title: t("toasts.updated"),
+          description: t("toasts.updatedOnHoldBody"),
         });
       } else {
         showToast({
           type: "success",
-          title: "Job submitted for review",
-          description:
-            "Our team checks every listing before it goes live. We'll let you know when it's up.",
+          title: t("toasts.submitted"),
+          description: t("toasts.submittedBody"),
         });
       }
       router.push("/dashboard/postings");
     } catch (err) {
-      reportSaveFailure(err, "Publish failed", "Failed to publish");
+      reportSaveFailure(
+        err,
+        t("toasts.publishFailed"),
+        t("toasts.publishFailedBody"),
+      );
     } finally {
       setIsSaving(false);
     }
@@ -680,6 +704,7 @@ const CreateJobPosting = ({
     reportSaveFailure,
     router,
     showToast,
+    t,
     validateStep,
   ]);
 
@@ -772,10 +797,12 @@ const CreateJobPosting = ({
             </div>
             <div>
               <h1 className="text-2xl md:text-4xl font-bold text-gray-900">
-                {editingJobId ? "Edit Your Posting" : "Post a Job"}
+                {editingJobId ? t("editHeading") : t("postHeading")}
               </h1>
               <p className="text-sm text-gray-600">
-                {modeResolved ? `Step ${currentStep} of ${totalSteps}` : "\u00a0"}
+                {modeResolved
+                  ? t("stepOf", { step: currentStep, total: totalSteps })
+                  : "\u00a0"}
               </p>
             </div>
           </div>
@@ -784,15 +811,15 @@ const CreateJobPosting = ({
             {!editingJobId && (
               <div
                 role="group"
-                aria-label="Posting mode"
+                aria-label={t("modeAriaLabel")}
                 className="hidden sm:inline-flex rounded-lg border border-gray-200 bg-white p-1"
               >
                 {(
                   [
-                    ["lite", "Quick post"],
-                    ["full", "Full builder"],
+                    ["lite", "quickPost"],
+                    ["full", "fullBuilder"],
                   ] as const
-                ).map(([mode, label]) => {
+                ).map(([mode, labelKey]) => {
                   // Disabled rather than hidden: an employer who can't reach
                   // the full builder should still see that it exists, and
                   // the panel below the toggle says how to unlock it.
@@ -804,11 +831,7 @@ const CreateJobPosting = ({
                       onClick={() => switchMode(mode)}
                       aria-pressed={builderMode === mode}
                       disabled={locked}
-                      title={
-                        locked
-                          ? "The full builder posts under a company profile"
-                          : undefined
-                      }
+                      title={locked ? t("lockedTitle") : undefined}
                       className={`rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
                         builderMode === mode
                           ? "bg-primary text-white"
@@ -817,7 +840,7 @@ const CreateJobPosting = ({
                             : "text-gray-600 hover:text-gray-900"
                       }`}
                     >
-                      {label}
+                      {t(labelKey)}
                     </button>
                   );
                 })}
@@ -828,7 +851,7 @@ const CreateJobPosting = ({
               className="flex items-center gap-1.5 text-sm text-gray-600 hover:text-gray-700 transition-colors"
             >
               <HiOutlineArrowLeft className="w-4 h-4" />
-              <span className="hidden md:inline">Back to Dashboard</span>
+              <span className="hidden md:inline">{t("backToDashboard")}</span>
             </Link>
           </div>
         </div>
@@ -840,7 +863,7 @@ const CreateJobPosting = ({
             the answer. Editing skips the wait: the posting exists already. */}
         {!modeResolved ? (
           <div className={`${PANEL_SURFACE} p-6 text-sm text-gray-600`}>
-            Checking your company profile…
+            {t("checkingCompany")}
           </div>
         ) : (
           <>
@@ -855,7 +878,10 @@ const CreateJobPosting = ({
               className="mb-8 lg:mb-0 lg:sticky lg:self-start"
             >
               <VerticalStepper
-                steps={steps}
+                steps={steps.map((step) => ({
+                  number: step.number,
+                  label: t(`stepNames.${step.key}`),
+                }))}
                 currentStep={currentStep}
                 onStepClick={goToStep}
               />
@@ -877,52 +903,50 @@ const CreateJobPosting = ({
                 {hasCompany ? (
                   <>
                     <span className="font-semibold">
-                      Want more visibility and better matches?
+                      {t("upsell.title")}
                     </span>{" "}
-                    Posting as a company with the full builder captures the
-                    details that power candidate matching.{" "}
+                    {t("upsell.body")}{" "}
                     <button
                       type="button"
                       onClick={() => switchMode("full")}
                       className="font-semibold text-primary underline underline-offset-2 hover:text-primary-hover"
                     >
-                      Switch to the full builder
+                      {t("upsell.switch")}
                     </button>
                   </>
                 ) : pendingCompany ? (
                   <>
                     <span className="font-semibold">
-                      {pendingCompany.name} is under review.
+                      {t("pending.title", { name: pendingCompany.name })}
                     </span>{" "}
-                    The full builder opens up once it&apos;s approved.{" "}
-                    {editingJobId
-                      ? "Until then you're editing the essentials, and the rest of this posting stays as it is."
-                      : "In the meantime you can post this role as an individual right here. Quick post asks for the essentials and nothing more."}{" "}
+                    {t("pending.body")}{" "}
+                    {t(editingJobId ? "pending.editing" : "pending.posting")}{" "}
                     <Link
                       href="/dashboard/companies"
                       className="font-semibold text-primary underline underline-offset-2 hover:text-primary-hover"
                     >
-                      Check its status
+                      {t("pending.check")}
                     </Link>
                   </>
                 ) : (
                   <>
                     <span className="font-semibold">
-                      No company on your account yet.
+                      {t("noCompany.title")}
                     </span>{" "}
-                    The full builder posts under a company profile. Screening
-                    questions, hiring stages and an FAQ all belong to a company
-                    workspace your teammates can work from.{" "}
-                    <Link
-                      href="/dashboard/companies/apply"
-                      className="font-semibold text-primary underline underline-offset-2 hover:text-primary-hover"
-                    >
-                      Create a company
-                    </Link>{" "}
-                    to unlock it.{" "}
-                    {editingJobId
-                      ? "Until then you're editing the essentials. Anything this posting already has beyond them stays exactly as it is."
-                      : "For now you can still post as an individual with quick post, below."}
+                    {t("noCompany.body")}{" "}
+                    {t.rich("noCompany.unlock", {
+                      link: (chunks) => (
+                        <Link
+                          href="/dashboard/companies/apply"
+                          className="font-semibold text-primary underline underline-offset-2 hover:text-primary-hover"
+                        >
+                          {chunks}
+                        </Link>
+                      ),
+                    })}{" "}
+                    {t(
+                      editingJobId ? "noCompany.editing" : "noCompany.posting",
+                    )}
                   </>
                 )}
               </div>
@@ -945,13 +969,15 @@ const CreateJobPosting = ({
               <div className="mb-6 pb-6 border-b border-gray-100">
                 <SelectField
                   id="post_as"
-                  label="Post as"
+                  label={t("postAs")}
                   value={effectiveCompanyId}
                   onChange={setPostAsChoice}
                   placeholder={
                     builderMode === "full"
-                      ? "Select a company"
-                      : `${userProfile?.full_name || "Myself"} (individual)`
+                      ? t("selectCompany")
+                      : t("individual", {
+                          name: userProfile?.full_name || t("myself"),
+                        })
                   }
                   options={[
                     ...(builderMode === "full"
@@ -959,7 +985,9 @@ const CreateJobPosting = ({
                       : [
                           {
                             value: "",
-                            label: `${userProfile?.full_name || "Myself"} (individual)`,
+                            label: t("individual", {
+                              name: userProfile?.full_name || t("myself"),
+                            }),
                           },
                         ]),
                     ...postableCompanies.map((company) => ({
@@ -969,15 +997,15 @@ const CreateJobPosting = ({
                   ]}
                   helperText={
                     effectiveCompanyId
-                      ? "This posting and its applicants belong to the company, and your teammates can manage them."
-                      : "This posting belongs to you personally."
+                      ? t("companyOwned")
+                      : t("personalOwned")
                   }
                 />
               </div>
             )}
 
             {isDraftLoading ? (
-              <div className="text-sm text-gray-600">Loading draft...</div>
+              <div className="text-sm text-gray-600">{t("loadingDraft")}</div>
             ) : (
               renderStep()
             )}
@@ -992,7 +1020,7 @@ const CreateJobPosting = ({
               className="inline-flex items-center gap-2 px-4 py-2.5 border border-gray-200 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors disabled:opacity-50"
             >
               <HiOutlineClipboardDocument className="w-4 h-4" />
-              Save as Draft
+              {t("saveDraft")}
             </button>
 
             <div className="flex items-center gap-3">
@@ -1003,7 +1031,7 @@ const CreateJobPosting = ({
                   className="inline-flex items-center gap-1.5 px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 rounded-lg transition-colors"
                 >
                   <HiOutlineArrowLeft className="w-4 h-4" />
-                  Back
+                  {t("back")}
                 </button>
               )}
 
@@ -1013,7 +1041,7 @@ const CreateJobPosting = ({
                   onClick={handleContinue}
                   className="inline-flex items-center gap-2 bg-primary text-white px-5 py-2.5 rounded-lg text-sm font-medium hover:bg-primary-hover transition-colors"
                 >
-                  Continue
+                  {t("continue")}
                   <HiOutlineArrowRight className="w-4 h-4" />
                 </button>
               ) : (
@@ -1023,7 +1051,7 @@ const CreateJobPosting = ({
                   disabled={isSaving}
                   className="inline-flex items-center gap-2 bg-primary text-white px-6 py-2.5 rounded-lg text-sm font-medium hover:bg-primary-hover transition-colors disabled:opacity-50"
                 >
-                  {isSaving ? "Publishing..." : "Publish Job"}
+                  {isSaving ? t("publishing") : t("publish")}
                   {!isSaving && <HiOutlineArrowRight className="w-4 h-4" />}
                 </button>
               )}
